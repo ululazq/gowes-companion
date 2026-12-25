@@ -328,7 +328,7 @@ elif PART == "pelatih":
     tap("Pakai untuk rencana ride", scroll=True); time.sleep(1); see("Dzuhur, batas ride ini"); see("Tidak muat", "COT dari pelatih dicek ke jam sholat", exact=True, scroll=True); see("Perkiraan finis 12.00"); see("Yang muat: 5 jam 45 menit, sekitar 88 km", "jarak yang muat memakai kecepatan pelatih", scroll=True); shot("a9-cot-sholat"); back(); back()
     push("sentul.gpx", gpx()); tap("Rute", scroll=True); tap("Impor file GPX"); pick("sentul.gpx"); km = next((n.get("text") for n in nodes() if re.fullmatch(r"[\d,]+ km", n.get("text", ""))), "?"); tap("Hitung COT rute ini", scroll=True); time.sleep(1); shot("a10-dari-rute")
     e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(km, e); check("jarak dan tanjakan rute terisi", e[:1] == [km.split(" ")[0]] and len(e) > 1 and e[1].isdigit())
-    back(); back(); back(); tap("Riwayat"); tap("80 km", scroll=True); time.sleep(1); tap("Total tanjakan", scroll=True); sh("input text 650"); hide_keyboard(); shot("a11-log"); tap("Simpan log", scroll=True); time.sleep(1); tap("80 km", scroll=True); time.sleep(1); see("650", "tanjakan tersimpan di log", scroll=True); back()
+    back(); back(); back(); tap("Riwayat"); last_button("80 km"); tap("Total tanjakan", scroll=True); sh("input text 650"); hide_keyboard(); shot("a11-log"); tap("Simpan log", scroll=True); time.sleep(1); last_button("80 km"); time.sleep(1); see("650", "tanjakan tersimpan di log", scroll=True); back()
 elif PART == "tampilan4":
     grant(); restart(); import_coach(); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
     def down(): sh("input swipe 360 1050 360 400 300"); time.sleep(1)
