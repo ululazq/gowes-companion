@@ -153,6 +153,16 @@ private fun ReadyHeader(ui: ChecklistUi) {
 @Composable
 private fun ItemRow(item: ChecklistItem, onChange: (ChecklistItem) -> Unit, onDelete: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
+    var askDelete by remember { mutableStateOf(false) }
+    if (askDelete) {
+        ConfirmDialog(
+            title = "Hapus ${item.name}?",
+            text = "Item ini hilang dari checklist. Kalau cuma tidak dipakai kali ini, jadikan opsional saja.",
+            confirm = "Hapus item",
+            onConfirm = { askDelete = false; onDelete() },
+            onDismiss = { askDelete = false },
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
@@ -187,7 +197,7 @@ private fun ItemRow(item: ChecklistItem, onChange: (ChecklistItem) -> Unit, onDe
                     text = { Text(if (item.notOwned) "Sudah punya" else "Tandai belum punya") },
                     onClick = { onChange(item.copy(notOwned = !item.notOwned, checked = false)); menuOpen = false },
                 )
-                DropdownMenuItem(text = { Text("Hapus item") }, onClick = { onDelete(); menuOpen = false })
+                DropdownMenuItem(text = { Text("Hapus item") }, onClick = { askDelete = true; menuOpen = false })
             }
         }
     }
