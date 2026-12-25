@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -136,36 +138,33 @@ fun RideDataScreen(onBack: () -> Unit, onRestored: () -> Unit) {
 
     AppScaffold("Data ride", onBack = onBack) { padding ->
         LoadableContent(countState, padding) { count ->
-            ScreenColumn(padding) {
-                when (val t = transfer) {
-                    Transfer.Busy -> Status("Memproses file...")
-                    is Transfer.Done -> Status(t.message)
-                    is Transfer.Failed -> ErrorText(t.message)
-                    else -> Unit
-                }
-                SectionTitle("Cadangan lengkap")
-                BodyText(
-                    "Ride dan jalur GPS-nya, checklist, rute, perawatan, putusan harian, dan pengaturan dalam satu file. " +
-                        "Pakai ini kalau ganti HP atau mau menghapus app.",
-                )
-                PrimaryButton("Simpan cadangan", { backupSaver.launch("gowes-companion-cadangan-${LocalDate.now()}.json") }, enabled = !busy)
-                SecondaryButton("Pulihkan dari cadangan", { backupPicker.launch(arrayOf("*/*")) }, enabled = !busy)
-                BodyText("File ini berisi jalur ride dan lokasi pilihanmu. Jangan dibagikan ke orang lain.")
-                SectionTitle("Ekspor ke CSV")
-                BodyText(
-                    "Hanya log ride. Bisa dibuka di Excel atau Google Sheets, dan bisa diimpor lagi tanpa menghapus data yang sudah ada.",
-                )
-                SecondaryButton(
-                    if (count == 0) "Belum ada ride untuk diekspor" else "Ekspor $count ride",
-                    { saver.launch("gowes-companion-${LocalDate.now()}.csv") },
-                    enabled = count > 0 && !busy,
-                )
-                SectionTitle("Impor ride")
-                BodyText("Pilih CSV dari app ini, atau zip arsip Strava. Ride yang sudah ada tidak akan dobel, dan isian kamu tidak ditimpa.")
-                SecondaryButton("Pilih file", { picker.launch(arrayOf("*/*")) }, enabled = !busy)
-                SectionTitle("Cara ambil arsip Strava")
-                Column(verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
-                    stravaSteps.forEachIndexed { i, step -> BodyText("${i + 1}. $step") }
+            Column(Modifier.padding(padding)) {
+                TransferStatus(transfer)
+                ScreenColumn(PaddingValues(), Modifier.weight(1f)) {
+                    SectionTitle("Cadangan lengkap")
+                    BodyText(
+                        "Ride dan jalur GPS-nya, checklist, rute, perawatan, putusan harian, dan pengaturan dalam satu file. " +
+                            "Pakai ini kalau ganti HP atau mau menghapus app.",
+                    )
+                    PrimaryButton("Simpan cadangan", { backupSaver.launch("gowes-companion-cadangan-${LocalDate.now()}.json") }, enabled = !busy)
+                    SecondaryButton("Pulihkan dari cadangan", { backupPicker.launch(arrayOf("*/*")) }, enabled = !busy)
+                    BodyText("File ini berisi jalur ride dan lokasi pilihanmu. Jangan dibagikan ke orang lain.")
+                    SectionTitle("Ekspor ke CSV")
+                    BodyText(
+                        "Hanya log ride. Bisa dibuka di Excel atau Google Sheets, dan bisa diimpor lagi tanpa menghapus data yang sudah ada.",
+                    )
+                    SecondaryButton(
+                        if (count == 0) "Belum ada ride untuk diekspor" else "Ekspor $count ride",
+                        { saver.launch("gowes-companion-${LocalDate.now()}.csv") },
+                        enabled = count > 0 && !busy,
+                    )
+                    SectionTitle("Impor ride")
+                    BodyText("Pilih CSV dari app ini, atau zip arsip Strava. Ride yang sudah ada tidak akan dobel, dan isian kamu tidak ditimpa.")
+                    SecondaryButton("Pilih file", { picker.launch(arrayOf("*/*")) }, enabled = !busy)
+                    SectionTitle("Cara ambil arsip Strava")
+                    Column(verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
+                        stravaSteps.forEachIndexed { i, step -> BodyText("${i + 1}. $step") }
+                    }
                 }
             }
         }
@@ -210,7 +209,19 @@ private fun describe(preview: ImportPreview): String = buildList {
     }
 }.joinToString("\n\n")
 
+/** Di luar kolom yang digulir, karena tombolnya bisa jauh di bawah. */
 @Composable
-private fun Status(text: String) {
-    Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium)
+private fun TransferStatus(transfer: Transfer) {
+    val modifier = Modifier.padding(horizontal = Jarak.m, vertical = Jarak.s)
+    when (transfer) {
+        Transfer.Busy -> Status("Memproses file...", modifier)
+        is Transfer.Done -> Status(transfer.message, modifier)
+        is Transfer.Failed -> ErrorText(transfer.message, modifier)
+        else -> Unit
+    }
+}
+
+@Composable
+private fun Status(text: String, modifier: Modifier) {
+    Text(text, modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium)
 }

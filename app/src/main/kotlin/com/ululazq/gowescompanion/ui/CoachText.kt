@@ -65,7 +65,7 @@ fun Advice.text(settings: Settings): AdviceText = when (this) {
 
 private fun Advice.Pattern.patternDetail(): String = listOfNotNull(
     "Muncul di $times dari $rated ride yang kamu nilai dalam 90 hari.",
-    overMin?.let { "Semuanya di ride lebih dari ${formatMinutes(it)}." },
+    overMin?.let { "Semuanya di ride ${formatMinutes(it)} ke atas." },
     when (complaint) {
         Complaint.KRAM -> "Kram lebih sering datang saat ride lebih berat dari yang biasa kamu jalani, jadi naikkan jarak dan kecepatan " +
             "pelan-pelan. Minum dan elektrolit belum terbukti mencegahnya."
