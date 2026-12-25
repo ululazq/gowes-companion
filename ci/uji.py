@@ -169,8 +169,8 @@ def pasang_widget():
     back()
 
 def json_get(url):
-    import json, urllib.request
-    return json.load(urllib.request.urlopen(url, timeout=20))
+    import json
+    return json.loads(subprocess.run(["curl", "-4sf", "--retry", "6", "--retry-all-errors", "--connect-timeout", "8", "-m", "15", url], capture_output=True, text=True, check=True).stdout)
 
 def expected(lat, lon):
     """Hitungan terpisah dari app: kondisi terburuk dari jam start 05.30 (atau sekarang) selama 3 jam."""
@@ -252,8 +252,8 @@ elif PART == "ride":
     tap("Jarak"); sh("input text '58,29'"); hide_keyboard(); time.sleep(1); shot("20-isi-log"); tap("Simpan log", scroll=True); tap("Riwayat"); see("58,29 km"); shot("21-riwayat")
 elif PART == "pengaturan":
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(2)
-    tap("Hari Ini"); tap("Pengaturan"); shot("22-pengaturan"); tap("Zona HR"); see("136-147 bpm"); shot("23-zona"); sh("input keyevent 4"); time.sleep(1)
-    tap("Notifikasi ke Huawei Band"); shot("24-band"); tap("Tes notifikasi ke band"); sh("input keyevent 26"); time.sleep(12)
+    tap("Hari Ini"); tap("Pengaturan"); shot("22-pengaturan"); tap("Zona HR", scroll=True); see("136-147 bpm"); shot("23-zona"); sh("input keyevent 4"); time.sleep(1)
+    tap("Notifikasi ke Huawei Band", scroll=True); shot("24-band"); tap("Tes notifikasi ke band"); sh("input keyevent 26"); time.sleep(12)
     got = notifs(); print(got); check("tes band: makan dan minum terkirim saat HP dikunci", any("Tes makan" in t for _, t in got) and any("Tes minum" in t for _, t in got))
     sh("input keyevent 224"); sh("wm dismiss-keyguard"); time.sleep(1); sh("input keyevent 4"); time.sleep(1); sh("input swipe 540 1700 540 500 250"); time.sleep(1); shot("25-izin")
     sh("input swipe 540 700 540 1900 200"); sh("input swipe 540 700 540 1900 200"); time.sleep(1); tap("Bunyi"); time.sleep(1)
