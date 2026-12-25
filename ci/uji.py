@@ -325,10 +325,10 @@ elif PART == "pelatih":
     fill(1, "1000"); hide_keyboard(); see("6 jam 53 menit", "tanjakan 1000 m menambah waktu", scroll=True); top(); fill(1, ""); hide_keyboard(); fill(2, "5"); hide_keyboard()
     see("COT panitia 5 jam. Butuh rata-rata 20 km/jam", scroll=True); see("Tidak muat", exact=True); see("lewat 13 menit dari batas"); shot("a8-panitia")
     restart(); tap("Pelatih", scroll=True); time.sleep(1); e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(e); check("target tersimpan setelah app ditutup", e[:1] == ["100"] and "5" in e)
-    tap("Pakai untuk rencana ride", scroll=True); time.sleep(1); see("Dzuhur, batas ride ini"); see("Tidak muat", "COT dari pelatih dicek ke jam sholat", exact=True, scroll=True); see("Perkiraan finis 12.00"); shot("a9-cot-sholat"); back(); back()
+    tap("Pakai untuk rencana ride", scroll=True); time.sleep(1); see("Dzuhur, batas ride ini"); see("Tidak muat", "COT dari pelatih dicek ke jam sholat", exact=True, scroll=True); see("Perkiraan finis 12.00"); see("Yang muat: 5 jam 45 menit, sekitar 88 km", "jarak yang muat memakai kecepatan pelatih", scroll=True); shot("a9-cot-sholat"); back(); back()
     push("sentul.gpx", gpx()); tap("Rute", scroll=True); tap("Impor file GPX"); pick("sentul.gpx"); km = next((n.get("text") for n in nodes() if re.fullmatch(r"[\d,]+ km", n.get("text", ""))), "?"); tap("Hitung COT rute ini", scroll=True); time.sleep(1); shot("a10-dari-rute")
     e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(km, e); check("jarak dan tanjakan rute terisi", e[:1] == [km.split(" ")[0]] and len(e) > 1 and e[1].isdigit())
-    back(); back(); back(); tap("Riwayat"); tap("80 km", scroll=True); time.sleep(1); fill(3, "650"); hide_keyboard(); shot("a11-log"); tap("Simpan log", scroll=True); time.sleep(1); tap("80 km", scroll=True); time.sleep(1); see("650", "tanjakan tersimpan di log")
+    back(); back(); back(); tap("Riwayat"); tap("80 km", scroll=True); time.sleep(1); tap("Total tanjakan", scroll=True); sh("input text 650"); hide_keyboard(); shot("a11-log"); tap("Simpan log", scroll=True); time.sleep(1); tap("80 km", scroll=True); time.sleep(1); see("650", "tanjakan tersimpan di log", scroll=True); back()
 elif PART == "tampilan4":
     grant(); restart(); import_coach(); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
     def down(): sh("input swipe 360 1050 360 400 300"); time.sleep(1)
@@ -336,7 +336,9 @@ elif PART == "tampilan4":
         sh(f"settings put system font_scale {scale}"); time.sleep(4); tap("Hari Ini"); tap("Pelatih", scroll=True); time.sleep(1)
         if tag == "a": fill(0, "100"); hide_keyboard(); top()
         for i in range(7 if tag == "a" else 12): shot(f"{tag}-{i:02d}"); down()
-        top(); tap("Tanggal event", scroll=True); time.sleep(1); shot(f"{tag}-tanggal"); sh("input swipe 360 900 360 500 300"); time.sleep(1); shot(f"{tag}-tanggal-bawah"); back(); back(); top()
+        top(); n = find("Tanggal event", tries=16, scroll=True); check(f"{tag} tanggal event terjangkau", n is not None)
+        if n is None: restart(); continue
+        x, y = center(n); sh(f"input tap {x} {y}"); time.sleep(1); shot(f"{tag}-tanggal"); sh("input swipe 360 900 360 500 300"); time.sleep(1); shot(f"{tag}-tanggal-bawah"); back(); back(); top()
 elif PART == "widget":
     pasang_widget()
     print(sh("dumpsys appwidget | grep -A4 'Widgets:' | head; dumpsys appwidget | grep -c RideWidget"))
