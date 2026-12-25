@@ -137,8 +137,8 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
             composable(Route.COACH) {
                 CoachScreen(
                     onBack = nav::back,
-                    onUse = { km, minutes ->
-                        plan.usePlan(km, minutes)
+                    onUse = { time ->
+                        plan.usePlan(time)
                         nav.open(Route.COT)
                     },
                 )
