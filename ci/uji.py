@@ -153,6 +153,18 @@ def gpx():
         pts.append(f'<trkpt lat="{-6.55 + rad * math.sin(t):.6f}" lon="{106.85 + 1.4 * rad * math.cos(t):.6f}"><ele>{180 + 160 * math.sin(t) + 25 * math.sin(6 * t):.1f}</ele></trkpt>')
     return ('<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="uji" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Sentul KM 0 lewat Bojong Koneng</name><trkseg>' + "".join(pts) + "</trkseg></trk></gpx>").encode()
 
+def coach_csv():
+    head = "mulai,selesai,durasi_menit,jarak_km,hr_rata,hr_maks,elevasi_m,makan,minum,makan_diabaikan,minum_diabaikan,putusan,sumber,catatan"
+    rows = [("2026-01-07", "09:30", 240, 80, 152, 2, 5), ("2025-12-31", "08:00", 150, 50, 149, 2, 3), ("2025-12-24", "07:54", 144, 48, 138, 0, 0), ("2025-12-17", "08:00", 150, 50, "", 0, 0)]
+    return "\n".join([head] + [f"{d}T05:30:00+07:00,{d}T{e}:00+07:00,{m},{km},{hr},,,{eat},0,{ign},0,,APP," for d, e, m, km, hr, eat, ign in rows]).encode()
+
+def import_coach():
+    push("latihan.csv", coach_csv()); tap("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("latihan.csv"); see("Impor 4 ride?"); tap("Impor"); time.sleep(1); back(); tap("Hari Ini"); time.sleep(1)
+
+def top(): 
+    for _ in range(6): sh(f"input swipe {W//2} {H*35//100} {W//2} {H*80//100} 200")
+    time.sleep(1)
+
 def last_button(text):
     n = [n for n in nodes() if n.get("text") == text]
     x, y = center(n[-1]); sh(f"input tap {x} {y}"); time.sleep(2)
@@ -268,7 +280,7 @@ elif PART == "data":
     tap("Ekspor 3 ride"); time.sleep(3); shot("35-simpan-csv"); tap("Save"); time.sleep(3); see("3 ride tersimpan ke file CSV"); shot("36-selesai-ekspor")
     csv = sh("cat /sdcard/Download/gowes-companion-2026-01-09.csv"); print(csv)
     check("isi CSV benar", "2026-01-04T05:30:00+07:00" in csv and "95.5" in csv and '"Sentul, pagi"' in csv and len(csv.strip().splitlines()) == 4)
-    back(); see("dari Strava"); shot("37-riwayat-strava"); last_button("95,5 km"); see("Diimpor dari Strava"); see("Total tanjakan 812 m"); shot("38-detail-strava"); back()
+    back(); see("dari Strava"); shot("37-riwayat-strava"); last_button("95,5 km"); see("Diimpor dari Strava"); see("812", "tanjakan Strava masuk ke kolom log"); shot("38-detail-strava"); back()
 
     tap("Hari Ini"); see("Lumasi rantai: sudah waktunya", "perawatan yang lewat muncul di Hari Ini", scroll=True); shot("40-hari-ini-perawatan")
     tap("Perawatan sepeda", scroll=True); see("230 km"); see("Lewat 30 km"); shot("41-perawatan"); tap("Sudah dikerjakan"); shot("42-tanya-kerjakan"); tap("Catat hari ini"); time.sleep(1); see("Sisa 200 km", "hitungan mulai lagi dari nol"); see("Terakhir Jum, 9 Jan 2026")
@@ -298,6 +310,33 @@ elif PART == "rute":
     km = next((n.get("text") for n in nodes() if re.fullmatch(r"[\d,]+ km", n.get("text", ""))), "?"); print("jarak", km)
     tap("Pakai jarak ini untuk bekal", scroll=True); time.sleep(1); see("40-60 g per jam"); see(km.split(" ")[0], "jarak rute masuk ke rencana bekal"); shot("53-bekal-dari-rute")
     tap("Hari Ini"); time.sleep(1); see("Perawatan sepeda", "tab Hari Ini kembali ke Hari Ini", scroll=True); tap("Rute", scroll=True); see("tanjakan"); shot("54-daftar-rute"); tap("Sentul KM 0", exact=False); tap("Hapus rute"); shot("55-hapus"); last_button("Hapus rute"); see("Belum ada rute tersimpan", "rute terhapus")
+elif PART == "pelatih":
+    grant(); restart(); tap("Pelatih", scroll=True); shot("a0-kosong"); see("Isi jarak untuk melihat COT"); see("Datanya belum cukup", scroll=True); see("COT untuk jarak lain", scroll=True); top()
+    fill(0, "57"); hide_keyboard(); see("3 jam 45 menit", "tanpa data: 57 km di 19 km/jam plus 20 persen", exact=True); see("Belum dari datamu", scroll=True); shot("a1-tanpa-data"); back()
+    import_coach(); tap("Pelatih", scroll=True); time.sleep(1); fill(0, "100"); hide_keyboard(); shot("a2-hasil")
+    see("6 jam 30 menit", "COT 100 km sesuai hitungan tangan", exact=True, scroll=True); see("Perkiraan finis dalam 5 jam 13 menit"); see("Start 05.30, sampai sekitar 10.43, paling lambat 12.00"); see("Dari 4 ride 90 hari terakhir"); see("belum pernah sejauh ini")
+    see("Batas audax 100 km: 7 jam 30 menit. Butuh rata-rata 13,3 km/jam", scroll=True); shot("a3-audax")
+    see("Kasih waktu pulih", scroll=True); see("80 km, padahal 30 hari sebelumnya paling jauh 50 km"); see("0,6 item per jam, sekitar 17 g", scroll=True); see("2 dari 3 ride", scroll=True); shot("a4-saran"); check("batas jarak tidak bertabrakan dengan saran pulih", find("Ride berikutnya paling jauh", exact=False, tries=1) is None)
+    tap("Tanggal event", scroll=True); time.sleep(1); shot("a5-tanggal")
+    d = [n for n in nodes() if re.search(r"31 Januari 2026", n.get("content-desc", "") + n.get("text", ""))]; check("tanggal 31 Januari ada di pemilih", bool(d))
+    if d: x, y = center(d[0]); sh(f"input tap {x} {y}"); time.sleep(1)
+    tap("Simpan tanggal"); see("Sab, 31 Jan 2026"); see("bisa sampai ride 80 km, sekitar 80 persen", scroll=True); see("Ride terpanjang 80 km", scroll=True); see("Seminggu sebelum event, paling jauh 40 km", scroll=True); see("Mulai Sen, 19 Jan 2026", scroll=True); shot("a6-rencana")
+    see("Cara hitungnya", scroll=True); see("bukan saran medis", scroll=True); shot("a7-bawah"); top()
+    fill(1, "1000"); hide_keyboard(); see("6 jam 53 menit", "tanjakan 1000 m menambah waktu", scroll=True); top(); fill(1, ""); hide_keyboard(); fill(2, "5"); hide_keyboard()
+    see("COT panitia 5 jam. Butuh rata-rata 20 km/jam", scroll=True); see("Tidak muat", exact=True); see("lewat 13 menit dari batas"); shot("a8-panitia")
+    restart(); tap("Pelatih", scroll=True); time.sleep(1); e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(e); check("target tersimpan setelah app ditutup", e[:1] == ["100"] and "5" in e)
+    tap("Pakai untuk rencana ride", scroll=True); time.sleep(1); see("Dzuhur, batas ride ini"); see("Tidak muat", "COT dari pelatih dicek ke jam sholat", exact=True, scroll=True); see("Perkiraan finis 12.00"); shot("a9-cot-sholat"); back(); back()
+    push("sentul.gpx", gpx()); tap("Rute", scroll=True); tap("Impor file GPX"); pick("sentul.gpx"); km = next((n.get("text") for n in nodes() if re.fullmatch(r"[\d,]+ km", n.get("text", ""))), "?"); tap("Hitung COT rute ini", scroll=True); time.sleep(1); shot("a10-dari-rute")
+    e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(km, e); check("jarak dan tanjakan rute terisi", e[:1] == [km.split(" ")[0]] and len(e) > 1 and e[1].isdigit())
+    back(); back(); back(); tap("Riwayat"); tap("80 km", scroll=True); time.sleep(1); fill(3, "650"); hide_keyboard(); shot("a11-log"); tap("Simpan log", scroll=True); time.sleep(1); tap("80 km", scroll=True); time.sleep(1); see("650", "tanjakan tersimpan di log")
+elif PART == "tampilan4":
+    grant(); restart(); import_coach(); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
+    def down(): sh("input swipe 360 1050 360 400 300"); time.sleep(1)
+    for tag, scale in (("a", "1.0"), ("b", "2.0")):
+        sh(f"settings put system font_scale {scale}"); time.sleep(4); tap("Hari Ini"); tap("Pelatih", scroll=True); time.sleep(1)
+        if tag == "a": fill(0, "100"); hide_keyboard(); top()
+        for i in range(7 if tag == "a" else 12): shot(f"{tag}-{i:02d}"); down()
+        top(); tap("Tanggal event", scroll=True); time.sleep(1); shot(f"{tag}-tanggal"); sh("input swipe 360 900 360 500 300"); time.sleep(1); shot(f"{tag}-tanggal-bawah"); back(); back(); top()
 elif PART == "widget":
     pasang_widget()
     print(sh("dumpsys appwidget | grep -A4 'Widgets:' | head; dumpsys appwidget | grep -c RideWidget"))
