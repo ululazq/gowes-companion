@@ -1,6 +1,6 @@
 # Gowes Companion
 
-Teman ride untuk satu pesepeda endurance: checklist persiapan, pengingat makan dan minum yang sampai ke smartband, hitungan bekal karbo, putusan AQI dan hujan, batas waktu sholat, zona HR, log ride, dan pelatih yang menghitung COT serta saran latihan dari log itu.
+Teman ride untuk satu pesepeda endurance: checklist persiapan, pengingat makan dan minum yang sampai ke smartband, hitungan bekal karbo, putusan AQI dan hujan, batas waktu sholat, zona HR, log ride dengan rekaman GPS, dan pelatih yang menghitung COT serta saran latihan dari log itu.
 
 Semua data tersimpan di HP. Internet hanya dipakai untuk mengambil prakiraan AQI dan cuaca, tanpa akun dan tanpa API key. Tanpa internet pun app tetap jalan.
 
@@ -57,6 +57,15 @@ Mulai versi 0.4.1, cukup unduh APK baru lalu pasang di atas versi lama. Semua da
 3. Buka layar yang sama dan pilih file CSV tadi.
 
 **CSV hanya berisi log ride.** Checklist, rute, jadwal perawatan, odometer, dan pengaturan hilang pada perpindahan ini. Versi 0.1.0 belum punya ekspor, jadi catat dulu log yang penting sebelum menghapusnya.
+
+### Ganti HP atau memasang ulang
+
+Mulai versi 0.5.0 ada cadangan lengkap dalam satu file.
+
+1. Buka **Riwayat > Ekspor/impor**, tekan **Simpan cadangan**, lalu pindahkan file JSON-nya ke luar HP, misalnya ke laptop.
+2. Pasang app di HP baru, buka layar yang sama, lalu tekan **Pulihkan dari cadangan**.
+
+Memulihkan berarti **mengganti semua data** yang ada di app, bukan menambahkan. Kalau hanya mau menambah ride, pakai CSV. File cadangan berisi jalur ride, termasuk titik start di dekat rumah, jadi jangan dibagikan. App tidak membuat cadangan sendiri.
 
 ## Kunci tanda tangan
 
@@ -128,15 +137,21 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 - **Ekspor dan impor.** Riwayat > Ekspor/impor. Log ride keluar sebagai CSV dan bisa dimasukkan lagi.
 - **Impor riwayat Strava.** Lewat file arsip dari Strava, bukan lewat akun. Caranya tertulis di layar yang sama.
 - **Widget layar utama.** Putusan AQI hari ini dan tombol Mulai Ride. Tekan lama layar utama HP, pilih Widget, cari Gowes Companion.
-
 - **AQI dan cuaca otomatis.** Diambil dari Open-Meteo saat app dibuka dan tiap sekitar 3 jam. Putusannya memakai kondisi terburuk selama jam ride, dari jam start sampai perkiraan finis. Angka yang diisi manual selalu menang.
 - **Jam sholat otomatis.** Dihitung di HP dengan kriteria Kemenag, jadi tidak pernah butuh internet. COT memakai sholat pertama setelah jam start.
 - **Pelatih.** Hari Ini > Pelatih. Isi jarak, lalu app menghitung COT yang disarankan dari kecepatan ride-mu sendiri, membandingkannya dengan COT panitia atau batas audax, memberi saran latihan dari log ride, dan menyusun target ride mingguan menuju event. Semuanya aturan tetap di HP, tanpa AI dan tanpa internet. Aturan dan sumbernya ada di [docs/PELATIH.md](docs/PELATIH.md).
+- **Jam start terbaik.** Hari Ini > Jam start. Membandingkan start 04.30 sampai 08.00 dan 15.00 sampai 16.00 untuk hari ini dan besok, lalu menyebut jam yang paling pas dan jam yang sebaiknya dihindari beserta alasannya.
+- **Target waktu per titik.** Di Pelatih atau di detail rute. Jaraknya dipotong tiap 5 sampai 50 km, dengan jam perkiraan, jam paling lambat, dan istirahat. Kalau rutenya dari GPX, ruas menanjak mendapat waktu lebih banyak. Tidak butuh GPS.
+- **GPS saat ride.** Bawaannya mati. Nyalakan dari layar ride atau Pengaturan. App mencatat jarak dan kecepatan, memperkirakan jam sampai di titik berikutnya dan di finis, lalu memberi notifikasi sekali kalau kamu bakal telat. Jaraknya masuk sendiri ke log kalau rekamannya utuh.
+- **Nilai capek.** Setelah ride, isi angka 1 sampai 10 dan keluhan seperti kram atau pusing. Pelatih memakainya untuk mencari pola.
+- **Cadangan lengkap.** Riwayat > Ekspor/impor. Ride, jalur GPS, checklist, rute, perawatan, dan pengaturan dalam satu file.
 - **Lokasi.** Pengaturan > Lokasi. Bawaannya Jakarta, bisa diganti ke kota atau kecamatan lain di Indonesia.
 
 ## Internet dan privasi
 
-App hanya menghubungi Open-Meteo. Yang dikirim adalah koordinat kota yang dipilih dan nama yang diketik di pencarian lokasi. Seperti situs lain, server mereka juga melihat alamat IP, dan menyimpan catatannya paling lama 90 hari. GPS, log ride, rute, dan pengaturan tidak pernah dikirim.
+App hanya menghubungi Open-Meteo. Yang dikirim adalah koordinat kota yang dipilih dan nama yang diketik di pencarian lokasi. Seperti situs lain, server mereka juga melihat alamat IP, dan menyimpan catatannya paling lama 90 hari. Rekaman GPS, log ride, rute, dan pengaturan tidak pernah dikirim.
+
+Izin lokasi baru diminta saat GPS dinyalakan pertama kali, dan hanya dipakai selama ride berjalan. Tanpa izin itu fitur lain tetap jalan.
 
 Untuk mematikannya: **Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
 
@@ -157,6 +172,11 @@ Data cuaca dari [Open-Meteo.com](https://open-meteo.com/), lisensi [CC BY 4.0](h
 - Impor Strava hanya mengenali arsip berbahasa Inggris. Formatnya diambil dari contoh yang beredar, belum dicoba dengan arsip asli. App menampilkan ringkasan dan jam ride terbaru dulu sebelum menyimpan.
 - Tabel zona memakai Karvonen dengan Zone 2 di 60-70 persen cadangan HR. Untuk HR 65 dan 183 hasilnya 136-147 bpm, bukan 100-133. Layar Zona HR menampilkan kedua angka itu.
 - Perkiraan karbo per item adalah angka rata-rata. Cek label kemasan kalau butuh angka pasti.
+- GPS membuat baterai lebih cepat habis. Seberapa cepat, belum diukur di HP asli. Ketepatan jaraknya juga baru diuji dengan posisi buatan di emulator.
+- Kalau sistem mematikan app di tengah ride, pengingat hidup lagi sendiri tapi GPS tidak. Android hanya mengizinkan GPS dinyalakan saat app terlihat, jadi buka app sebentar. Notifikasi ride akan menuliskannya.
+- Kalau sinyal hilang lebih dari 2 menit, jarak yang hilang ditarik garis lurus dan ringkasannya menyebutkan itu. Jarak seperti ini tidak dimasukkan ke log sebelum kamu menekan tombolnya.
+- Rute GPX yang diimpor sebelum versi 0.5.0 tidak punya letak tanjakan. Hapus lalu impor ulang kalau mau target per titik yang mengikuti tanjakan.
+- Jam start dibandingkan memakai PM2.5 per jam dari model yang sama, dengan petak sekitar 45 km. Yang berguna adalah urutannya, bukan angkanya.
 - Pelatih hanya sebaik data di log. Ride tanpa jarak tidak ikut dihitung, dan saran baru keluar setelah ada 3 ride berjarak dalam 90 hari.
 - Target gram karbo dan batas AQI mengikuti protokol pribadi pemilik app, bukan saran medis.
 
@@ -186,6 +206,9 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Open-Meteo untuk AQI dan cuaca | Tidak butuh key. IQAir dan WAQI butuh key, dan weather.com tidak punya API publik. |
 | `JobScheduler`, bukan WorkManager | Hanya satu tugas berkala, dan sudah ada di Android tanpa library tambahan. |
 | Pelatih memakai aturan tetap, bukan AI | Jalan tanpa internet, hasilnya selalu sama untuk data yang sama, dan tiap saran bisa ditelusuri ke angkanya. |
+| Jam start dibandingkan dengan PM2.5, bukan AQI | AQI resmi dirata-rata 24 jam, jadi hampir sama di semua jam. Putusan GAS atau SKIP tetap memakai AQI. |
+| `LocationManager` bawaan, bukan layanan Google | Tetap jalan di HP tanpa Google Play, dan tidak menambah library. |
+| Cadangan JSON menyalin tabel apa adanya | Kolom baru ikut sendiri. Saat dipulihkan, semua isinya dibaca dulu, dan kalau ada yang rusak tidak ada data yang berubah. |
 | Kunci tanda tangan tetap di GitHub Secrets | Android hanya menerima pembaruan yang ditandatangani kunci yang sama. |
 | Tanpa Hilt | Satu modul dan sedikit objek. `AppContainer` cukup. |
 | AGP 9.5.3, Gradle 9.6.0, Kotlin 2.3.21, SDK 37 | Versi stabil yang kompatibel satu sama lain per Desember 2026. |

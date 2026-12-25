@@ -20,6 +20,7 @@ Arah ini diturunkan dari brief pemilik app: tema gelap yang enak dibaca subuh, t
 | Font Barlow | Bentuk hurufnya terinspirasi rambu dan pelat jalan. Versi semi condensed membuat angka hitung mundur bisa sangat besar. |
 | Daftar pakai garis tipis, bukan kartu | Kotak berwarna disimpan untuk putusan dan peringatan, supaya langsung terlihat. |
 | Radius 6 sampai 14 dp | Tombol tetap terlihat seperti tombol. Bentuk pil bawaan Material tidak dipakai. |
+| Pilihan yang aktif warnanya dibalik jadi putih | Terbaca tanpa membedakan rona, dan kuning tetap khusus untuk aksi utama. |
 | Tanpa animasi hias | Layar dibaca sekilas sambil jalan. Yang bergerak hanya angka dan sisa garis marka. |
 
 ## Ikon
