@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [pelatih]
+        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
