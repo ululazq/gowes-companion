@@ -67,8 +67,8 @@ val BikeState.summary: String
         due.size == 1 -> "${due.single().part.name}: sudah waktunya"
         due.size > 1 -> "${due.size} perawatan sudah waktunya"
         else -> {
-            val next = parts.minBy { it.part.intervalKm - it.usedKm }
-            "${next.part.name} ${(next.part.intervalKm - next.usedKm).roundToInt()} km lagi"
+            val next = parts.minBy { it.leftKm }
+            "${next.part.name} ${next.leftKm} km lagi"
         }
     }
 
@@ -144,7 +144,7 @@ private fun PartRow(
                 }
             }
         }
-        val used = "${use.usedKm.roundToInt()} dari ${part.intervalKm} km"
+        val used = "${use.roundedKm} dari ${part.intervalKm} km"
         MarkaBar((use.usedKm / part.intervalKm * BAR_PARTS).toInt().coerceAtMost(BAR_PARTS), BAR_PARTS, used)
         BodyText(used + ". " + (part.lastDoneAt?.let { "Terakhir ${formatShortDate(localDateOf(it))}" } ?: "Belum pernah dicatat"))
         SecondaryButton("Sudah dikerjakan", { askDone = true })
@@ -174,7 +174,7 @@ private fun PartRow(
 @Composable
 private fun StatusText(use: PartUse) {
     val colors = MaterialTheme.colorScheme
-    val left = (use.part.intervalKm - use.usedKm).roundToInt()
+    val left = use.leftKm
     Text(
         when (use.status) {
             ServiceStatus.WAKTUNYA -> if (left < 0) "Lewat ${-left} km" else "Sudah waktunya"

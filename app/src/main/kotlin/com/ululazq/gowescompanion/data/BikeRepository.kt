@@ -3,11 +3,16 @@ package com.ululazq.gowescompanion.data
 import com.ululazq.gowescompanion.domain.Maintenance
 import com.ululazq.gowescompanion.domain.RideKm
 import com.ululazq.gowescompanion.domain.ServiceStatus
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
 data class PartUse(val part: ServicePart, val usedKm: Double) {
-    val status: ServiceStatus = Maintenance.status(usedKm, part.intervalKm)
+    val roundedKm: Int = usedKm.roundToInt()
+    val status: ServiceStatus = Maintenance.status(roundedKm.toDouble(), part.intervalKm)
+
+    /** Dihitung dari angka yang sudah dibulatkan, supaya km terpakai ditambah sisanya pas dengan intervalnya. */
+    val leftKm: Int = part.intervalKm - roundedKm
 }
 
 data class BikeState(val odometerKm: Double, val hasReading: Boolean, val parts: List<PartUse>, val ridesWithoutKm: Int) {
