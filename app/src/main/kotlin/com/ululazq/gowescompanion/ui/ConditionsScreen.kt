@@ -167,7 +167,8 @@ private fun OutlookRows(outlook: Outlook) {
     BodyText("Kondisi terburuk jam ${formatClockRange(outlook.from, outlook.until)}, mengikuti jam start dan durasi rencanamu.")
     Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
         OutlookRow("AQI", "sekitar ${outlook.aqi}")
-        OutlookRow("Hujan", outlook.rain.label + outlook.rainChance?.let { ", peluang $it%" }.orEmpty())
+        OutlookRow("Hujan", outlook.rain.label)
+        outlook.rainChance?.let { OutlookRow("Peluang hujan", "$it%") }
         outlook.feelsLikeMax?.let { OutlookRow("Terasa sampai", "$it°C") }
         outlook.windMaxKmh?.let { OutlookRow("Angin sampai", "$it km/jam") }
     }
