@@ -38,13 +38,11 @@ fun FuelScreen(viewModel: PlanViewModel) {
                     NeedSummary(plan, need)
                     SectionTitle("Belanja di Indomaret")
                     ShoppingList(plan, onChange = { food, delta -> viewModel.changeQuantity(plan, food, delta) })
-                    PrimaryButton("Masukkan ke checklist", { viewModel.addToChecklist(plan) { addedList = plan.shopping } })
-                    if (addedList == plan.shopping) {
-                        BodyText(
-                            "Sudah masuk ke checklist, bagian Bekal.",
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
+                    PrimaryButton(
+                        if (addedList == plan.shopping) "Sudah masuk ke checklist" else "Masukkan ke checklist",
+                        { viewModel.addToChecklist(plan) { addedList = plan.shopping } },
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                     SectionTitle("Cara makannya")
                     Text(
                         "Sarapan ringan sebelum berangkat. Makan pertama di menit ke-30, lalu tiap 30 menit. Jangan tunggu lapar.",
