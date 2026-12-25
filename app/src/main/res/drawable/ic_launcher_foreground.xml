@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder: inisial GC, bukan logo final. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M50,47 A11,11 0 1,0 50,61 L50,55 L42,55"
+        android:strokeWidth="5"
+        android:strokeColor="@color/marka"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter" />
+    <path
+        android:pathData="M76,47 A11,11 0 1,0 76,61"
+        android:strokeWidth="5"
+        android:strokeColor="@color/marka"
+        android:strokeLineCap="butt" />
+</vector>

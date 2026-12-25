@@ -10,4 +10,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { Text("Gowes Companion") }
     }
+
+    companion object {
+        const val EXTRA_RIDE_ID = "ride_id"
+    }
 }

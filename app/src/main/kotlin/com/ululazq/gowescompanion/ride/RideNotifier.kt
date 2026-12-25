@@ -1,0 +1,203 @@
+package com.ululazq.gowescompanion.ride
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.ululazq.gowescompanion.MainActivity
+import com.ululazq.gowescompanion.R
+import com.ululazq.gowescompanion.data.Ride
+import com.ululazq.gowescompanion.domain.RideEngine
+import com.ululazq.gowescompanion.domain.RideEvent
+import com.ululazq.gowescompanion.ui.formatClock
+import com.ululazq.gowescompanion.ui.formatDuration
+import com.ululazq.gowescompanion.ui.minutesUntil
+
+class RideNotifier(private val context: Context) {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+
+    private enum class Channel(val key: String, val title: String, val description: String, val vibration: LongArray) {
+        EAT("makan", "Pengingat Makan", "Tiga getar panjang", longArrayOf(0, 600, 200, 600, 200, 600)),
+        DRINK("minum", "Pengingat Minum", "Dua getar pendek", longArrayOf(0, 150, 120, 150)),
+        COT("cot", "Peringatan COT", "Getar sangat panjang, lalu dua pendek", longArrayOf(0, 1200, 300, 200, 150, 200)),
+        SESSION("sesi", "Sesi Ride", "Status ride yang sedang berjalan", longArrayOf(0, 80)),
+    }
+
+    /**
+     * Android mengunci bunyi dan getar setelah channel dibuat. Karena itu versi bunyi dan versi senyap
+     * memakai id berbeda, dan hanya satu yang ada pada satu waktu.
+     */
+    fun createChannels(sound: Boolean) {
+        Channel.entries.forEach { channel ->
+            if (channel != Channel.SESSION) manager.deleteNotificationChannel(idOf(channel, !sound))
+            val withSound = sound && channel != Channel.SESSION
+            val importance =
+                if (channel == Channel.SESSION) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH
+            manager.createNotificationChannel(
+                NotificationChannel(idOf(channel, withSound), channel.title, importance).apply {
+                    description = channel.description
+                    enableVibration(true)
+                    vibrationPattern = channel.vibration
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    if (withSound) {
+                        setSound(
+                            Settings.System.DEFAULT_NOTIFICATION_URI,
+                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build(),
+                        )
+                    } else {
+                        setSound(null, null)
+                    }
+                },
+            )
+        }
+    }
+
+    fun canNotify(): Boolean = manager.areNotificationsEnabled() &&
+        (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            )
+
+    fun show(event: RideEvent) {
+        when (event) {
+            is RideEvent.Eat -> alert(
+                Channel.EAT, ID_EAT, event.message, "Makan ke-${event.number}. Jangan tunggu lapar.",
+                listOf(
+                    action("Sudah makan", RideReceiver.ACTION_ATE),
+                    action("Tunda ${RideEngine.SNOOZE_MIN} menit", RideReceiver.ACTION_SNOOZE_EAT),
+                    action("Selesai ride", RideReceiver.ACTION_FINISH),
+                ),
+            )
+            is RideEvent.Drink -> alert(
+                Channel.DRINK, ID_DRINK, event.message, "Minum ke-${event.number}.",
+                listOf(
+                    action("Sudah minum", RideReceiver.ACTION_DRANK),
+                    action("Tunda ${RideEngine.SNOOZE_MIN} menit", RideReceiver.ACTION_SNOOZE_DRINK),
+                    action("Selesai ride", RideReceiver.ACTION_FINISH),
+                ),
+            )
+            is RideEvent.Cot -> alert(
+                Channel.COT, ID_COT, "Mendekati COT sholat, mulai arah pulang",
+                "Finis paling lambat ${formatClock(event.limitAt)}.", emptyList(),
+            )
+        }
+    }
+
+    fun showTestEat() = alert(
+        Channel.EAT, ID_TEST_EAT, "Tes makan: roti/pisang", "Kalau ini muncul di band, pengingat makan sudah sampai.", emptyList(),
+    )
+
+    fun showTestDrink() = alert(
+        Channel.DRINK, ID_TEST_DRINK, "Tes minum: 3-4 teguk", "Kalau ini muncul di band, pengingat minum sudah sampai.", emptyList(),
+    )
+
+    fun showFinished(ride: Ride, endedAt: Long) {
+        val text = "${formatDuration(endedAt - ride.startedAt)}, makan ${ride.eat.count} kali, minum ${ride.drink.count} kali. " +
+            "Ketuk untuk isi log."
+        val notification = base(Channel.SESSION, "Ride selesai", text)
+            .setContentIntent(openApp(ride.id))
+            .setAutoCancel(true)
+            .addAction(action("Lanjutkan ride", RideReceiver.ACTION_RESUME, ride.id))
+            .build()
+        notify(ID_FINISHED, notification)
+    }
+
+    /** [ride] null dipakai sesaat setelah service hidup, sebelum database terbaca. */
+    fun ongoing(ride: Ride?, now: Long): Notification {
+        val eatAt = ride?.eat?.nextAt
+        val title = if (eatAt == null) "Ride berjalan" else "Ride berjalan, makan berikutnya dalam ${minutesUntil(eatAt, now)} menit"
+        val text = ride?.let { r ->
+            listOfNotNull(
+                r.drink.nextAt?.let { "Minum dalam ${minutesUntil(it, now)} menit" },
+                "sudah makan ${r.eat.count} kali",
+            ).joinToString(", ")
+        }
+        return base(Channel.SESSION, title, text.orEmpty())
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(openApp(null))
+            .addAction(action("Sudah makan", RideReceiver.ACTION_ATE))
+            .addAction(action("Selesai ride", RideReceiver.ACTION_FINISH))
+            .build()
+    }
+
+    fun updateOngoing(ride: Ride, now: Long) = notify(ID_ONGOING, ongoing(ride, now))
+
+    fun cancelEat() = manager.cancel(ID_EAT)
+    fun cancelDrink() = manager.cancel(ID_DRINK)
+    fun cancelFinished() = manager.cancel(ID_FINISHED)
+
+    fun cancelReminders() {
+        cancelEat()
+        cancelDrink()
+        manager.cancel(ID_COT)
+    }
+
+    private fun alert(channel: Channel, id: Int, title: String, text: String, actions: List<NotificationCompat.Action>) {
+        // Notifikasi lama dihapus dulu supaya band menganggapnya baru, bukan pembaruan diam-diam
+        manager.cancel(id)
+        val builder = base(channel, title, text)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openApp(null))
+            .setAutoCancel(true)
+        actions.forEach(builder::addAction)
+        notify(id, builder.build())
+    }
+
+    private fun base(channel: Channel, title: String, text: String) =
+        NotificationCompat.Builder(context, activeId(channel))
+            .setSmallIcon(R.drawable.ic_directions_bike)
+            .setColor(ContextCompat.getColor(context, R.color.marka))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+
+    private fun notify(id: Int, notification: Notification) {
+        if (canNotify()) manager.notify(id, notification)
+    }
+
+    private fun activeId(channel: Channel): String {
+        val soundId = idOf(channel, true)
+        return if (manager.getNotificationChannel(soundId) != null) soundId else idOf(channel, false)
+    }
+
+    private fun idOf(channel: Channel, sound: Boolean) = if (sound) "${channel.key}_bunyi" else channel.key
+
+    private fun action(label: String, action: String, rideId: Long? = null) =
+        NotificationCompat.Action(0, label, RideReceiver.pendingIntent(context, action, rideId))
+
+    private fun openApp(finishedRideId: Long?): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        finishedRideId?.let { intent.putExtra(MainActivity.EXTRA_RIDE_ID, it) }
+        return PendingIntent.getActivity(
+            context,
+            if (finishedRideId == null) 0 else 1,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    companion object {
+        const val ID_ONGOING = 1
+        private const val ID_EAT = 2
+        private const val ID_DRINK = 3
+        private const val ID_COT = 4
+        private const val ID_FINISHED = 5
+        private const val ID_TEST_EAT = 6
+        private const val ID_TEST_DRINK = 7
+    }
+}
