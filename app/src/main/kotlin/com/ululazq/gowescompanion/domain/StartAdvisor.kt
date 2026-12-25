@@ -81,8 +81,9 @@ object StartAdvisor {
     }
 
     private fun cotRank(cot: CotStatus?) = when (cot) {
-        null, CotStatus.AMAN, CotStatus.CEK_JAM -> 0
-        CotStatus.MEPET -> 1
+        null, CotStatus.AMAN -> 0
+        // Jam sholat manual hanya satu, jadi batas untuk start sesudahnya tidak diketahui
+        CotStatus.MEPET, CotStatus.CEK_JAM -> 1
         CotStatus.TIDAK_MUAT -> 2
     }
 }

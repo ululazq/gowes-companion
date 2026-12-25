@@ -202,6 +202,7 @@ private fun StartOption.problems(): List<String> = buildList {
     when (cot) {
         CotStatus.TIDAK_MUAT -> add("finisnya lewat batas sholat")
         CotStatus.MEPET -> add("mepet batas sholat")
+        CotStatus.CEK_JAM -> add("batas sholatnya belum diketahui")
         else -> Unit
     }
     if (rainLikely) add("peluang hujannya besar")
@@ -210,7 +211,11 @@ private fun StartOption.problems(): List<String> = buildList {
 
 private fun StartReason.text(best: StartOption, other: StartOption): String = when (this) {
     StartReason.VERDICT -> if (other.verdict == Verdict.GAS_HATI_HATI) "ada gerimis" else "putusannya ${other.verdict.title}"
-    StartReason.PRAYER -> if (other.cot == CotStatus.MEPET) "mepet batas sholat" else "finisnya lewat batas sholat"
+    StartReason.PRAYER -> when (other.cot) {
+        CotStatus.MEPET -> "mepet batas sholat"
+        CotStatus.CEK_JAM -> "batas sholatnya belum diketahui"
+        else -> "finisnya lewat batas sholat"
+    }
     StartReason.RAIN -> "peluang hujannya ${other.outlook.rainChance}%"
     StartReason.HEAT -> "terasa sampai ${other.outlook.feelsLikeMax}°C"
     StartReason.AIR -> "PM2.5 naik dari ${best.outlook.pm25} ke ${other.outlook.pm25}"
