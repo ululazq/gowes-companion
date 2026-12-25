@@ -14,9 +14,12 @@ import com.ululazq.gowescompanion.domain.CarbNeed
 import com.ululazq.gowescompanion.domain.CotResult
 import com.ululazq.gowescompanion.domain.Food
 import com.ululazq.gowescompanion.domain.NextPrayer
+import com.ululazq.gowescompanion.domain.PaceSource
 import com.ululazq.gowescompanion.domain.PrayerCot
+import com.ululazq.gowescompanion.domain.RideTime
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.time.LocalDate
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -99,7 +102,15 @@ class PlanViewModel(
     /** Durasi dikosongkan supaya hitungannya benar-benar mengikuti jarak rute. */
     fun useDistance(km: Double) = edit { it.copy(duration = "", distance = formatNumber(km)) }
 
-    fun usePlan(km: Double, minutes: Int) = edit { it.copy(duration = formatNumber(minutes / 60.0), distance = formatNumber(km)) }
+    /** Kecepatan hanya ikut diganti kalau berasal dari ride sungguhan. Kalau tidak, tiap ditekan rencananya makin lambat. */
+    fun usePlan(time: RideTime) = edit {
+        val speed = ceil(time.km / (time.targetMin / 60.0) * 100) / 100
+        it.copy(
+            duration = formatNumber(time.targetMin / 60.0),
+            distance = formatNumber(time.km),
+            speed = if (time.source == PaceSource.SETTINGS) it.speed else formatNumber(speed),
+        )
+    }
 
     fun useDuration(minutes: Int) = edit { it.copy(duration = formatNumber(minutes / 60.0), distance = "") }
 

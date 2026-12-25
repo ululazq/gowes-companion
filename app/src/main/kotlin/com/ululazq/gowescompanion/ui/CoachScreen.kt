@@ -102,7 +102,7 @@ class CoachViewModel(rides: RideDao, private val settings: SettingsRepository) :
 }
 
 @Composable
-fun CoachScreen(onBack: () -> Unit, onUse: (Double, Int) -> Unit) {
+fun CoachScreen(onBack: () -> Unit, onUse: (RideTime) -> Unit) {
     val viewModel = appViewModel { CoachViewModel(it.rides, it.settings) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     var pickDate by rememberSaveable { mutableStateOf(false) }
@@ -150,7 +150,7 @@ private fun GoalFields(form: GoalForm, onEdit: (GoalForm) -> Unit) {
 }
 
 @Composable
-private fun TimeResult(ui: CoachUi, time: RideTime, onUse: (Double, Int) -> Unit) {
+private fun TimeResult(ui: CoachUi, time: RideTime, onUse: (RideTime) -> Unit) {
     val start = ui.settings.startTime
     Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
         BodyText("COT yang disarankan")
@@ -170,7 +170,7 @@ private fun TimeResult(ui: CoachUi, time: RideTime, onUse: (Double, Int) -> Unit
         LimitBlock(time, limit, "Batas audax $km km: ${formatMinutes(limit)}")
     }
     if (time.targetMin <= CarbCalculator.MAX_DURATION_MIN) {
-        PrimaryButton("Pakai untuk rencana ride", { onUse(time.km, time.targetMin) })
+        PrimaryButton("Pakai untuk rencana ride", { onUse(time) })
     }
 }
 
@@ -289,6 +289,17 @@ private fun DateDialog(initial: LocalDate?, today: LocalDate, onConfirm: (LocalD
             else TextButton(onClick = onDismiss) { Text("Batal") }
         },
     ) {
-        DatePicker(picker, Modifier.verticalScroll(rememberScrollState()))
+        // Judul bawaan terpotong di layar HP, jadi diganti yang lebih kecil
+        DatePicker(
+            picker,
+            Modifier.verticalScroll(rememberScrollState()),
+            headline = {
+                Text(
+                    picked?.let { formatShortDate(LocalDate.ofEpochDay(it / DAY_MS)) } ?: "Belum dipilih",
+                    Modifier.padding(start = Jarak.l, bottom = Jarak.m),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+        )
     }
 }
