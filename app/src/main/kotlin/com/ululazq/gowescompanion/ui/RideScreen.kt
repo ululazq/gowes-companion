@@ -129,16 +129,15 @@ private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () ->
     ) {
         Column(Modifier.weight(1f)) {
             val drinkAt = ride.drink.nextAt
-            Text(
-                when {
-                    ride.drink.pendingSince != null -> "Waktunya minum"
-                    drinkAt == null -> "Pengingat minum mati"
-                    else -> "Minum berikutnya"
-                },
-                style = type.bodyLarge,
-                color = muted,
-            )
-            if (drinkAt != null) Text(formatCountdown(drinkAt - now), style = type.displaySmall)
+            if (drinkAt == null) {
+                Text("Pengingat minum mati", style = type.bodyLarge, color = muted)
+            } else if (ride.drink.pendingSince != null) {
+                Text("Minum sekarang", style = type.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("Berikutnya ${formatCountdown(drinkAt - now)}", style = type.bodyLarge, color = muted)
+            } else {
+                Text("Minum berikutnya", style = type.bodyLarge, color = muted)
+                Text(formatCountdown(drinkAt - now), style = type.displaySmall)
+            }
         }
         SecondaryButton(
             "Sudah minum",

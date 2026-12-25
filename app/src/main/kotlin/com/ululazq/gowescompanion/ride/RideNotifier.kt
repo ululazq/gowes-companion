@@ -161,6 +161,8 @@ class RideNotifier(private val context: Context) {
         NotificationCompat.Builder(context, activeId(channel))
             .setSmallIcon(R.drawable.ic_directions_bike)
             .setColor(ContextCompat.getColor(context, R.color.marka))
+            // Tanpa group sendiri, sistem menumpuk semuanya jadi satu dan tombol "Sudah makan" tersembunyi
+            .setGroup(channel.key)
             .setContentTitle(title)
             .setContentText(text)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

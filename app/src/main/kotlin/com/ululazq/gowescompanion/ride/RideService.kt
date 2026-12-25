@@ -26,12 +26,13 @@ import kotlinx.coroutines.launch
 
 class RideService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val screenOn = MutableStateFlow(0)
+    private val refresh = MutableStateFlow(0)
     private var loop: Job? = null
+    private var lastRide: Ride? = null
 
     /** Hitungan menit di notifikasi berhenti saat CPU tidur, jadi disegarkan begitu layar menyala. */
     private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = screenOn.update { it + 1 }
+        override fun onReceive(context: Context, intent: Intent) = refresh.update { it + 1 }
     }
 
     override fun onCreate() {
@@ -47,7 +48,7 @@ class RideService : Service() {
         }
         try {
             ServiceCompat.startForeground(
-                this, RideNotifier.ID_ONGOING, container.notifier.ongoing(null, System.currentTimeMillis()), type,
+                this, RideNotifier.ID_ONGOING, container.notifier.ongoing(lastRide, System.currentTimeMillis()), type,
             )
         } catch (_: IllegalStateException) {
             // Terjadi kalau sistem menghidupkan ulang service dari background. Alarm yang melanjutkan pengingat.
@@ -55,12 +56,18 @@ class RideService : Service() {
             return START_NOT_STICKY
         }
         if (loop == null) loop = scope.launch { run() }
+        // Sistem memasang notifikasi di atas belakangan, jadi bisa menimpa hitungan yang lebih baru
+        scope.launch {
+            delay(SETTLE_MS)
+            refresh.update { it + 1 }
+        }
         return START_STICKY
     }
 
     private suspend fun run() {
         val controller = container.rideController
-        combine(controller.active, screenOn) { ride, _ -> ride }.collectLatest { ride ->
+        combine(controller.active, refresh) { ride, _ -> ride }.collectLatest { ride ->
+            lastRide = ride
             if (ride == null) {
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -90,5 +97,6 @@ class RideService : Service() {
 
     private companion object {
         const val MINUTE_MS = 60_000L
+        const val SETTLE_MS = 1_000L
     }
 }
