@@ -1,0 +1,26 @@
+# Build
+build/
+.gradle/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Konfigurasi lokal
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Kunci tanda tangan
+*.jks
+*.keystore
+
+# Hasil build
+*.apk
+*.aab
+*.ap_
+
+# Gradle wrapper wajib ikut di-commit
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
