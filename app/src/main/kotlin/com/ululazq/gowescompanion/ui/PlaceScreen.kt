@@ -82,12 +82,12 @@ fun PlaceScreen(onBack: () -> Unit) {
         LoadableContent(current, padding) { place ->
             ScreenColumn(padding) {
                 Text("Sekarang: ${place.name}", style = MaterialTheme.typography.titleLarge)
-                BodyText("Dipakai untuk AQI, cuaca, dan jam sholat. App tidak membaca GPS.")
+                BodyText("Dipakai untuk AQI, cuaca, dan jam sholat. Nama kecamatan juga bisa dicari. App tidak membaca GPS.")
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Nama kota atau kecamatan") },
+                    label = { Text("Nama kota") },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.titleLarge,
                     shape = MaterialTheme.shapes.small,

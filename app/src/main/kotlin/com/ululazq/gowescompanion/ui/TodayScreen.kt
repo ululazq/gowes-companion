@@ -44,6 +44,7 @@ import com.ululazq.gowescompanion.data.Settings
 import com.ululazq.gowescompanion.data.isAuto
 import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.CotStatus
+import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.Verdict
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.time.LocalDate
@@ -264,8 +265,11 @@ private fun missingText(auto: AutoState): String = when {
 
 private fun sourceText(conditions: DayConditions, auto: AutoState): String {
     val outlook = auto.outlook
-    return if (conditions.isAuto && outlook != null) "Prakiraan jam ${formatClockRange(outlook.from, outlook.until)}."
-    else "Ketuk untuk ubah."
+    if (!conditions.isAuto || outlook == null) return "Ketuk untuk ubah."
+    val hours = "Prakiraan jam ${formatClockRange(outlook.from, outlook.until)}"
+    val chance = outlook.rainChance ?: 0
+    // "Kering" berarti paling mungkin kering. Kalau peluang hujannya besar, user tetap perlu tahu sebelum berangkat.
+    return if (conditions.rain == Rain.KERING && chance >= 50) "$hours, tapi peluang hujan $chance%." else "$hours."
 }
 
 @Composable
