@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4]
+        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4, pembaruan]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -36,6 +36,21 @@ jobs:
           keytool -genkeypair -keystore uji.jks -storepass android -keypass android -alias uji -keyalg RSA -validity 30 -dname CN=uji
           SIGN=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | tail -1)
           for f in lama/app-debug.apk apk/app-debug.apk; do $SIGN sign --ks uji.jks --ks-pass pass:android $f; done
+      # APK resmi dari Build APK, dipasang di atas 0.4.0 yang ditandatangani ulang dengan kunci tetap
+      - name: Siapkan APK untuk uji pembaruan
+        if: matrix.bagian == 'pembaruan'
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          KUNCI: '${{ secrets.SIGNING_KEY_BASE64 }}'
+          SANDI: '${{ secrets.SIGNING_KEY_PASSWORD }}'
+        run: |
+          gh run download 51831263958 -n gowes-companion-debug-apk -D acak
+          gh run download 51855334351 -n gowes-companion-debug-apk -D resmi
+          printf '%s' "$KUNCI" | base64 -d > "$RUNNER_TEMP/kunci.p12"
+          mkdir -p lama && SIGN=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          $SIGN sign --ks "$RUNNER_TEMP/kunci.p12" --ks-type PKCS12 --ks-key-alias gowes --ks-pass env:SANDI --out lama/app-debug.apk acak/app-debug.apk
+          rm "$RUNNER_TEMP/kunci.p12"
+          for f in acak lama resmi; do echo $f; $SIGN verify --print-certs $f/app-debug.apk | grep SHA-256; done
       - if: startsWith(matrix.bagian, 'widget')
         run: pip install --break-system-packages pillow
       - name: Aktifkan KVM
