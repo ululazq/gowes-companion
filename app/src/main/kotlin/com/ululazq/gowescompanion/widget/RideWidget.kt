@@ -28,7 +28,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class RideWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> refresh(context)
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = refresh(context)
+
+    private fun refresh(context: Context) {
         val pending = goAsync()
         val container = context.container
         container.receiverScope.launch {
@@ -104,7 +113,11 @@ class WidgetUpdater(
         val pending = PendingIntent.getBroadcast(
             context, 102, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        context.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, midnight, pending)
+        context.getSystemService(AlarmManager::class.java).setWindow(AlarmManager.RTC, midnight, MIDNIGHT_WINDOW_MS, pending)
+    }
+
+    private companion object {
+        const val MIDNIGHT_WINDOW_MS = 10 * 60_000L
     }
 
     private enum class Look(@param:DrawableRes val background: Int, @param:ColorRes val text: Int) {
