@@ -113,6 +113,7 @@ class TodayNav(
     val ride: () -> Unit,
     val maintenance: () -> Unit,
     val routes: () -> Unit,
+    val coach: () -> Unit,
 )
 
 /** [startRequested] bernilai true saat tombol di widget ditekan. Alurnya sama dengan menekan tombol di layar ini. */
@@ -189,6 +190,8 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
                     else "${formatMinutes(need.durationMin)}: ${need.mealCount} item, ${need.minGram}-${need.maxGram} g karbo",
                     nav.fuel,
                 )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LinkRow("Pelatih", "COT untuk tiap jarak dan apa yang perlu dilatih", nav.coach)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 LinkRow("Perawatan sepeda", ui.bike.summary, nav.maintenance, alert = ui.bike.due.isNotEmpty())
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

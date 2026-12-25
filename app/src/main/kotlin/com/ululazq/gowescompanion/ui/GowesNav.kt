@@ -47,6 +47,7 @@ private object Route {
     const val ROUTES = "routes"
     const val ROUTE = "route/{id}"
     const val PLACE = "place"
+    const val COACH = "coach"
     const val DETAIL = "detail/{id}"
     fun route(id: Long) = "route/$id"
     fun detail(id: Long) = "detail/$id"
@@ -103,6 +104,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                         ride = { nav.open(Route.RIDE) },
                         maintenance = { nav.open(Route.MAINTENANCE) },
                         routes = { nav.open(Route.ROUTES) },
+                        coach = { nav.open(Route.COACH) },
                     ),
                     startRequested = startRequested,
                     onStartHandled = onStartHandled,
@@ -132,6 +134,15 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                     onPlace = { nav.open(Route.PLACE) },
                 )
             }
+            composable(Route.COACH) {
+                CoachScreen(
+                    onBack = nav::back,
+                    onUse = { km, minutes ->
+                        plan.usePlan(km, minutes)
+                        nav.open(Route.COT)
+                    },
+                )
+            }
             composable(Route.PLACE) { PlaceScreen(onBack = nav::back) }
             composable(Route.MAINTENANCE) { MaintenanceScreen(onBack = nav::back) }
             composable(Route.DATA) { RideDataScreen(onBack = nav::back) }
@@ -145,6 +156,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                         nav.popBackStack(Route.TODAY, inclusive = false)
                         nav.openTab(Route.FUEL)
                     },
+                    onCoach = { nav.open(Route.COACH) },
                 )
             }
             composable(Route.BAND) { BandHelpScreen(onBack = nav::back) }
