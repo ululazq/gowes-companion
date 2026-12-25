@@ -130,9 +130,16 @@ data class RouteDetailUi(val route: SavedRoute?, val speedKmh: Double)
 class RouteDetailViewModel(
     private val id: Long,
     private val repository: RouteRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
     val ui = combine(repository.observe(id), settings.settings) { route, s -> RouteDetailUi(route, s.speedKmh) }.loadableIn(this)
+
+    fun setAsGoal(route: SavedRoute, onDone: () -> Unit) {
+        viewModelScope.launch {
+            settings.update { it.copy(goalKm = route.distanceKm, goalGainM = route.gainM) }
+            onDone()
+        }
+    }
 
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
@@ -143,7 +150,7 @@ class RouteDetailViewModel(
 }
 
 @Composable
-fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit) {
+fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit, onCoach: () -> Unit) {
     val viewModel = appViewModel { RouteDetailViewModel(id, it.routes, it.settings) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     var askDelete by rememberSaveable { mutableStateOf(false) }
@@ -159,7 +166,7 @@ fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit) {
         LoadableContent(state, padding) { ui ->
             val route = ui.route
             if (route == null) CenterMessage("Rute ini sudah dihapus.", padding)
-            else ScreenColumn(padding) { RouteContent(route, ui.speedKmh, onUse) }
+            else ScreenColumn(padding) { RouteContent(route, ui.speedKmh, onUse, onCoach = { viewModel.setAsGoal(route, onCoach) }) }
         }
     }
     if (askDelete) {
@@ -174,7 +181,7 @@ fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit) {
 }
 
 @Composable
-private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) -> Unit) {
+private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) -> Unit, onCoach: () -> Unit) {
     val points = remember(route.points) { RouteMath.decode(route.points) }
     val km = formatNumber(route.distanceKm)
     val minutes = CarbCalculator.plannedMinutes(null, route.distanceKm, speedKmh)
@@ -192,6 +199,7 @@ private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) ->
     }
     PrimaryButton("Pakai jarak ini untuk bekal", { onUse(route.distanceKm) }, enabled = minutes != null)
     if (minutes == null) BodyText("Perkiraan durasinya lebih dari 12 jam, di luar batas kalkulator bekal.")
+    SecondaryButton("Hitung COT rute ini", onCoach)
 }
 
 @Composable

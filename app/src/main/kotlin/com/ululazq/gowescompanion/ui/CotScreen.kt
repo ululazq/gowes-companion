@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ululazq.gowescompanion.domain.CotResult
@@ -38,6 +39,16 @@ val CotStatus.label: String
         CotStatus.TIDAK_MUAT -> "Tidak muat"
         CotStatus.CEK_JAM -> "Cek lagi jamnya"
     }
+
+@Composable
+fun cotColors(status: CotStatus): Pair<Color, Color> {
+    val colors = MaterialTheme.colorScheme
+    return when (status) {
+        CotStatus.AMAN -> colors.tertiaryContainer to colors.onTertiaryContainer
+        CotStatus.MEPET -> colors.primaryContainer to colors.onPrimaryContainer
+        CotStatus.TIDAK_MUAT, CotStatus.CEK_JAM -> colors.errorContainer to colors.onErrorContainer
+    }
+}
 
 @Composable
 fun CotScreen(viewModel: PlanViewModel, onBack: () -> Unit, onPlace: () -> Unit) {
@@ -125,12 +136,7 @@ private fun CotVerdict(plan: PlanUi, onUseDuration: (Int) -> Unit) {
         )
         return
     }
-    val colors = MaterialTheme.colorScheme
-    val (background, foreground) = when (cot.status) {
-        CotStatus.AMAN -> colors.tertiaryContainer to colors.onTertiaryContainer
-        CotStatus.MEPET -> colors.primaryContainer to colors.onPrimaryContainer
-        CotStatus.TIDAK_MUAT, CotStatus.CEK_JAM -> colors.errorContainer to colors.onErrorContainer
-    }
+    val (background, foreground) = cotColors(cot.status)
     Surface(Modifier.fillMaxWidth(), color = background, contentColor = foreground, shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(Jarak.m)) {
             Text(cot.status.label, style = MaterialTheme.typography.displaySmall)

@@ -18,6 +18,7 @@ import com.ululazq.gowescompanion.domain.NextPrayer
 import com.ululazq.gowescompanion.domain.Place
 import com.ululazq.gowescompanion.domain.PrayerTimes
 import java.io.IOException
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -47,6 +48,11 @@ data class Settings(
     val showNotOwned: Boolean = true,
     val odometerKm: Double? = null,
     val odometerAt: Long? = null,
+    val goalKm: Double? = null,
+    val goalGainM: Int? = null,
+    val goalDate: LocalDate? = null,
+    /** Batas waktu dari panitia event, kalau ada. */
+    val goalLimitMin: Int? = null,
 ) {
     val plannedMinutes: Int? get() = CarbCalculator.plannedMinutes(planDurationMin, planDistanceKm, speedKmh)
 
@@ -95,6 +101,10 @@ class SettingsRepository(context: Context) {
             showNotOwned = p[Keys.showNotOwned] ?: d.showNotOwned,
             odometerKm = p[Keys.odometerKm],
             odometerAt = p[Keys.odometerAt],
+            goalKm = p[Keys.goalKm],
+            goalGainM = p[Keys.goalGain],
+            goalDate = p[Keys.goalDay]?.let(LocalDate::ofEpochDay),
+            goalLimitMin = p[Keys.goalLimit],
         )
     }
 
@@ -124,6 +134,10 @@ class SettingsRepository(context: Context) {
         p[Keys.showNotOwned] = s.showNotOwned
         s.odometerKm?.let { p[Keys.odometerKm] = it } ?: p.remove(Keys.odometerKm)
         s.odometerAt?.let { p[Keys.odometerAt] = it } ?: p.remove(Keys.odometerAt)
+        s.goalKm?.let { p[Keys.goalKm] = it } ?: p.remove(Keys.goalKm)
+        s.goalGainM?.let { p[Keys.goalGain] = it } ?: p.remove(Keys.goalGain)
+        s.goalDate?.let { p[Keys.goalDay] = it.toEpochDay() } ?: p.remove(Keys.goalDay)
+        s.goalLimitMin?.let { p[Keys.goalLimit] = it } ?: p.remove(Keys.goalLimit)
     }
 
     private fun minuteToTime(minute: Int) = LocalTime.of(minute / 60, minute % 60)
@@ -152,5 +166,9 @@ class SettingsRepository(context: Context) {
         val showNotOwned = booleanPreferencesKey("show_not_owned")
         val odometerKm = doublePreferencesKey("odometer_km")
         val odometerAt = longPreferencesKey("odometer_at")
+        val goalKm = doublePreferencesKey("goal_km")
+        val goalGain = intPreferencesKey("goal_gain")
+        val goalDay = longPreferencesKey("goal_day")
+        val goalLimit = intPreferencesKey("goal_limit")
     }
 }

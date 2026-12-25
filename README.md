@@ -1,6 +1,6 @@
 # Gowes Companion
 
-Teman ride untuk satu pesepeda endurance: checklist persiapan, pengingat makan dan minum yang sampai ke smartband, hitungan bekal karbo, putusan AQI dan hujan, batas waktu sholat, zona HR, dan log ride.
+Teman ride untuk satu pesepeda endurance: checklist persiapan, pengingat makan dan minum yang sampai ke smartband, hitungan bekal karbo, putusan AQI dan hujan, batas waktu sholat, zona HR, log ride, dan pelatih yang menghitung COT serta saran latihan dari log itu.
 
 Semua data tersimpan di HP. Internet hanya dipakai untuk mengambil prakiraan AQI dan cuaca, tanpa akun dan tanpa API key. Tanpa internet pun app tetap jalan.
 
@@ -111,6 +111,7 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 
 - **AQI dan cuaca otomatis.** Diambil dari Open-Meteo saat app dibuka dan tiap sekitar 3 jam. Putusannya memakai kondisi terburuk selama jam ride, dari jam start sampai perkiraan finis. Angka yang diisi manual selalu menang.
 - **Jam sholat otomatis.** Dihitung di HP dengan kriteria Kemenag, jadi tidak pernah butuh internet. COT memakai sholat pertama setelah jam start.
+- **Pelatih.** Hari Ini > Pelatih. Isi jarak, lalu app menghitung COT yang disarankan dari kecepatan ride-mu sendiri, membandingkannya dengan COT panitia atau batas audax, memberi saran latihan dari log ride, dan menyusun target ride mingguan menuju event. Semuanya aturan tetap di HP, tanpa AI dan tanpa internet. Aturan dan sumbernya ada di [docs/PELATIH.md](docs/PELATIH.md).
 - **Lokasi.** Pengaturan > Lokasi. Bawaannya Jakarta, bisa diganti ke kota atau kecamatan lain di Indonesia.
 
 ## Internet dan privasi
@@ -136,6 +137,7 @@ Data cuaca dari [Open-Meteo.com](https://open-meteo.com/), lisensi [CC BY 4.0](h
 - Impor Strava hanya mengenali arsip berbahasa Inggris. Formatnya diambil dari contoh yang beredar, belum dicoba dengan arsip asli. App menampilkan ringkasan dan jam ride terbaru dulu sebelum menyimpan.
 - Tabel zona memakai Karvonen dengan Zone 2 di 60-70 persen cadangan HR. Untuk HR 65 dan 183 hasilnya 136-147 bpm, bukan 100-133. Layar Zona HR menampilkan kedua angka itu.
 - Perkiraan karbo per item adalah angka rata-rata. Cek label kemasan kalau butuh angka pasti.
+- Pelatih hanya sebaik data di log. Ride tanpa jarak tidak ikut dihitung, dan saran baru keluar setelah ada 3 ride berjarak dalam 90 hari.
 - Target gram karbo dan batas AQI mengikuti protokol pribadi pemilik app, bukan saran medis.
 
 ## Kalau Actions merah
@@ -163,6 +165,7 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Jam sholat dihitung, bukan diunduh | Rumusnya tetap, hasilnya cocok dengan jadwal resmi, dan tetap ada saat sinyal hilang. |
 | Open-Meteo untuk AQI dan cuaca | Tidak butuh key. IQAir dan WAQI butuh key, dan weather.com tidak punya API publik. |
 | `JobScheduler`, bukan WorkManager | Hanya satu tugas berkala, dan sudah ada di Android tanpa library tambahan. |
+| Pelatih memakai aturan tetap, bukan AI | Jalan tanpa internet, hasilnya selalu sama untuk data yang sama, dan tiap saran bisa ditelusuri ke angkanya. |
 | Tanpa Hilt | Satu modul dan sedikit objek. `AppContainer` cukup. |
 | AGP 9.5.3, Gradle 9.6.0, Kotlin 2.3.21, SDK 37 | Versi stabil yang kompatibel satu sama lain per Desember 2026. |
 

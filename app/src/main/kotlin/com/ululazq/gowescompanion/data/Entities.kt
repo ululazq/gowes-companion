@@ -4,12 +4,15 @@ import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.ululazq.gowescompanion.domain.CoachRide
 import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.ReminderTimer
 import com.ululazq.gowescompanion.domain.RideLog
 import com.ululazq.gowescompanion.domain.RideSource
 import com.ululazq.gowescompanion.domain.RideState
 import com.ululazq.gowescompanion.domain.Verdict
+import java.time.Instant
+import java.time.ZoneId
 
 enum class ChecklistGroup(val label: String) {
     BADAN("Badan"),
@@ -82,6 +85,22 @@ data class Ride(
         startedAt, endedAt, distanceKm, hrAvg, hrMax, elevationM, eat.count, drink.count,
         eat.ignoredAt(endedAt), drink.ignoredAt(endedAt), verdict, source, notes,
     )
+
+    /** Null kalau masih berjalan atau jaraknya belum diisi. */
+    fun toCoachRide(zone: ZoneId): CoachRide? {
+        val end = endedAt ?: return null
+        val minutes = (end - startedAt) / 60_000.0
+        return CoachRide(
+            date = Instant.ofEpochMilli(startedAt).atZone(zone).toLocalDate(),
+            minutes = minutes,
+            km = distanceKm?.takeIf { it > 0 && minutes > 0 } ?: return null,
+            gainM = elevationM,
+            hrAvg = hrAvg,
+            eatCount = eat.count,
+            eatIgnored = eat.ignoredAt(end),
+            fromApp = source == RideSource.APP,
+        )
+    }
 
     companion object {
         fun from(log: RideLog) = Ride(

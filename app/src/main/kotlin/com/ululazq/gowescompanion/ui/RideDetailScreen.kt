@@ -27,12 +27,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-data class LogForm(val distance: String, val hrAvg: String, val hrMax: String, val notes: String) {
+data class LogForm(val distance: String, val hrAvg: String, val hrMax: String, val elevation: String, val notes: String) {
     val distanceKm get() = parseNumber(distance)?.takeIf { it > 0 && it <= 1000 }
+    val elevationM get() = elevation.trim().toIntOrNull()?.takeIf { it in 0..20_000 }
     val hrAvgValue get() = hrAvg.toBpm()
     val hrMaxValue get() = hrMax.toBpm()
 
     val distanceError get() = "Isi angka, misalnya 58,29".takeIf { distance.isNotBlank() && distanceKm == null }
+    val elevationError get() = "Isi angka bulat dalam meter".takeIf { elevation.isNotBlank() && elevationM == null }
     val hrAvgError get() = BPM_ERROR.takeIf { hrAvg.isNotBlank() && hrAvgValue == null }
     val hrMaxError: String?
         get() {
@@ -44,7 +46,7 @@ data class LogForm(val distance: String, val hrAvg: String, val hrMax: String, v
                 else -> null
             }
         }
-    val canSave get() = distanceError == null && hrAvgError == null && hrMaxError == null
+    val canSave get() = distanceError == null && hrAvgError == null && hrMaxError == null && elevationError == null
 
     private fun String.toBpm() = trim().toIntOrNull()?.takeIf { it in 30..240 }
 
@@ -75,6 +77,7 @@ class RideDetailViewModel(
                     distanceKm = form.distanceKm,
                     hrAvg = form.hrAvgValue,
                     hrMax = form.hrMaxValue,
+                    elevationM = form.elevationM,
                     notes = form.notes.trim(),
                 ),
             )
@@ -100,6 +103,7 @@ class RideDetailViewModel(
         distance = this?.distanceKm?.let(::formatNumber).orEmpty(),
         hrAvg = this?.hrAvg?.toString().orEmpty(),
         hrMax = this?.hrMax?.toString().orEmpty(),
+        elevation = this?.elevationM?.toString().orEmpty(),
         notes = this?.notes.orEmpty(),
     )
 }
@@ -172,7 +176,6 @@ private fun Summary(ride: Ride, endedAt: Long) {
                 color = if (eatIgnored > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        ride.elevationM?.let { BodyText("Total tanjakan $it m") }
         ride.verdict?.let { BodyText("Putusan pagi itu: ${it.title}") }
     }
 }
@@ -182,6 +185,7 @@ private fun LogFields(form: LogForm, onEdit: (LogForm) -> Unit) {
     NumberField("Jarak", form.distance, { onEdit(form.copy(distance = it)) }, unit = "km", error = form.distanceError, decimal = true)
     NumberField("HR rata-rata", form.hrAvg, { onEdit(form.copy(hrAvg = it)) }, unit = "bpm", error = form.hrAvgError)
     NumberField("HR maks", form.hrMax, { onEdit(form.copy(hrMax = it)) }, unit = "bpm", error = form.hrMaxError)
+    NumberField("Total tanjakan", form.elevation, { onEdit(form.copy(elevation = it)) }, unit = "m", error = form.elevationError)
     OutlinedTextField(
         value = form.notes,
         onValueChange = { onEdit(form.copy(notes = it)) },
