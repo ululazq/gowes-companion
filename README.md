@@ -27,7 +27,7 @@ git push
 
 ### Memindahkan ke repo baru
 
-Buat repo kosong di GitHub (tanpa README, tanpa .gitignore), lalu jalankan dari folder ini:
+Buat repo kosong di GitHub (tanpa README, tanpa .gitignore), isi secret-nya seperti di bagian [Kunci tanda tangan](#kunci-tanda-tangan), lalu jalankan dari folder ini:
 
 ```bash
 git init -b main
@@ -48,15 +48,35 @@ Kalau folder ini masih terhubung ke repo lama, ganti baris `git remote add` deng
 
 ### Memasang versi yang lebih baru
 
-Runner GitHub membuat kunci debug baru di setiap build. Akibatnya HP menolak APK baru di atas versi lama dengan pesan seperti "Aplikasi tidak terinstal" atau "bentrok dengan paket yang ada".
+Mulai versi 0.4.1, cukup unduh APK baru lalu pasang di atas versi lama. Semua data tetap ada.
 
-Cara mengatasinya:
+**Dari versi 0.4.0 atau lebih lama, app harus dihapus sekali lagi.** Versi itu ditandatangani kunci acak, jadi HP menolak APK baru dengan pesan seperti "Aplikasi tidak terinstal" atau "bentrok dengan paket yang ada".
 
 1. Buka **Riwayat > Ekspor/impor**, lalu simpan CSV-nya ke folder Download.
 2. Hapus versi lama, lalu pasang yang baru.
 3. Buka layar yang sama dan pilih file CSV tadi.
 
-**CSV hanya berisi log ride.** Checklist, rute, jadwal perawatan, odometer, dan pengaturan tetap hilang. Versi 0.1.0 belum punya ekspor, jadi catat dulu log yang penting sebelum menghapusnya. Kalau nanti mau update tanpa kehilangan data, proyek ini perlu satu kunci tanda tangan tetap yang disimpan di GitHub Secrets.
+**CSV hanya berisi log ride.** Checklist, rute, jadwal perawatan, odometer, dan pengaturan hilang pada perpindahan ini. Versi 0.1.0 belum punya ekspor, jadi catat dulu log yang penting sebelum menghapusnya.
+
+## Kunci tanda tangan
+
+GitHub Actions menandatangani setiap APK dengan satu kunci khusus app ini. Kuncinya ada di GitHub Secrets repo:
+
+| Secret | Isi |
+|---|---|
+| `SIGNING_KEY_BASE64` | File kunci `gowes-companion.p12` dalam bentuk base64 |
+| `SIGNING_KEY_PASSWORD` | Kata sandi file itu |
+
+GitHub tidak bisa menampilkan isi secret lagi, jadi **simpan salinan file kunci dan kata sandinya di luar repo**. Tanpa salinan itu, app harus dihapus dan dipasang ulang kalau secret-nya terhapus.
+
+Kalau repo dipindah atau dibuat baru, isi lagi kedua secret itu dari folder tempat salinan kunci disimpan:
+
+```bash
+base64 -w0 gowes-companion.p12 | gh secret set SIGNING_KEY_BASE64 -R USERNAME/NAMA-REPO
+gh secret set SIGNING_KEY_PASSWORD -R USERNAME/NAMA-REPO < kata-sandi.txt
+```
+
+Build sengaja gagal kalau secret-nya kosong atau kuncinya berbeda, supaya tidak ada APK yang ditolak HP.
 
 ## Supaya pengingat sampai ke Huawei Band
 
@@ -166,6 +186,7 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Open-Meteo untuk AQI dan cuaca | Tidak butuh key. IQAir dan WAQI butuh key, dan weather.com tidak punya API publik. |
 | `JobScheduler`, bukan WorkManager | Hanya satu tugas berkala, dan sudah ada di Android tanpa library tambahan. |
 | Pelatih memakai aturan tetap, bukan AI | Jalan tanpa internet, hasilnya selalu sama untuk data yang sama, dan tiap saran bisa ditelusuri ke angkanya. |
+| Kunci tanda tangan tetap di GitHub Secrets | Android hanya menerima pembaruan yang ditandatangani kunci yang sama. |
 | Tanpa Hilt | Satu modul dan sedikit objek. `AppContainer` cukup. |
 | AGP 9.5.3, Gradle 9.6.0, Kotlin 2.3.21, SDK 37 | Versi stabil yang kompatibel satu sama lain per Desember 2026. |
 

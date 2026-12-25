@@ -19,10 +19,36 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      - name: Siapkan kunci tanda tangan
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        run: |
+          if [ -z "$SIGNING_KEY_BASE64" ]; then
+            echo "::error::Secret SIGNING_KEY_BASE64 belum ada. Lihat bagian Kunci tanda tangan di README."
+            exit 1
+          fi
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/kunci.p12"
+
       - name: Test dan build APK debug
+        env:
+          SIGNING_KEY_FILE: ${{ runner.temp }}/kunci.p12
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew test assembleDebug --stacktrace
+
+      # APK dengan kunci lain akan ditolak HP saat dipasang di atas versi lama
+      - name: Pastikan APK memakai kunci tetap
+        env:
+          SIDIK_JARI: e7db6bcbbcef9fe7b0e2c26ed407cf018cc6deb43774aacbc159ed575fc30da6
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee sertifikat.txt
+          grep -q "certificate SHA-256 digest: $SIDIK_JARI" sertifikat.txt
+
+      - name: Hapus kunci dari runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kunci.p12"
 
       - name: Upload APK sebagai artifact
         uses: actions/upload-artifact@v4
