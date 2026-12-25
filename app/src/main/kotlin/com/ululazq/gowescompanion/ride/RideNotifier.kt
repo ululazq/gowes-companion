@@ -16,10 +16,12 @@ import androidx.core.content.ContextCompat
 import com.ululazq.gowescompanion.MainActivity
 import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.Ride
+import com.ululazq.gowescompanion.domain.PaceWarning
 import com.ululazq.gowescompanion.domain.RideEngine
 import com.ululazq.gowescompanion.domain.RideEvent
 import com.ululazq.gowescompanion.ui.formatClock
 import com.ululazq.gowescompanion.ui.formatDuration
+import com.ululazq.gowescompanion.ui.formatKm
 import com.ululazq.gowescompanion.ui.minutesUntil
 
 class RideNotifier(private val context: Context) {
@@ -93,6 +95,17 @@ class RideNotifier(private val context: Context) {
         }
     }
 
+    fun show(warning: PaceWarning) = when (warning) {
+        is PaceWarning.Point -> alert(
+            Channel.COT, ID_PACE_POINT, "Telat ke km ${formatKm(warning.km)}",
+            "Perkiraan sampai ${formatClock(warning.etaAt)}, targetnya paling lambat ${formatClock(warning.latestAt)}.", emptyList(),
+        )
+        is PaceWarning.Prayer -> alert(
+            Channel.COT, ID_PACE_COT, "Finis bisa lewat batas sholat",
+            "Kalau rutenya tetap penuh, finis sekitar ${formatClock(warning.etaAt)}. Batasnya ${formatClock(warning.limitAt)}.", emptyList(),
+        )
+    }
+
     fun showTestEat() = alert(
         Channel.EAT, ID_TEST_EAT, "Tes makan: roti/pisang", "Kalau ini muncul di band, pengingat makan sudah sampai.", emptyList(),
     )
@@ -101,8 +114,9 @@ class RideNotifier(private val context: Context) {
         Channel.DRINK, ID_TEST_DRINK, "Tes minum: 3-4 teguk", "Kalau ini muncul di band, pengingat minum sudah sampai.", emptyList(),
     )
 
-    fun showFinished(ride: Ride, endedAt: Long) {
-        val text = "${formatDuration(endedAt - ride.startedAt)}, makan ${ride.eat.count} kali, minum ${ride.drink.count} kali. " +
+    fun showFinished(ride: Ride, endedAt: Long, gpsKm: Double?) {
+        val distance = gpsKm?.let { "${formatKm(it)} km, " }.orEmpty()
+        val text = "$distance${formatDuration(endedAt - ride.startedAt)}, makan ${ride.eat.count} kali, minum ${ride.drink.count} kali. " +
             "Ketuk untuk isi log."
         val notification = base(Channel.SESSION, "Ride selesai", text)
             .setContentIntent(openApp(ride.id))
@@ -113,11 +127,12 @@ class RideNotifier(private val context: Context) {
     }
 
     /** [ride] null dipakai sesaat setelah service hidup, sebelum database terbaca. */
-    fun ongoing(ride: Ride?, now: Long): Notification {
+    fun ongoing(ride: Ride?, now: Long, gps: String? = null): Notification {
         val eatAt = ride?.eat?.nextAt
         val title = if (eatAt == null) "Ride berjalan" else "Ride berjalan, makan berikutnya dalam ${minutesUntil(eatAt, now)} menit"
         val text = ride?.let { r ->
             listOfNotNull(
+                gps,
                 r.drink.nextAt?.let { "Minum dalam ${minutesUntil(it, now)} menit" },
                 "sudah makan ${r.eat.count} kali",
             ).joinToString(", ")
@@ -132,7 +147,7 @@ class RideNotifier(private val context: Context) {
             .build()
     }
 
-    fun updateOngoing(ride: Ride, now: Long) = notify(ID_ONGOING, ongoing(ride, now))
+    fun updateOngoing(ride: Ride, now: Long, gps: String?) = notify(ID_ONGOING, ongoing(ride, now, gps))
 
     fun cancelEat() = manager.cancel(ID_EAT)
     fun cancelDrink() = manager.cancel(ID_DRINK)
@@ -142,6 +157,8 @@ class RideNotifier(private val context: Context) {
         cancelEat()
         cancelDrink()
         manager.cancel(ID_COT)
+        manager.cancel(ID_PACE_POINT)
+        manager.cancel(ID_PACE_COT)
     }
 
     private fun alert(channel: Channel, id: Int, title: String, text: String, actions: List<NotificationCompat.Action>) {
@@ -201,5 +218,7 @@ class RideNotifier(private val context: Context) {
         private const val ID_FINISHED = 5
         private const val ID_TEST_EAT = 6
         private const val ID_TEST_DRINK = 7
+        private const val ID_PACE_POINT = 8
+        private const val ID_PACE_COT = 9
     }
 }

@@ -49,26 +49,25 @@ class RideFiles(private val context: Context, private val rides: RideDao) {
         input.mark(2)
         val isZip = input.read() == 'P'.code && input.read() == 'K'.code
         input.reset()
-        if (!isZip) return input.readText()
+        if (!isZip) return input.readTextWithLimit()
         val zip = ZipInputStream(input)
         while (true) {
             val entry = zip.nextEntry ?: return null
-            if (entry.name.substringAfterLast('/') == "activities.csv") return zip.readText()
+            if (entry.name.substringAfterLast('/') == "activities.csv") return zip.readTextWithLimit()
         }
     }
+}
 
-    private fun InputStream.readText(): String {
-        val bytes = ByteArrayOutputStream()
-        val buffer = ByteArray(64 * 1024)
-        while (true) {
-            val count = read(buffer)
-            if (count < 0) return bytes.toString(Charsets.UTF_8.name())
-            bytes.write(buffer, 0, count)
-            if (bytes.size() > MAX_BYTES) throw IOException("File lebih besar dari batas")
-        }
-    }
+private const val MAX_BYTES = 40 * 1024 * 1024
 
-    private companion object {
-        const val MAX_BYTES = 40 * 1024 * 1024
+/** Mencegah app kehabisan memori kalau user salah memilih file, misalnya video. */
+internal fun InputStream.readTextWithLimit(): String {
+    val bytes = ByteArrayOutputStream()
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) return bytes.toString(Charsets.UTF_8.name())
+        bytes.write(buffer, 0, count)
+        if (bytes.size() > MAX_BYTES) throw IOException("File lebih besar dari batas")
     }
 }

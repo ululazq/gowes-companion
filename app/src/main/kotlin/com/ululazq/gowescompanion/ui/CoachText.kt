@@ -3,6 +3,7 @@ package com.ululazq.gowescompanion.ui
 import com.ululazq.gowescompanion.data.Settings
 import com.ululazq.gowescompanion.domain.Advice
 import com.ululazq.gowescompanion.domain.BuildUp
+import com.ululazq.gowescompanion.domain.Complaint
 import com.ululazq.gowescompanion.domain.HrZones
 import com.ululazq.gowescompanion.domain.LongRideWeek
 import com.ululazq.gowescompanion.domain.PaceSource
@@ -41,9 +42,16 @@ fun Advice.text(settings: Settings): AdviceText = when (this) {
     )
     is Advice.TooHard -> AdviceText(
         "Lebih sering santai",
-        "$hard dari $total ride dalam 4 minggu terakhir rata-rata HR-nya di atas ${settings.zone2Upper} bpm. " +
+        if (fromEffort) "$hard dari $total ride dalam 4 minggu terakhir tergolong berat, dari HR di atas ${settings.zone2Upper} bpm " +
+            "atau nilai capek 5 ke atas. Dari tiap 3 ride, buat 2 terasa santai."
+        else "$hard dari $total ride dalam 4 minggu terakhir rata-rata HR-nya di atas ${settings.zone2Upper} bpm. " +
             "Dari tiap 3 ride, buat 2 di bawah angka itu.",
     )
+    is Advice.Tired -> AdviceText(
+        "Ambil beberapa hari santai",
+        "$rides ride terakhirmu semuanya kamu nilai 7 ke atas. Ride berikutnya pendek dan santai, sampai nilainya turun ke 4 atau kurang.",
+    )
+    is Advice.Pattern -> AdviceText("${complaint.label} berulang", patternDetail())
     is Advice.AddHardRide -> AdviceText("Boleh tambah satu ride kencang", hardRide(rides, settings))
     is Advice.Efficiency -> if (percent > 0) AdviceText(
         "Makin efisien",
@@ -54,6 +62,23 @@ fun Advice.text(settings: Settings): AdviceText = when (this) {
             "Kalau kaki terasa berat, ambil seminggu ringan.",
     )
 }
+
+private fun Advice.Pattern.patternDetail(): String = listOfNotNull(
+    "Muncul di $times dari $rated ride yang kamu nilai dalam 90 hari.",
+    overMin?.let { "Semuanya di ride ${formatMinutes(it)} ke atas." },
+    when (complaint) {
+        Complaint.KRAM -> "Kram lebih sering datang saat ride lebih berat dari yang biasa kamu jalani, jadi naikkan jarak dan kecepatan " +
+            "pelan-pelan. Minum dan elektrolit belum terbukti mencegahnya."
+        Complaint.LEMAS ->
+            if (lowEating) "Di ride itu makanmu kurang dari 1,5 item per jam. Mulai makan lebih awal, lalu tiap 30 menit."
+            else "Cek lagi makan sebelum berangkat dan porsi selama ride."
+        Complaint.MUAL -> "Coba porsi lebih kecil tapi lebih sering, dan jangan mencoba makanan baru di ride panjang."
+        Complaint.LUTUT -> "Cek tinggi sadel dan posisi cleat, lalu pakai gigi yang lebih ringan. Kalau tetap sakit, periksa ke dokter atau fisioterapis."
+        Complaint.PUNGGUNG -> "Cek jarak dan tinggi setang, dan ganti posisi duduk sesekali. Kalau tetap sakit, periksa ke dokter atau fisioterapis."
+        Complaint.TANGAN -> "Ganti posisi tangan lebih sering dan jangan bertumpu di setang. Kalau tetap kesemutan setelah ride, periksa ke dokter."
+        Complaint.PUSING -> "Berhenti kalau pusingnya datang lagi. Karena sudah berulang, periksa ke dokter sebelum ride panjang berikutnya."
+    },
+).joinToString(" ")
 
 private fun hardRide(rides: Int, settings: Settings): String {
     val all = "Semua $rides ride dalam 4 minggu terakhir santai."

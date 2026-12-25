@@ -92,7 +92,13 @@ class CoachViewModel(rides: RideDao, private val settings: SettingsRepository) :
     fun edit(next: GoalForm) {
         form.value = next
         viewModelScope.launch {
-            settings.update { it.copy(goalKm = next.km, goalGainM = next.gainM, goalLimitMin = next.limitMin) }
+            settings.update {
+                val sameRoute = it.goalKm == next.km && it.goalGainM == next.gainM
+                it.copy(
+                    goalKm = next.km, goalGainM = next.gainM, goalLimitMin = next.limitMin,
+                    goalRouteId = it.goalRouteId.takeIf { sameRoute },
+                )
+            }
         }
     }
 
@@ -102,7 +108,7 @@ class CoachViewModel(rides: RideDao, private val settings: SettingsRepository) :
 }
 
 @Composable
-fun CoachScreen(onBack: () -> Unit, onUse: (RideTime) -> Unit) {
+fun CoachScreen(onBack: () -> Unit, onUse: (RideTime) -> Unit, onPace: () -> Unit) {
     val viewModel = appViewModel { CoachViewModel(it.rides, it.settings) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     var pickDate by rememberSaveable { mutableStateOf(false) }
@@ -112,7 +118,7 @@ fun CoachScreen(onBack: () -> Unit, onUse: (RideTime) -> Unit) {
             ScreenColumn(padding) {
                 GoalFields(ui.form, viewModel::edit)
                 if (ui.time == null) BodyText("Isi jarak untuk melihat COT yang pas buat kamu.")
-                else TimeResult(ui, ui.time, onUse)
+                else TimeResult(ui, ui.time, onUse, onPace)
                 AdviceList(ui)
                 GoalPlan(ui, onPickDate = { pickDate = true })
                 Ladder(ui.ladder)
@@ -150,7 +156,7 @@ private fun GoalFields(form: GoalForm, onEdit: (GoalForm) -> Unit) {
 }
 
 @Composable
-private fun TimeResult(ui: CoachUi, time: RideTime, onUse: (RideTime) -> Unit) {
+private fun TimeResult(ui: CoachUi, time: RideTime, onUse: (RideTime) -> Unit, onPace: () -> Unit) {
     val start = ui.settings.startTime
     Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
         BodyText("COT yang disarankan")
@@ -172,6 +178,7 @@ private fun TimeResult(ui: CoachUi, time: RideTime, onUse: (RideTime) -> Unit) {
     if (time.targetMin <= CarbCalculator.MAX_DURATION_MIN) {
         PrimaryButton("Pakai untuk rencana ride", { onUse(time) })
     }
+    SecondaryButton("Target waktu per titik", onPace)
 }
 
 @Composable

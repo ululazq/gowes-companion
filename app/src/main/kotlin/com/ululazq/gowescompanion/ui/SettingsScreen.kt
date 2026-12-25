@@ -28,15 +28,19 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun setGps(on: Boolean) { viewModelScope.launch { container.rideController.setGps(on) } }
+
     fun setAutoConditions(on: Boolean) {
         container.receiverScope.launch { container.autoConditions.setEnabled(on) }
     }
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onBandHelp: () -> Unit, onZones: () -> Unit, onPlace: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onBandHelp: () -> Unit, onZones: () -> Unit, onPlace: () -> Unit, onData: () -> Unit) {
     val viewModel = appViewModel { SettingsViewModel(it) }
     val state by viewModel.settings.collectAsStateWithLifecycle()
+    val gps = rememberGpsToggle(viewModel::setGps)
+    val located = rememberSystemStatus().location
     AppScaffold("Pengaturan", onBack = onBack) { padding ->
         LoadableContent(state, padding) { s ->
             ScreenColumn(padding, spacing = Jarak.s) {
@@ -58,6 +62,16 @@ fun SettingsScreen(onBack: () -> Unit, onBandHelp: () -> Unit, onZones: () -> Un
                     detail = "Diambil saat app dibuka dan tiap sekitar 3 jam",
                 )
                 LinkRow("Lokasi", "${s.place.name}. Untuk AQI, cuaca, dan jam sholat", onPlace)
+
+                SectionTitle("GPS")
+                SwitchRow(
+                    "Catat jarak dengan GPS", s.gps && located, gps.set,
+                    detail = "Hanya selama ride. Baterai lebih cepat habis.",
+                )
+                if (gps.denied && !located) GpsDenied()
+
+                SectionTitle("Data")
+                LinkRow("Cadangan lengkap", "Simpan atau pulihkan semua isi app dalam satu file", onData)
 
                 SectionTitle("Band dan zona")
                 LinkRow("Notifikasi ke Huawei Band", "Cara mengaktifkan dan tes getar", onBandHelp)
@@ -103,6 +117,10 @@ private fun Permissions() {
             "Kalau yang terbuka daftar aplikasi, cari Gowes Companion lalu pilih Jangan optimalkan atau Tidak dibatasi. " +
             "Di sebagian merek HP, nyalakan juga Mulai otomatis di pengaturan aplikasi.",
         "Matikan hemat baterai", context::openBatterySettings,
+    )
+    PermissionBlock(
+        "Lokasi", system.location, "Diizinkan", "Belum diizinkan, dan boleh dibiarkan",
+        "Hanya untuk mencatat jarak dengan GPS selama ride. Jalurnya disimpan di HP dan tidak pernah dikirim.",
     )
     PermissionBlock(
         "Berjalan di latar depan", null, "", "",

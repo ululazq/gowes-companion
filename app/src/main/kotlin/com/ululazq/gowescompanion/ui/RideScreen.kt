@@ -18,6 +18,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,18 +34,41 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
+import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.data.Ride
+import com.ululazq.gowescompanion.domain.Pacing
 import com.ululazq.gowescompanion.domain.PrayerCot
 import com.ululazq.gowescompanion.domain.ReminderTimer
 import com.ululazq.gowescompanion.domain.RideEngine
-import com.ululazq.gowescompanion.ride.RideController
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.ceil
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class RideViewModel(private val controller: RideController) : ViewModel() {
+class RideViewModel(container: AppContainer) : ViewModel() {
+    private val controller = container.rideController
     val ride = controller.active.loadableIn(this)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val track = controller.active.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null) flowOf(null) else container.tracks.observe(id)
+    }
+
+    val gps = combine(container.settings.settings, container.gps.status, track) { s, status, track ->
+        GpsUi(container.gps.exists(), s.gps, status, track?.totals)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GpsUi())
+
+    fun setGps(on: Boolean) { viewModelScope.launch { controller.setGps(on) } }
 
     fun ate() { viewModelScope.launch { controller.ate() } }
     fun drank() { viewModelScope.launch { controller.drank() } }
@@ -54,8 +78,9 @@ class RideViewModel(private val controller: RideController) : ViewModel() {
 /** [onEnded] juga dipanggil kalau ride diselesaikan dari notifikasi saat layar ini terbuka. */
 @Composable
 fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
-    val viewModel = appViewModel { RideViewModel(it.rideController) }
+    val viewModel = appViewModel { RideViewModel(it) }
     val state by viewModel.ride.collectAsStateWithLifecycle()
+    val gps by viewModel.gps.collectAsStateWithLifecycle()
     var lastId by rememberSaveable { mutableStateOf<Long?>(null) }
     var askFinish by rememberSaveable { mutableStateOf(false) }
     ShowOverLockScreen()
@@ -76,7 +101,9 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
             if (ride != null) {
                 val now by rememberNow()
                 ScreenColumn(padding) {
-                    RideContent(ride, now, viewModel::ate, viewModel::drank, onFinish = { askFinish = true })
+                    RideContent(ride, now, viewModel::ate, viewModel::drank)
+                    GpsBlock(ride, gps, now, viewModel::setGps)
+                    RideEnd(ride, gps, now, onFinish = { askFinish = true })
                 }
             }
         }
@@ -95,7 +122,7 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
 }
 
 @Composable
-private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () -> Unit, onFinish: () -> Unit) {
+private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     val type = MaterialTheme.typography
@@ -156,9 +183,22 @@ private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () ->
             minHeight = 80.dp,
         )
     }
+}
 
+@Composable
+private fun RideEnd(ride: Ride, gps: GpsUi, now: Long, onFinish: () -> Unit) {
+    val points = remember(ride.targets) { Pacing.decode(ride.targets) }
+    val planned = points.any { it.latestMin != null }
+    if (planned && !gps.on) NextByTime(ride, points, now)
     ride.cotLimitAt?.let { CotLine(it, now) }
     SecondaryButton("Selesai ride", onFinish, Modifier.padding(top = Jarak.m), minHeight = 64.dp)
+    if (planned) {
+        val start = remember(ride.startedAt) { Instant.ofEpochMilli(ride.startedAt).atZone(ZoneId.systemDefault()).toLocalTime() }
+        Column {
+            SectionTitle("Target per titik")
+            PaceRows(points, start, doneKm = gps.totals?.distanceKm?.takeIf { gps.on })
+        }
+    }
 }
 
 @Composable

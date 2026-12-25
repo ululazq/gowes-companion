@@ -7,14 +7,22 @@ import androidx.core.content.ContextCompat
 import com.ululazq.gowescompanion.data.ConditionsRepository
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.data.RideDao
+import com.ululazq.gowescompanion.data.Settings
 import com.ululazq.gowescompanion.data.SettingsRepository
+import com.ululazq.gowescompanion.data.TrackDao
+import com.ululazq.gowescompanion.domain.GpsTrack
+import com.ululazq.gowescompanion.domain.PacePoint
+import com.ululazq.gowescompanion.domain.Pacing
 import com.ululazq.gowescompanion.domain.PrayerCot
 import com.ululazq.gowescompanion.domain.ReminderTimer
 import com.ululazq.gowescompanion.domain.RideEngine
 import com.ululazq.gowescompanion.domain.RideState
+import com.ululazq.gowescompanion.domain.TrackCoverage
+import com.ululazq.gowescompanion.domain.TrackTotals
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -34,6 +42,8 @@ class RideController(
     private val conditions: ConditionsRepository,
     private val notifier: RideNotifier,
     private val alarm: RideAlarm,
+    private val tracks: TrackDao,
+    private val gps: GpsRecorder,
 ) {
     private val mutex = Mutex()
 
@@ -60,11 +70,20 @@ class RideController(
                     drink = state.drink,
                     cotLimitAt = state.cotLimitAt,
                     verdict = conditions.observe(LocalDate.now(zone)).first()?.verdict,
+                    targets = targetsFor(config),
                 ),
             )
+            settings.update { it.copy(rideTargets = "") }
             alarm.schedule(RideEngine.nextWakeAt(state))
         }
-        startService()
+        startService(withGps = true)
+    }
+
+    /** Tanpa rencana per titik, jarak rencana tetap dipakai supaya perkiraan finisnya ada. */
+    private fun targetsFor(config: Settings): String = config.rideTargets.ifEmpty {
+        val km = config.planDistanceKm
+        val minutes = config.plannedMinutes
+        if (km == null || minutes == null) "" else Pacing.encode(listOf(PacePoint(km, minutes)))
     }
 
     /** Aman dipanggil berkali-kali: jadwal yang sudah dibunyikan langsung maju ke giliran berikutnya. */
@@ -86,7 +105,18 @@ class RideController(
     /** Dari alarm atau reboot: bunyikan yang sudah waktunya, lalu hidupkan lagi service kalau tadi dimatikan. */
     suspend fun wakeUp() {
         tick()
-        if (rides.getActive() != null) startService()
+        // Service yang masih hidup tidak dimulai lagi, karena dari background jenis lokasinya bisa lepas dan GPS mati
+        if (rides.getActive() != null && !RideService.running) startService(withGps = false)
+    }
+
+    /** GPS hanya boleh dinyalakan saat app terlihat, jadi disambung lagi tiap app dibuka. */
+    suspend fun attachGps() {
+        if (gps.status.value == GpsStatus.OFF && settings.settings.first().gps && rides.getActive() != null) startService(withGps = true)
+    }
+
+    suspend fun setGps(on: Boolean) {
+        settings.update { it.copy(gps = on) }
+        if (rides.getActive() != null) startService(withGps = on)
     }
 
     suspend fun ate() = change { now -> notifier.cancelEat(); copy(eat = eat.done(now)) }
@@ -97,10 +127,12 @@ class RideController(
     suspend fun finish(notify: Boolean) = exclusive {
         val ride = rides.getActive() ?: return@exclusive
         val now = System.currentTimeMillis()
-        rides.update(ride.copy(endedAt = now))
+        val totals = tracks.close(ride.id)?.totals
+        val complete = totals != null && GpsTrack.coverage(totals, ride.startedAt, now) == TrackCoverage.LENGKAP
+        rides.update(ride.copy(endedAt = now, distanceKm = ride.distanceKm ?: totals?.takeIf { complete }?.roundedKm))
         alarm.cancel()
         notifier.cancelReminders()
-        if (notify) notifier.showFinished(ride, now)
+        if (notify) notifier.showFinished(ride, now, totals?.distanceKm)
     }
 
     /** Untuk ride yang tidak sengaja diselesaikan. */
@@ -108,10 +140,12 @@ class RideController(
         val ride = rides.get(id)
         if (ride == null || rides.getActive() != null) return@exclusive
         val state = RideEngine.resume(ride.state(), System.currentTimeMillis())
-        rides.update(ride.with(state).copy(endedAt = null))
+        // Jarak dari GPS masih akan bertambah, sedangkan angka yang diketik user dibiarkan
+        val fromGps = ride.distanceKm != null && ride.distanceKm == tracks.get(id)?.totals?.roundedKm
+        rides.update(ride.with(state).copy(endedAt = null, distanceKm = ride.distanceKm.takeIf { !fromGps }))
         notifier.cancelFinished()
         alarm.schedule(RideEngine.nextWakeAt(state))
-        startService()
+        startService(withGps = true)
     }
 
     private fun ReminderTimer.snoozed(now: Long) = snooze(now, RideEngine.SNOOZE_MIN)
@@ -126,9 +160,12 @@ class RideController(
     private suspend fun exclusive(block: suspend () -> Unit) =
         withContext(NonCancellable) { mutex.withLock { block() } }
 
-    private fun startService() {
+    private suspend fun startService(withGps: Boolean) {
+        val useGps = withGps && gps.allowed() && settings.settings.first().gps
         try {
-            ContextCompat.startForegroundService(context, Intent(context, RideService::class.java))
+            ContextCompat.startForegroundService(
+                context, Intent(context, RideService::class.java).putExtra(RideService.EXTRA_GPS, useGps),
+            )
         } catch (_: IllegalStateException) {
             // Sistem menolak start dari background. Alarm tetap terjadwal dan mencoba lagi di pengingat berikutnya.
         }
@@ -141,3 +178,6 @@ class RideController(
             .acquire(10_000L)
     }
 }
+
+/** Dua angka di belakang koma, sama dengan yang tampil di log. */
+val TrackTotals.roundedKm: Double get() = (distanceKm * 100).roundToInt() / 100.0

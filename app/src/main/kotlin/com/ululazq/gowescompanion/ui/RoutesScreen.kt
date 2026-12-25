@@ -34,6 +34,7 @@ import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.RouteMath
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -108,6 +109,9 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
     }
 }
 
+/** Sama dengan dua desimal yang tampil di Pelatih. Kalau beda, mengubah COT di sana dianggap mengganti rute. */
+private fun roundedGoal(km: Double): Double = (km * 100).roundToInt() / 100.0
+
 const val CANNOT_OPEN_FILE = "File itu tidak bisa dibuka. Salin dulu ke penyimpanan HP, lalu coba lagi."
 
 @Composable
@@ -136,7 +140,7 @@ class RouteDetailViewModel(
 
     fun setAsGoal(route: SavedRoute, onDone: () -> Unit) {
         viewModelScope.launch {
-            settings.update { it.copy(goalKm = route.distanceKm, goalGainM = route.gainM) }
+            settings.update { it.copy(goalKm = roundedGoal(route.distanceKm), goalGainM = route.gainM, goalRouteId = route.id) }
             onDone()
         }
     }
@@ -150,7 +154,7 @@ class RouteDetailViewModel(
 }
 
 @Composable
-fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit, onCoach: () -> Unit) {
+fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit, onCoach: () -> Unit, onPace: () -> Unit) {
     val viewModel = appViewModel { RouteDetailViewModel(id, it.routes, it.settings) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     var askDelete by rememberSaveable { mutableStateOf(false) }
@@ -166,7 +170,13 @@ fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit, onC
         LoadableContent(state, padding) { ui ->
             val route = ui.route
             if (route == null) CenterMessage("Rute ini sudah dihapus.", padding)
-            else ScreenColumn(padding) { RouteContent(route, ui.speedKmh, onUse, onCoach = { viewModel.setAsGoal(route, onCoach) }) }
+            else ScreenColumn(padding) {
+                RouteContent(
+                    route, ui.speedKmh, onUse,
+                    onCoach = { viewModel.setAsGoal(route, onCoach) },
+                    onPace = { viewModel.setAsGoal(route, onPace) },
+                )
+            }
         }
     }
     if (askDelete) {
@@ -181,7 +191,7 @@ fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit, onC
 }
 
 @Composable
-private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) -> Unit, onCoach: () -> Unit) {
+private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) -> Unit, onCoach: () -> Unit, onPace: () -> Unit) {
     val points = remember(route.points) { RouteMath.decode(route.points) }
     val km = formatNumber(route.distanceKm)
     val minutes = CarbCalculator.plannedMinutes(null, route.distanceKm, speedKmh)
@@ -200,6 +210,7 @@ private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) ->
     PrimaryButton("Pakai jarak ini untuk bekal", { onUse(route.distanceKm) }, enabled = minutes != null)
     if (minutes == null) BodyText("Perkiraan durasinya lebih dari 12 jam, di luar batas kalkulator bekal.")
     SecondaryButton("Hitung COT rute ini", onCoach)
+    SecondaryButton("Target waktu per titik", onPace)
 }
 
 @Composable

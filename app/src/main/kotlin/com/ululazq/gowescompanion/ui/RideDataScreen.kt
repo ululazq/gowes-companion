@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,14 +19,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.ululazq.gowescompanion.AppContainer
+import com.ululazq.gowescompanion.data.BackupReading
 import com.ululazq.gowescompanion.data.ImportPreview
-import com.ululazq.gowescompanion.data.RideDao
-import com.ululazq.gowescompanion.data.RideFiles
+import com.ululazq.gowescompanion.data.RestoreResult
+import com.ululazq.gowescompanion.domain.Backup
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -32,17 +37,19 @@ sealed interface Transfer {
     data object Idle : Transfer
     data object Busy : Transfer
     data class Preview(val data: ImportPreview) : Transfer
+    data class Restore(val backup: Backup) : Transfer
     data class Done(val message: String) : Transfer
     data class Failed(val message: String) : Transfer
 }
 
-class RideDataViewModel(rides: RideDao, private val files: RideFiles) : ViewModel() {
-    val finishedCount = rides.observeFinished().map { it.size }.loadableIn(this)
+class RideDataViewModel(private val container: AppContainer) : ViewModel() {
+    private val files = container.rideFiles
+    val finishedCount = container.rides.observeFinished().map { it.size }.loadableIn(this)
 
     private val _transfer = MutableStateFlow<Transfer>(Transfer.Idle)
     val transfer = _transfer.asStateFlow()
 
-    fun export(uri: Uri) = process("File tidak bisa ditulis. Pilih folder lain, misalnya Download.") {
+    fun export(uri: Uri) = process(CANNOT_WRITE_FILE) {
         Transfer.Done("${files.export(uri)} ride tersimpan ke file CSV.")
     }
 
@@ -60,6 +67,31 @@ class RideDataViewModel(rides: RideDao, private val files: RideFiles) : ViewMode
     fun save(preview: ImportPreview) = process("Ride tidak bisa disimpan. Cek sisa penyimpanan HP.") {
         files.save(preview)
         Transfer.Done("Selesai. ${preview.new.size} ride ditambahkan, ${preview.changed.size} ride dilengkapi.")
+    }
+
+    fun backUp(uri: Uri) = process(CANNOT_WRITE_FILE) {
+        Transfer.Done("Cadangan tersimpan, termasuk ${container.backups.save(uri)} ride. Simpan juga salinannya di luar HP.")
+    }
+
+    fun readBackup(uri: Uri) = process(CANNOT_OPEN_FILE) {
+        when (val reading = container.backups.read(uri)) {
+            is BackupReading.Ready -> Transfer.Restore(reading.backup)
+            BackupReading.Unknown -> Transfer.Failed("File itu bukan cadangan Gowes Companion, atau isinya terpotong.")
+            BackupReading.Newer -> Transfer.Failed("Cadangan itu dibuat versi app yang lebih baru. Perbarui app dulu.")
+        }
+    }
+
+    fun restore(backup: Backup, onRestored: () -> Unit) = process("Cadangan tidak bisa dipulihkan. Data di HP tidak berubah.") {
+        when (container.backups.restore(backup)) {
+            RestoreResult.DONE -> {
+                container.notifier.createChannels(container.settings.settings.first().sound)
+                container.receiverScope.launch { container.autoConditions.refresh() }
+                onRestored()
+                Transfer.Done("Semua data sudah dipulihkan, termasuk ${backup.count("rides")} ride.")
+            }
+            RestoreResult.RIDE_ACTIVE -> Transfer.Failed("Selesaikan ride yang sedang berjalan dulu, lalu coba lagi.")
+            RestoreResult.DAMAGED -> Transfer.Failed("Isi cadangan itu rusak. Data di HP tidak berubah.")
+        }
     }
 
     fun cancel() { _transfer.value = Transfer.Idle }
@@ -84,6 +116,8 @@ class RideDataViewModel(rides: RideDao, private val files: RideFiles) : ViewMode
     }
 }
 
+private const val CANNOT_WRITE_FILE = "File tidak bisa ditulis. Pilih folder lain, misalnya Download."
+
 private val stravaSteps = listOf(
     "Buka strava.com di browser, lalu ganti bahasanya ke English di bagian bawah halaman.",
     "Masuk ke Settings, My Account, lalu cari Download or Delete Your Account dan tekan Get Started.",
@@ -92,44 +126,59 @@ private val stravaSteps = listOf(
 )
 
 @Composable
-fun RideDataScreen(onBack: () -> Unit) {
-    val viewModel = appViewModel { RideDataViewModel(it.rides, it.rideFiles) }
+fun RideDataScreen(onBack: () -> Unit, onRestored: () -> Unit) {
+    val viewModel = appViewModel { RideDataViewModel(it) }
     val countState by viewModel.finishedCount.collectAsStateWithLifecycle()
     val transfer by viewModel.transfer.collectAsStateWithLifecycle()
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri -> uri?.let(viewModel::export) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::read) }
+    val backupSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(viewModel::backUp) }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::readBackup) }
     val busy = transfer == Transfer.Busy
 
     AppScaffold("Data ride", onBack = onBack) { padding ->
         LoadableContent(countState, padding) { count ->
-            ScreenColumn(padding) {
-                when (val t = transfer) {
-                    Transfer.Busy -> Status("Memproses file...")
-                    is Transfer.Done -> Status(t.message)
-                    is Transfer.Failed -> ErrorText(t.message)
-                    else -> Unit
-                }
-                SectionTitle("Ekspor ke CSV")
-                BodyText(
-                    "Semua ride yang sudah selesai disimpan ke satu file. Bisa dibuka di Excel atau Google Sheets, " +
-                        "dan bisa diimpor lagi ke app ini setelah pasang ulang.",
-                )
-                PrimaryButton(
-                    if (count == 0) "Belum ada ride untuk diekspor" else "Ekspor $count ride",
-                    { saver.launch("gowes-companion-${LocalDate.now()}.csv") },
-                    enabled = count > 0 && !busy,
-                )
-                SectionTitle("Impor ride")
-                BodyText("Pilih CSV dari app ini, atau zip arsip Strava. Ride yang sudah ada tidak akan dobel, dan isian kamu tidak ditimpa.")
-                SecondaryButton("Pilih file", { picker.launch(arrayOf("*/*")) }, enabled = !busy)
-                SectionTitle("Cara ambil arsip Strava")
-                Column(verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
-                    stravaSteps.forEachIndexed { i, step -> BodyText("${i + 1}. $step") }
+            Column(Modifier.padding(padding)) {
+                TransferStatus(transfer)
+                ScreenColumn(PaddingValues(), Modifier.weight(1f)) {
+                    SectionTitle("Cadangan lengkap")
+                    BodyText(
+                        "Ride dan jalur GPS-nya, checklist, rute, perawatan, putusan harian, dan pengaturan dalam satu file. " +
+                            "Pakai ini kalau ganti HP atau mau menghapus app.",
+                    )
+                    PrimaryButton("Simpan cadangan", { backupSaver.launch("gowes-companion-cadangan-${LocalDate.now()}.json") }, enabled = !busy)
+                    SecondaryButton("Pulihkan dari cadangan", { backupPicker.launch(arrayOf("*/*")) }, enabled = !busy)
+                    BodyText("File ini berisi jalur ride dan lokasi pilihanmu. Jangan dibagikan ke orang lain.")
+                    SectionTitle("Ekspor ke CSV")
+                    BodyText(
+                        "Hanya log ride. Bisa dibuka di Excel atau Google Sheets, dan bisa diimpor lagi tanpa menghapus data yang sudah ada.",
+                    )
+                    SecondaryButton(
+                        if (count == 0) "Belum ada ride untuk diekspor" else "Ekspor $count ride",
+                        { saver.launch("gowes-companion-${LocalDate.now()}.csv") },
+                        enabled = count > 0 && !busy,
+                    )
+                    SectionTitle("Impor ride")
+                    BodyText("Pilih CSV dari app ini, atau zip arsip Strava. Ride yang sudah ada tidak akan dobel, dan isian kamu tidak ditimpa.")
+                    SecondaryButton("Pilih file", { picker.launch(arrayOf("*/*")) }, enabled = !busy)
+                    SectionTitle("Cara ambil arsip Strava")
+                    Column(verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
+                        stravaSteps.forEachIndexed { i, step -> BodyText("${i + 1}. $step") }
+                    }
                 }
             }
         }
     }
 
+    (transfer as? Transfer.Restore)?.backup?.let { backup ->
+        ConfirmDialog(
+            title = "Ganti semua data?",
+            text = describe(backup),
+            confirm = "Ganti semua data",
+            onConfirm = { viewModel.restore(backup, onRestored) },
+            onDismiss = viewModel::cancel,
+        )
+    }
     (transfer as? Transfer.Preview)?.data?.let { preview ->
         ConfirmDialog(
             title = if (preview.new.isEmpty()) "Lengkapi ${preview.changed.size} ride?" else "Impor ${preview.new.size} ride?",
@@ -140,6 +189,11 @@ fun RideDataScreen(onBack: () -> Unit) {
         )
     }
 }
+
+private fun describe(backup: Backup): String =
+    "Cadangan ${formatShortDate(localDateOf(backup.createdAt))} jam ${formatClock(backup.createdAt)} berisi ${backup.count("rides")} ride, " +
+        "${backup.count("routes")} rute, dan ${backup.count("checklist_items")} item checklist.\n\n" +
+        "Semua data yang ada di app sekarang diganti dengan isi file ini, dan tidak bisa dibatalkan."
 
 private fun describe(preview: ImportPreview): String = buildList {
     if (preview.new.isNotEmpty()) {
@@ -155,7 +209,19 @@ private fun describe(preview: ImportPreview): String = buildList {
     }
 }.joinToString("\n\n")
 
+/** Di luar kolom yang digulir, karena tombolnya bisa jauh di bawah. */
 @Composable
-private fun Status(text: String) {
-    Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium)
+private fun TransferStatus(transfer: Transfer) {
+    val modifier = Modifier.padding(horizontal = Jarak.m, vertical = Jarak.s)
+    when (transfer) {
+        Transfer.Busy -> Status("Memproses file...", modifier)
+        is Transfer.Done -> Status(transfer.message, modifier)
+        is Transfer.Failed -> ErrorText(transfer.message, modifier)
+        else -> Unit
+    }
+}
+
+@Composable
+private fun Status(text: String, modifier: Modifier) {
+    Text(text, modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium)
 }

@@ -18,6 +18,9 @@ data class CoachRide(
     val eatCount: Int = 0,
     val eatIgnored: Int = 0,
     val fromApp: Boolean = true,
+    /** Nilai capek 1 sampai 10 dari user. */
+    val effort: Int? = null,
+    val complaints: Set<Complaint> = emptySet(),
 ) {
     /** Jarak ditambah tanjakan yang disetarakan jadi km datar. */
     val flatKm: Double get() = TimeTarget.flatKm(km, gainM)

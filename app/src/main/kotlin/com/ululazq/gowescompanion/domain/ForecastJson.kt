@@ -13,6 +13,9 @@ object ForecastJson {
         val airTimes = airHours.getJSONArray("time")
         val aqi = airHours.getJSONArray("us_aqi")
         val aqiAt = (0 until airTimes.length()).associate { airTimes.getLong(it) to aqi.number(it)?.toInt() }
+        // Prakiraan yang disimpan versi 0.4 belum punya kolom ini
+        val pm = airHours.optJSONArray("pm2_5")
+        val pmAt = if (pm == null) emptyMap() else (0 until airTimes.length()).associate { airTimes.getLong(it) to pm.number(it) }
 
         val hourly = JSONObject(weather).getJSONObject("hourly")
         val times = hourly.getJSONArray("time")
@@ -29,6 +32,7 @@ object ForecastJson {
                 rainChance = chance.number(i)?.toInt(),
                 feelsLike = feels.number(i),
                 windKmh = wind.number(i),
+                pm25 = pmAt[at],
             )
         }
     }

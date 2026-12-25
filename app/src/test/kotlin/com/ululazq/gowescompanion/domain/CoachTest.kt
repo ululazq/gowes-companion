@@ -190,3 +190,64 @@ class CoachTest {
         assertEquals(listOf(Advice.Efficiency(10)), advise(*(now + before).toTypedArray()))
     }
 }
+
+class EffortTest {
+    private fun rated(daysAgo: Long, effort: Int, km: Double = 40.0, hr: Int? = null, eat: Int = 0, vararg complaints: Complaint) =
+        ride(daysAgo, km, hr = hr, eat = eat).copy(effort = effort, complaints = complaints.toSet())
+
+    private fun advise(vararg rides: CoachRide) = Coach.advise(rides.toList(), today, zone2Upper = 140)
+
+    @Test
+    fun `nilai capek menggantikan HR yang kosong`() {
+        val advice = advise(rated(1, 6), rated(8, 6), rated(15, 3)).filterIsInstance<Advice.TooHard>().single()
+        assertEquals(Advice.TooHard(hard = 2, total = 3, fromEffort = true), advice)
+        // HR rendah menang atas nilai capek
+        assertTrue(advise(rated(1, 6, hr = 130), rated(8, 6, hr = 130), rated(15, 3)).none { it is Advice.TooHard })
+    }
+
+    @Test
+    fun `tiga ride berat berturut-turut disarankan santai`() {
+        assertTrue(advise(rated(1, 7), rated(4, 8), rated(9, 9)).any { it is Advice.Tired })
+        assertTrue(advise(rated(1, 4), rated(4, 8), rated(9, 9)).none { it is Advice.Tired })
+        assertTrue(advise(rated(1, 7), rated(4, 8), rated(20, 9)).none { it is Advice.Tired })
+    }
+
+    @Test
+    fun `keluhan sekali belum jadi pola`() {
+        assertTrue(advise(rated(1, 5, complaints = arrayOf(Complaint.KRAM)), rated(8, 3), rated(15, 3)).none { it is Advice.Pattern })
+    }
+
+    @Test
+    fun `kram yang hanya muncul di ride panjang disebut lamanya`() {
+        val pattern = advise(
+            rated(1, 6, km = 80.0, complaints = arrayOf(Complaint.KRAM)), rated(8, 3), rated(15, 3),
+            rated(22, 6, km = 90.0, complaints = arrayOf(Complaint.KRAM)),
+        ).filterIsInstance<Advice.Pattern>().single()
+        assertEquals(Advice.Pattern(Complaint.KRAM, times = 2, rated = 4, overMin = 240, lowEating = false), pattern)
+    }
+
+    @Test
+    fun `lemas dengan makan sedikit ditandai`() {
+        val lemas = arrayOf(Complaint.LEMAS)
+        val pattern = advise(rated(1, 6, eat = 1, complaints = lemas), rated(8, 6, eat = 1, complaints = lemas), rated(15, 3))
+            .filterIsInstance<Advice.Pattern>().single()
+        assertTrue(pattern.lowEating)
+    }
+
+    @Test
+    fun `pusing selalu didahulukan`() {
+        val both = arrayOf(Complaint.KRAM, Complaint.LUTUT, Complaint.PUSING)
+        val patterns = advise(
+            rated(1, 6, complaints = both), rated(8, 6, complaints = both), rated(15, 5, complaints = arrayOf(Complaint.KRAM, Complaint.LUTUT)),
+        ).filterIsInstance<Advice.Pattern>()
+        assertEquals(listOf(Complaint.PUSING, Complaint.KRAM), patterns.map { it.complaint })
+    }
+
+    @Test
+    fun `keluhan tersimpan dan terbaca utuh`() {
+        val all = Complaint.entries.toSet()
+        assertEquals(all, Complaint.decode(Complaint.encode(all)))
+        assertEquals(setOf(Complaint.KRAM), Complaint.decode("KRAM NGANTUK"))
+        assertTrue(Complaint.decode("").isEmpty())
+    }
+}

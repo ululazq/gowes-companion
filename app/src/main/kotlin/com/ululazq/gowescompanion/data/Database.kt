@@ -13,12 +13,17 @@ import androidx.room.Update
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.ululazq.gowescompanion.domain.GeoPoint
+import com.ululazq.gowescompanion.domain.RouteMath
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ChecklistDao {
     @Query("SELECT * FROM checklist_items ORDER BY id")
     fun observeAll(): Flow<List<ChecklistItem>>
+
+    @Query("SELECT * FROM checklist_items")
+    suspend fun getAll(): List<ChecklistItem>
 
     @Insert
     suspend fun insert(items: List<ChecklistItem>)
@@ -49,6 +54,9 @@ interface ConditionsDao {
 
     @Query("SELECT * FROM conditions ORDER BY date DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<DayConditions>>
+
+    @Query("SELECT * FROM conditions")
+    suspend fun getAll(): List<DayConditions>
 
     @Query("SELECT * FROM conditions WHERE date = :date")
     suspend fun get(date: String): DayConditions?
@@ -90,6 +98,9 @@ interface RideDao {
     @Query("SELECT * FROM rides WHERE endedAt IS NOT NULL ORDER BY startedAt")
     suspend fun getFinished(): List<Ride>
 
+    @Query("SELECT * FROM rides")
+    suspend fun getAll(): List<Ride>
+
     @Insert
     suspend fun insert(ride: Ride): Long
 
@@ -109,13 +120,71 @@ interface RideDao {
     }
 
     @Query("DELETE FROM rides WHERE id = :id AND endedAt IS NOT NULL")
-    suspend fun deleteFinished(id: Long)
+    suspend fun deleteRide(id: Long): Int
+
+    @Query("DELETE FROM ride_tracks WHERE rideId = :id")
+    suspend fun deleteTrack(id: Long)
+
+    @Query("DELETE FROM track_points WHERE rideId = :id")
+    suspend fun deletePoints(id: Long)
+
+    @Transaction
+    suspend fun deleteFinished(id: Long) {
+        if (deleteRide(id) == 0) return
+        deleteTrack(id)
+        deletePoints(id)
+    }
+}
+
+@Dao
+interface TrackDao {
+    @Query("SELECT * FROM ride_tracks WHERE rideId = :rideId")
+    fun observe(rideId: Long): Flow<RideTrack?>
+
+    @Query("SELECT * FROM ride_tracks WHERE rideId = :rideId")
+    suspend fun get(rideId: Long): RideTrack?
+
+    @Query("SELECT * FROM ride_tracks")
+    suspend fun getAll(): List<RideTrack>
+
+    @Upsert
+    suspend fun save(track: RideTrack)
+
+    @Insert
+    suspend fun addPoint(point: TrackPoint)
+
+    @Query("SELECT * FROM track_points WHERE rideId = :rideId ORDER BY id")
+    suspend fun points(rideId: Long): List<TrackPoint>
+
+    @Query("DELETE FROM track_points WHERE rideId = :rideId")
+    suspend fun deletePoints(rideId: Long)
+
+    /** [RideTrack.path] tidak ikut ditulis, supaya titik GPS yang telat datang tidak menghapus jalur yang sudah jadi. */
+    @Transaction
+    suspend fun step(track: RideTrack, point: GeoPoint?) {
+        save(track.copy(path = get(track.rideId)?.path.orEmpty()))
+        if (point != null) addPoint(TrackPoint(rideId = track.rideId, lat = point.lat, lon = point.lon))
+    }
+
+    /** Ride yang dilanjutkan bisa ditutup lebih dari sekali, jadi titik baru disambung ke jalur lama. */
+    @Transaction
+    suspend fun close(rideId: Long): RideTrack? {
+        val track = get(rideId) ?: return null
+        val path = RouteMath.decode(track.path) + points(rideId).map { GeoPoint(it.lat, it.lon) }
+        val closed = track.copy(path = RouteMath.encode(RouteMath.thin(path)))
+        save(closed)
+        deletePoints(rideId)
+        return closed
+    }
 }
 
 @Dao
 interface ServiceDao {
     @Query("SELECT * FROM service_parts ORDER BY id")
     fun observeAll(): Flow<List<ServicePart>>
+
+    @Query("SELECT * FROM service_parts")
+    suspend fun getAll(): List<ServicePart>
 
     @Upsert
     suspend fun save(part: ServicePart)
@@ -129,6 +198,9 @@ interface RouteDao {
     @Query("SELECT * FROM routes ORDER BY importedAt DESC")
     fun observeAll(): Flow<List<SavedRoute>>
 
+    @Query("SELECT * FROM routes")
+    suspend fun getAll(): List<SavedRoute>
+
     @Query("SELECT * FROM routes WHERE id = :id")
     fun observe(id: Long): Flow<SavedRoute?>
 
@@ -140,8 +212,11 @@ interface RouteDao {
 }
 
 @Database(
-    entities = [ChecklistItem::class, DayConditions::class, Ride::class, ServicePart::class, SavedRoute::class],
-    version = 2,
+    entities = [
+        ChecklistItem::class, DayConditions::class, Ride::class, ServicePart::class, SavedRoute::class, RideTrack::class,
+        TrackPoint::class,
+    ],
+    version = AppDatabase.VERSION,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -150,12 +225,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun rideDao(): RideDao
     abstract fun serviceDao(): ServiceDao
     abstract fun routeDao(): RouteDao
+    abstract fun trackDao(): TrackDao
 
     companion object {
+        const val VERSION = 3
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "gowes.db")
                 .addCallback(SeedDefaults)
-                .addMigrations(AddServiceAndRoutes)
+                .addMigrations(AddServiceAndRoutes, AddTracksAndEffort)
                 .build()
     }
 
@@ -189,6 +267,26 @@ abstract class AppDatabase : RoomDatabase() {
                     "gainM INTEGER, highestM INTEGER, points TEXT NOT NULL)",
             )
             seedServiceParts(db)
+        }
+    }
+
+    private object AddTracksAndEffort : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE rides ADD COLUMN effort INTEGER")
+            db.execSQL("ALTER TABLE rides ADD COLUMN complaints TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE rides ADD COLUMN targets TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE routes ADD COLUMN profile TEXT NOT NULL DEFAULT ''")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS ride_tracks (rideId INTEGER NOT NULL, distanceKm REAL NOT NULL, " +
+                    "movingMs INTEGER NOT NULL, gapKm REAL NOT NULL, firstAt INTEGER, seenAt INTEGER, anchorAt INTEGER, " +
+                    "anchorLat REAL, anchorLon REAL, savedKm REAL NOT NULL, warnedKm REAL NOT NULL, " +
+                    "warnedCot INTEGER NOT NULL, path TEXT NOT NULL, PRIMARY KEY(rideId))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS track_points (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "rideId INTEGER NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL)",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_track_points_rideId ON track_points (rideId)")
         }
     }
 }

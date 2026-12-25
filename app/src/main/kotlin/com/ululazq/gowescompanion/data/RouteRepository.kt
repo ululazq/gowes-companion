@@ -29,6 +29,7 @@ class RouteRepository(private val context: Context, private val dao: RouteDao) {
                 gainM = stats.gainM,
                 highestM = stats.highestM,
                 points = RouteMath.encode(RouteMath.thin(gpx.points)),
+                profile = RouteMath.climbs(gpx.points).joinToString(","),
             ),
         )
     }

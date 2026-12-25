@@ -18,7 +18,7 @@ class RawForecast(val air: String, val weather: String)
 class OpenMeteo {
     suspend fun forecast(place: Place): RawForecast = coroutineScope {
         val query = "latitude=${place.latitude}&longitude=${place.longitude}&forecast_days=3&timeformat=unixtime&timezone=GMT"
-        val air = async { get("https://air-quality-api.open-meteo.com/v1/air-quality?$query&hourly=us_aqi") }
+        val air = async { get("https://air-quality-api.open-meteo.com/v1/air-quality?$query&hourly=us_aqi,pm2_5") }
         val weather = async {
             get(
                 "https://api.open-meteo.com/v1/forecast?$query" +

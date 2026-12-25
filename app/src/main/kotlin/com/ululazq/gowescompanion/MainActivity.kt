@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import com.ululazq.gowescompanion.ui.GowesNav
 import com.ululazq.gowescompanion.ui.theme.GowesTheme
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var openRideId by mutableStateOf<Long?>(null)
@@ -48,6 +49,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        container.receiverScope.launch { container.rideController.attachGps() }
     }
 
     override fun onNewIntent(intent: Intent) {
