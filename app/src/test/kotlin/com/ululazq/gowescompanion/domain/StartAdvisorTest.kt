@@ -39,9 +39,9 @@ class StartAdvisorTest {
         assertEquals(LocalTime.of(5, 0), best.start)
         assertTrue(best.good)
         // Start jam 8 masih selesai sebelum batas sholat, jadi alasannya udara
-        val (worst, reason) = StartAdvisor.avoid(options, best)!!
-        assertEquals(LocalTime.of(8, 0), worst.start)
-        assertEquals(StartReason.AIR, reason)
+        val avoid = StartAdvisor.avoid(options, best)!!
+        assertEquals(LocalTime.of(8, 0), avoid.until)
+        assertEquals(StartReason.AIR, avoid.reason)
     }
 
     @Test
@@ -49,7 +49,7 @@ class StartAdvisorTest {
         val options = options(hours { hour, h -> h.copy(pm25 = if (hour < 9) 50.0 else 5.0) }, minutes = 240)
         val best = best(options)!!
         assertFalse(best.start.isAfter(LocalTime.of(7, 0)))
-        assertEquals(StartReason.PRAYER, StartAdvisor.avoid(options, best)!!.second)
+        assertEquals(StartReason.PRAYER, StartAdvisor.avoid(options, best)!!.reason)
     }
 
     @Test
@@ -58,6 +58,16 @@ class StartAdvisorTest {
         assertEquals(LocalTime.of(7, 0), best(storm)!!.start)
         val likely = options(hours { hour, h -> if (hour >= 8) h.copy(rainChance = 70) else h })
         assertEquals(LocalTime.of(5, 0), best(likely)!!.start)
+    }
+
+    @Test
+    fun `jam berurutan yang sama buruknya disebut sebagai rentang`() {
+        val drizzle = options(hours { hour, h -> if (hour < 7) h.copy(weatherCode = 51) else h })
+        val best = best(drizzle)!!
+        assertEquals(LocalTime.of(7, 0), best.start)
+        val avoid = StartAdvisor.avoid(drizzle, best)!!
+        assertEquals(StartReason.VERDICT, avoid.reason)
+        assertEquals(LocalTime.of(4, 30) to LocalTime.of(6, 30), avoid.from to avoid.until)
     }
 
     @Test

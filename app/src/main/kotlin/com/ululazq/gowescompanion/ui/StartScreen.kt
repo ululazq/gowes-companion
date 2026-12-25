@@ -28,6 +28,7 @@ import com.ululazq.gowescompanion.data.Settings
 import com.ululazq.gowescompanion.domain.CotStatus
 import com.ululazq.gowescompanion.domain.HourForecast
 import com.ululazq.gowescompanion.domain.StartAdvisor
+import com.ululazq.gowescompanion.domain.StartAvoid
 import com.ululazq.gowescompanion.domain.StartOption
 import com.ululazq.gowescompanion.domain.StartReason
 import com.ululazq.gowescompanion.domain.Verdict
@@ -53,7 +54,7 @@ class StartUi(val settings: Settings, hours: List<HourForecast>, val status: Fet
     val options: List<StartOption> =
         StartAdvisor.options(date, now, hours, durationMin, settings.bufferMin, ZoneId.systemDefault()) { settings.nextPrayer(it)?.time }
     val best: StartOption? = StartAdvisor.best(options, settings.startTime)
-    val avoid: Pair<StartOption, StartReason>? = best?.let { StartAdvisor.avoid(options, it) }
+    val avoid: StartAvoid? = best?.let { StartAdvisor.avoid(options, it) }
     val picked: StartOption? = options.find { it.start == choice.picked } ?: best
 }
 
@@ -125,9 +126,9 @@ private fun BestStart(ui: StartUi, best: StartOption) {
             else "Tidak ada jam yang benar-benar pas. Ini yang paling mending, tapi ${best.problems().joinToString(", ")}.",
             style = MaterialTheme.typography.bodyLarge,
         )
-        ui.avoid?.let { (option, reason) ->
+        ui.avoid?.let { avoid ->
             Text(
-                "Hindari ${formatClock(option.start)}, ${reason.text(best, option)}.",
+                "Hindari ${avoid.range()}, ${avoid.text(best)}.",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -209,14 +210,17 @@ private fun StartOption.problems(): List<String> = buildList {
     if (tooHot) add("terlalu panas")
 }
 
-private fun StartReason.text(best: StartOption, other: StartOption): String = when (this) {
-    StartReason.VERDICT -> if (other.verdict == Verdict.GAS_HATI_HATI) "ada gerimis" else "putusannya ${other.verdict.title}"
-    StartReason.PRAYER -> when (other.cot) {
+private fun StartAvoid.range(): String =
+    if (from == until) formatClock(from) else "${formatClock(from)} sampai ${formatClock(until)}"
+
+private fun StartAvoid.text(best: StartOption): String = when (reason) {
+    StartReason.VERDICT -> options.first().verdict.let { if (it == Verdict.GAS_HATI_HATI) "ada gerimis" else "putusannya ${it.title}" }
+    StartReason.PRAYER -> when (options.first().cot) {
         CotStatus.MEPET -> "mepet batas sholat"
         CotStatus.CEK_JAM -> "batas sholatnya belum diketahui"
         else -> "finisnya lewat batas sholat"
     }
-    StartReason.RAIN -> "peluang hujannya ${other.outlook.rainChance}%"
-    StartReason.HEAT -> "terasa sampai ${other.outlook.feelsLikeMax}°C"
-    StartReason.AIR -> "PM2.5 naik dari ${best.outlook.pm25} ke ${other.outlook.pm25}"
+    StartReason.RAIN -> "peluang hujannya sampai ${options.maxOf { it.outlook.rainChance ?: 0 }}%"
+    StartReason.HEAT -> "terasa sampai ${options.maxOf { it.outlook.feelsLikeMax ?: 0 }}°C"
+    StartReason.AIR -> "PM2.5 naik dari ${best.outlook.pm25} ke ${options.maxOf { it.outlook.pm25 ?: 0 }}"
 }

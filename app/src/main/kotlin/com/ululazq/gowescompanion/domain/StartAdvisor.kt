@@ -19,6 +19,12 @@ data class StartOption(val start: LocalTime, val finish: LocalTime, val verdict:
 /** Pertimbangan pertama yang membuat satu jam start kalah dari jam lain. */
 enum class StartReason { VERDICT, PRAYER, RAIN, HEAT, AIR }
 
+/** Jam start berurutan yang kalah karena [reason] yang sama. */
+class StartAvoid(val options: List<StartOption>, val reason: StartReason) {
+    val from: LocalTime get() = options.first().start
+    val until: LocalTime get() = options.last().start
+}
+
 object StartAdvisor {
     const val RAIN_LIKELY = 50
 
@@ -52,11 +58,14 @@ object StartAdvisor {
     fun best(options: List<StartOption>, usual: LocalTime): StartOption? =
         options.minWithOrNull(order.thenBy { distance(it.start, usual) })
 
-    /** Jam terburuk di sekitar [best]. Jam yang jauh tidak disebut, karena tidak akan dipilih user juga. */
-    fun avoid(options: List<StartOption>, best: StartOption): Pair<StartOption, StartReason>? {
-        val worst = options.filter { distance(it.start, best.start) <= NEAR_HOURS * 3600 }.maxWithOrNull(order) ?: return null
+    /** Jam terburuk di sekitar [best], beserta jam di sebelahnya yang sama buruknya. Jam yang jauh tidak disebut. */
+    fun avoid(options: List<StartOption>, best: StartOption): StartAvoid? {
+        val near = options.filter { distance(it.start, best.start) <= NEAR_HOURS * 3600 }
+        val worst = near.maxWithOrNull(order) ?: return null
         val reason = StartReason.entries.firstOrNull { level(it, worst) > level(it, best) } ?: return null
-        return worst to reason
+        fun same(option: StartOption) = level(reason, option) == level(reason, worst)
+        val at = near.indexOf(worst)
+        return StartAvoid(near.take(at).takeLastWhile(::same) + near.drop(at).takeWhile(::same), reason)
     }
 
     private val order: Comparator<StartOption> =

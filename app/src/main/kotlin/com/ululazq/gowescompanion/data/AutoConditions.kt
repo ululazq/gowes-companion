@@ -70,9 +70,9 @@ class AutoConditions(
         AutoState(s.autoConditions, status, usable?.outlook(s, now), usable?.fetchedAt)
     }.distinctUntilChanged()
 
-    /** Semua jam yang tersimpan, untuk membandingkan jam start. Kosong kalau belum ada atau sudah basi. */
+    /** Semua jam yang tersimpan, untuk membandingkan jam start. Kosong kalau dimatikan, belum ada, atau sudah basi. */
     val hours: Flow<List<HourForecast>> = combine(forecast, settings.settings) { forecast, s ->
-        forecast?.takeIf { it.usableFor(s.place, System.currentTimeMillis()) }?.hours.orEmpty()
+        forecast?.takeIf { s.autoConditions && it.usableFor(s.place, System.currentTimeMillis()) }?.hours.orEmpty()
     }.distinctUntilChanged()
 
     /** Putusan dihitung ulang kalau jam start, durasi, atau lokasinya berubah. */
