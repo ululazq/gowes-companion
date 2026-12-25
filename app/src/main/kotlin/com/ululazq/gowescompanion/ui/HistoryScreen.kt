@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ import com.ululazq.gowescompanion.data.DayConditions
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.data.RideDao
 import com.ululazq.gowescompanion.domain.RideDistance
+import com.ululazq.gowescompanion.domain.RideSource
 import com.ululazq.gowescompanion.domain.RideStats
 import com.ululazq.gowescompanion.domain.RideTotals
 import com.ululazq.gowescompanion.ui.theme.Jarak
@@ -43,13 +45,13 @@ class HistoryViewModel(rides: RideDao, conditions: ConditionsSource) : ViewModel
 }
 
 @Composable
-fun HistoryScreen(onOpenRide: (Long) -> Unit) {
+fun HistoryScreen(onOpenRide: (Long) -> Unit, onOpenData: () -> Unit) {
     val viewModel = appViewModel { HistoryViewModel(it.rides, it.conditions) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
-    AppScaffold("Riwayat") { padding ->
+    AppScaffold("Riwayat", actions = { TextButton(onClick = onOpenData) { Text("Ekspor/impor") } }) { padding ->
         LoadableContent(state, padding) { ui ->
             if (ui.rides.isEmpty() && ui.verdicts.isEmpty()) {
-                CenterMessage("Belum ada ride. Tekan Mulai Ride di tab Hari Ini, nanti ringkasannya muncul di sini.", padding)
+                CenterMessage("Belum ada ride. Tekan Mulai Ride di tab Hari Ini, nanti ringkasannya muncul di sini. Riwayat Strava bisa diambil lewat Ekspor/impor.", padding)
             } else {
                 HistoryList(ui, onOpenRide, Modifier.padding(padding))
             }
@@ -106,6 +108,7 @@ private fun rideTitle(ride: Ride): String =
 
 private fun rideDetail(ride: Ride): String {
     val duration = formatDuration((ride.endedAt ?: ride.startedAt) - ride.startedAt)
-    val base = "${formatShortDate(localDateOf(ride.startedAt))}, $duration, makan ${ride.eat.count} kali"
+    val extra = if (ride.source == RideSource.STRAVA) "dari Strava" else "makan ${ride.eat.count} kali"
+    val base = "${formatShortDate(localDateOf(ride.startedAt))}, $duration, $extra"
     return if (ride.notes.isBlank()) base else "$base. ${ride.notes}"
 }

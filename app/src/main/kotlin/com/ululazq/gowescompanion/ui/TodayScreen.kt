@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.R
+import com.ululazq.gowescompanion.data.BikeState
 import com.ululazq.gowescompanion.data.DayConditions
 import com.ululazq.gowescompanion.data.Settings
 import com.ululazq.gowescompanion.domain.CarbCalculator
@@ -54,6 +56,7 @@ data class TodayUi(
     val checklist: ChecklistUi,
     val settings: Settings,
     val rideRunning: Boolean,
+    val bike: BikeState,
 ) {
     val cot = settings.cotResult()
 
@@ -80,8 +83,9 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
             container.checklist.items,
             container.settings.settings,
             container.rideController.active,
-        ) { conditions, items, settings, ride ->
-            TodayUi(day, conditions, ChecklistUi(items, settings.showNotOwned), settings, ride != null)
+            container.bike.state,
+        ) { conditions, items, settings, ride, bike ->
+            TodayUi(day, conditions, ChecklistUi(items, settings.showNotOwned), settings, ride != null, bike)
         }
     }.loadableIn(this)
 
@@ -98,10 +102,13 @@ class TodayNav(
     val fuel: () -> Unit,
     val settings: () -> Unit,
     val ride: () -> Unit,
+    val maintenance: () -> Unit,
+    val routes: () -> Unit,
 )
 
+/** [startRequested] bernilai true saat tombol di widget ditekan. Alurnya sama dengan menekan tombol di layar ini. */
 @Composable
-fun TodayScreen(nav: TodayNav) {
+fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Unit) {
     val viewModel = appViewModel { TodayViewModel(it) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val system = rememberSystemStatus()
@@ -120,6 +127,20 @@ fun TodayScreen(nav: TodayNav) {
     }
 
     val ready = (state as? Loadable.Ready)?.data
+    val pressStart = {
+        when {
+            ready == null -> Unit
+            ready.rideRunning -> nav.ride()
+            ready.concerns.isEmpty() -> begin()
+            else -> askConcerns = true
+        }
+    }
+    LaunchedEffect(startRequested, ready != null) {
+        if (startRequested && ready != null) {
+            onStartHandled()
+            pressStart()
+        }
+    }
     AppScaffold(
         title = ready?.date?.let(::formatLongDate) ?: "Hari ini",
         actions = {
@@ -132,13 +153,7 @@ fun TodayScreen(nav: TodayNav) {
                 Box(Modifier.fillMaxWidth().padding(Jarak.m), contentAlignment = Alignment.Center) {
                     PrimaryButton(
                         if (ready.rideRunning) "Buka ride" else "Mulai Ride",
-                        onClick = {
-                            when {
-                                ready.rideRunning -> nav.ride()
-                                ready.concerns.isEmpty() -> begin()
-                                else -> askConcerns = true
-                            }
-                        },
+                        onClick = pressStart,
                         modifier = Modifier.widthIn(max = 640.dp),
                         minHeight = 80.dp,
                     )
@@ -165,6 +180,10 @@ fun TodayScreen(nav: TodayNav) {
                     else "${formatMinutes(need.durationMin)}: ${need.mealCount} item, ${need.minGram}-${need.maxGram} g karbo",
                     nav.fuel,
                 )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LinkRow("Perawatan sepeda", ui.bike.summary, nav.maintenance, alert = ui.bike.due.isNotEmpty())
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LinkRow("Rute", "Jarak, tanjakan, dan bentuk rute dari file GPX", nav.routes)
             }
         }
     }

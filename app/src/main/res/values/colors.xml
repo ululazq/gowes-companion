@@ -2,4 +2,13 @@
 <resources>
     <color name="aspal">#14181A</color>
     <color name="marka">#FFC629</color>
+    <color name="di_atas_marka">#1B1500</color>
+    <color name="putih">#F2F0E8</color>
+    <color name="permukaan">#242B2F</color>
+    <color name="hijau">#7BD88F</color>
+    <color name="di_atas_hijau">#0B2413</color>
+    <color name="kuning_tua">#3D3209</color>
+    <color name="kuning_muda">#FFE08A</color>
+    <color name="merah">#FF8A75</color>
+    <color name="di_atas_merah">#2E0A05</color>
 </resources>

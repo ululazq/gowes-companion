@@ -216,7 +216,7 @@ fun MarkaBar(filled: Int, total: Int, description: String, modifier: Modifier = 
 }
 
 @Composable
-fun LinkRow(title: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun LinkRow(title: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier, alert: Boolean = false) {
     Row(
         modifier
             .fillMaxWidth()
@@ -227,7 +227,8 @@ fun LinkRow(title: String, detail: String, onClick: () -> Unit, modifier: Modifi
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            BodyText(detail)
+            if (alert) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            else BodyText(detail)
         }
         Icon(
             painterResource(R.drawable.ic_chevron_right),

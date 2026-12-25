@@ -3,12 +3,16 @@ package com.ululazq.gowescompanion
 import android.app.Application
 import android.content.Context
 import com.ululazq.gowescompanion.data.AppDatabase
+import com.ululazq.gowescompanion.data.BikeRepository
 import com.ululazq.gowescompanion.data.ChecklistRepository
 import com.ululazq.gowescompanion.data.ManualConditionsRepository
+import com.ululazq.gowescompanion.data.RideFiles
+import com.ululazq.gowescompanion.data.RouteRepository
 import com.ululazq.gowescompanion.data.SettingsRepository
 import com.ululazq.gowescompanion.ride.RideAlarm
 import com.ululazq.gowescompanion.ride.RideController
 import com.ululazq.gowescompanion.ride.RideNotifier
+import com.ululazq.gowescompanion.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,8 +29,12 @@ class AppContainer(context: Context) {
     val checklist = ChecklistRepository(database.checklistDao())
     val conditions = ManualConditionsRepository(database.conditionsDao())
     val rides = database.rideDao()
+    val bike = BikeRepository(rides, database.serviceDao(), settings)
+    val routes = RouteRepository(context, database.routeDao())
+    val rideFiles = RideFiles(context, rides)
     val notifier = RideNotifier(context)
     val rideController = RideController(context, rides, settings, conditions, notifier, RideAlarm(context))
+    val widget = WidgetUpdater(context, conditions, rides)
 }
 
 class GowesApp : Application() {
@@ -37,6 +45,7 @@ class GowesApp : Application() {
         container.receiverScope.launch {
             container.notifier.createChannels(container.settings.settings.first().sound)
         }
+        container.receiverScope.launch { container.widget.keepUpdated() }
     }
 }
 

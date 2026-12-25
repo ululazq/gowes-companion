@@ -1,10 +1,13 @@
 package com.ululazq.gowescompanion.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.ReminderTimer
+import com.ululazq.gowescompanion.domain.RideLog
+import com.ululazq.gowescompanion.domain.RideSource
 import com.ululazq.gowescompanion.domain.RideState
 import com.ululazq.gowescompanion.domain.Verdict
 
@@ -55,9 +58,62 @@ data class Ride(
     val hrAvg: Int? = null,
     val hrMax: Int? = null,
     val notes: String = "",
+    val elevationM: Int? = null,
+    @ColumnInfo(defaultValue = "APP") val source: RideSource = RideSource.APP,
 ) {
     fun state() = RideState(startedAt, eat, drink, cotLimitAt, cotWarned)
 
     fun with(state: RideState) =
         copy(eat = state.eat, drink = state.drink, cotLimitAt = state.cotLimitAt, cotWarned = state.cotWarned)
+
+    /** Hanya kolom yang masih kosong yang diisi. Catatan yang sudah ditulis user tidak pernah ditimpa. */
+    fun filledWith(log: RideLog) = copy(
+        distanceKm = distanceKm ?: log.distanceKm,
+        hrAvg = hrAvg ?: log.hrAvg,
+        hrMax = hrMax ?: log.hrMax,
+        elevationM = elevationM ?: log.elevationM,
+        notes = notes.ifBlank { log.notes },
+    )
+
+    fun toLog(endedAt: Long) = RideLog(
+        startedAt, endedAt, distanceKm, hrAvg, hrMax, elevationM, eat.count, drink.count,
+        eat.ignoredAt(endedAt), drink.ignoredAt(endedAt), verdict, source, notes,
+    )
+
+    companion object {
+        fun from(log: RideLog) = Ride(
+            startedAt = log.startedAt,
+            endedAt = log.endedAt,
+            eat = ReminderTimer(intervalMin = null, nextAt = null, count = log.eatCount, ignored = log.eatIgnored),
+            drink = ReminderTimer(intervalMin = null, nextAt = null, count = log.drinkCount, ignored = log.drinkIgnored),
+            verdict = log.verdict,
+            distanceKm = log.distanceKm,
+            hrAvg = log.hrAvg,
+            hrMax = log.hrMax,
+            notes = log.notes,
+            elevationM = log.elevationM,
+            source = log.source,
+        )
+    }
 }
+
+/** [lastDoneAt] null berarti belum pernah dicatat, jadi semua km di log ikut dihitung. */
+@Entity(tableName = "service_parts")
+data class ServicePart(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val intervalKm: Int,
+    val lastDoneAt: Long? = null,
+)
+
+/** [points] adalah jalur yang sudah diringkas untuk gambar peta. Jarak dan tanjakan dihitung dari file aslinya. */
+@Entity(tableName = "routes")
+data class SavedRoute(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val importedAt: Long,
+    val distanceKm: Double,
+    val gainM: Int?,
+    val highestM: Int?,
+    val points: String,
+)

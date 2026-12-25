@@ -20,6 +20,7 @@ import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.data.RideDao
+import com.ululazq.gowescompanion.domain.RideSource
 import com.ululazq.gowescompanion.ride.RideController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -128,7 +129,7 @@ fun RideDetailScreen(rideId: Long, onBack: () -> Unit, onResumed: () -> Unit) {
             } else {
                 ScreenColumn(padding) {
                     Summary(ride, endedAt)
-                    if (System.currentTimeMillis() - endedAt < RESUME_WINDOW_MS) {
+                    if (ride.source == RideSource.APP && System.currentTimeMillis() - endedAt in 0 until RESUME_WINDOW_MS) {
                         SecondaryButton("Belum selesai, lanjutkan ride", { viewModel.resume(onResumed) })
                     }
                     SectionTitle("Isi log")
@@ -158,15 +159,20 @@ private fun Summary(ride: Ride, endedAt: Long) {
     Column {
         BodyText("${formatShortDate(localDateOf(ride.startedAt))}, ${formatClock(ride.startedAt)} sampai ${formatClock(endedAt)}")
         Text(formatDuration(endedAt - ride.startedAt), style = type.displayMedium)
-        Text("Makan ${ride.eat.count} kali, minum ${ride.drink.count} kali", style = type.titleMedium)
-        Text(
-            when {
-                eatIgnored + drinkIgnored == 0 -> "Tidak ada pengingat yang diabaikan."
-                else -> "Pengingat diabaikan: makan $eatIgnored, minum $drinkIgnored."
-            },
-            style = type.bodyLarge,
-            color = if (eatIgnored > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (ride.source == RideSource.STRAVA) {
+            Text("Diimpor dari Strava", style = type.titleMedium)
+        } else {
+            Text("Makan ${ride.eat.count} kali, minum ${ride.drink.count} kali", style = type.titleMedium)
+            Text(
+                when {
+                    eatIgnored + drinkIgnored == 0 -> "Tidak ada pengingat yang diabaikan."
+                    else -> "Pengingat diabaikan: makan $eatIgnored, minum $drinkIgnored."
+                },
+                style = type.bodyLarge,
+                color = if (eatIgnored > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        ride.elevationM?.let { BodyText("Total tanjakan $it m") }
         ride.verdict?.let { BodyText("Putusan pagi itu: ${it.title}") }
     }
 }

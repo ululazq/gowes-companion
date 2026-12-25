@@ -18,6 +18,7 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private var openRideId by mutableStateOf<Long?>(null)
+    private var startRequested by mutableStateOf(false)
 
     /** Teks bawaan Material, misalnya di pemilih jam, ikut berbahasa Indonesia walau HP memakai bahasa lain. */
     override fun attachBaseContext(newBase: Context) {
@@ -36,22 +37,33 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) readRideId(intent)
+        if (savedInstanceState == null) read(intent)
         setContent {
-            GowesTheme { GowesNav(openRideId, onRideOpened = { openRideId = null }) }
+            GowesTheme {
+                GowesNav(
+                    openRideId = openRideId,
+                    onRideOpened = { openRideId = null },
+                    startRequested = startRequested,
+                    onStartHandled = { startRequested = false },
+                )
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        readRideId(intent)
+        read(intent)
     }
 
-    private fun readRideId(intent: Intent) {
+    private fun read(intent: Intent) {
+        // Membuka app dari daftar aplikasi terakhir mengirim ulang intent lama. Ride tidak boleh mulai karena itu.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action == ACTION_START_RIDE) startRequested = true
         if (intent.hasExtra(EXTRA_RIDE_ID)) openRideId = intent.getLongExtra(EXTRA_RIDE_ID, 0)
     }
 
     companion object {
         const val EXTRA_RIDE_ID = "ride_id"
+        const val ACTION_START_RIDE = "com.ululazq.gowescompanion.MULAI_RIDE"
     }
 }

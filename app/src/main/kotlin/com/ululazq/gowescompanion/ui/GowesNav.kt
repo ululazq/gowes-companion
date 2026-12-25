@@ -42,7 +42,12 @@ private object Route {
     const val SETTINGS = "settings"
     const val BAND = "band"
     const val ZONES = "zones"
+    const val MAINTENANCE = "maintenance"
+    const val DATA = "data"
+    const val ROUTES = "routes"
+    const val ROUTE = "route/{id}"
     const val DETAIL = "detail/{id}"
+    fun route(id: Long) = "route/$id"
     fun detail(id: Long) = "detail/$id"
 }
 
@@ -57,9 +62,9 @@ class ActiveRideViewModel(controller: RideController) : ViewModel() {
     val ride = controller.active.loadableIn(this)
 }
 
-/** [openRideId] diisi saat app dibuka dari notifikasi "Ride selesai". */
+/** [openRideId] diisi saat app dibuka dari notifikasi "Ride selesai", [startRequested] dari tombol di widget. */
 @Composable
-fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit) {
+fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolean, onStartHandled: () -> Unit) {
     val nav = rememberNavController()
     val plan = appViewModel { PlanViewModel(it.settings, it.checklist) }
     val currentRoute = nav.currentBackStackEntryAsState().value?.destination?.route
@@ -69,6 +74,15 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit) {
         if (openRideId != null) {
             nav.navigate(Route.detail(openRideId)) { launchSingleTop = true }
             onRideOpened()
+        }
+    }
+    LaunchedEffect(startRequested, currentRoute) {
+        if (!startRequested) return@LaunchedEffect
+        when (currentRoute) {
+            null, Route.TODAY -> Unit
+            // Ride sudah jalan. Permintaannya dihapus supaya tidak memulai ride baru setelah yang ini selesai.
+            Route.RIDE -> onStartHandled()
+            else -> nav.popBackStack(Route.TODAY, inclusive = false)
         }
     }
 
@@ -86,12 +100,16 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit) {
                         fuel = { nav.openTab(Route.FUEL) },
                         settings = { nav.open(Route.SETTINGS) },
                         ride = { nav.open(Route.RIDE) },
+                        maintenance = { nav.open(Route.MAINTENANCE) },
+                        routes = { nav.open(Route.ROUTES) },
                     ),
+                    startRequested = startRequested,
+                    onStartHandled = onStartHandled,
                 )
             }
             composable(Route.CHECKLIST) { ChecklistScreen() }
             composable(Route.FUEL) { FuelScreen(plan) }
-            composable(Route.HISTORY) { HistoryScreen(onOpenRide = { nav.open(Route.detail(it)) }) }
+            composable(Route.HISTORY) { HistoryScreen(onOpenRide = { nav.open(Route.detail(it)) }, onOpenData = { nav.open(Route.DATA) }) }
             composable(Route.CONDITIONS) { ConditionsScreen(onBack = nav::back) }
             composable(Route.COT) { CotScreen(plan, onBack = nav::back) }
             composable(Route.RIDE) {
@@ -110,6 +128,20 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit) {
                     onBack = nav::back,
                     onBandHelp = { nav.open(Route.BAND) },
                     onZones = { nav.open(Route.ZONES) },
+                )
+            }
+            composable(Route.MAINTENANCE) { MaintenanceScreen(onBack = nav::back) }
+            composable(Route.DATA) { RideDataScreen(onBack = nav::back) }
+            composable(Route.ROUTES) { RoutesScreen(onBack = nav::back, onOpen = { nav.open(Route.route(it)) }) }
+            composable(Route.ROUTE, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                RouteDetailScreen(
+                    id = entry.arguments?.getLong("id") ?: 0L,
+                    onBack = nav::back,
+                    onUse = { km ->
+                        plan.useDistance(km)
+                        nav.popBackStack(Route.TODAY, inclusive = false)
+                        nav.openTab(Route.FUEL)
+                    },
                 )
             }
             composable(Route.BAND) { BandHelpScreen(onBack = nav::back) }

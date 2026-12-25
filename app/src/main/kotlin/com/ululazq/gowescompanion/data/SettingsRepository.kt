@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.ululazq.gowescompanion.domain.CarbCalculator
 import java.io.IOException
@@ -34,6 +35,8 @@ data class Settings(
     val hrMax: Int = 183,
     val zone2Upper: Int = 140,
     val showNotOwned: Boolean = true,
+    val odometerKm: Double? = null,
+    val odometerAt: Long? = null,
 ) {
     val plannedMinutes: Int? get() = CarbCalculator.plannedMinutes(planDurationMin, planDistanceKm, speedKmh)
 }
@@ -73,6 +76,8 @@ class SettingsRepository(context: Context) {
             hrMax = p[Keys.hrMax] ?: d.hrMax,
             zone2Upper = p[Keys.zone2Upper] ?: d.zone2Upper,
             showNotOwned = p[Keys.showNotOwned] ?: d.showNotOwned,
+            odometerKm = p[Keys.odometerKm],
+            odometerAt = p[Keys.odometerAt],
         )
     }
 
@@ -92,6 +97,8 @@ class SettingsRepository(context: Context) {
         p[Keys.hrMax] = s.hrMax
         p[Keys.zone2Upper] = s.zone2Upper
         p[Keys.showNotOwned] = s.showNotOwned
+        s.odometerKm?.let { p[Keys.odometerKm] = it } ?: p.remove(Keys.odometerKm)
+        s.odometerAt?.let { p[Keys.odometerAt] = it } ?: p.remove(Keys.odometerAt)
     }
 
     private fun minuteToTime(minute: Int) = LocalTime.of(minute / 60, minute % 60)
@@ -113,5 +120,7 @@ class SettingsRepository(context: Context) {
         val hrMax = intPreferencesKey("hr_max")
         val zone2Upper = intPreferencesKey("zone2_upper")
         val showNotOwned = booleanPreferencesKey("show_not_owned")
+        val odometerKm = doublePreferencesKey("odometer_km")
+        val odometerAt = longPreferencesKey("odometer_at")
     }
 }

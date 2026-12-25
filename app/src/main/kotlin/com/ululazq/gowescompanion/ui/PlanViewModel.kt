@@ -93,6 +93,9 @@ class PlanViewModel(
         }
     }
 
+    /** Durasi dikosongkan supaya hitungannya benar-benar mengikuti jarak rute. */
+    fun useDistance(km: Double) = edit { it.copy(duration = "", distance = formatNumber(km)) }
+
     fun useDuration(minutes: Int) = edit { it.copy(duration = formatNumber(minutes / 60.0), distance = "") }
 
     fun updateSettings(change: (Settings) -> Settings) {
