@@ -109,6 +109,7 @@ private fun rideTitle(ride: Ride): String =
 private fun rideDetail(ride: Ride): String {
     val duration = formatDuration((ride.endedAt ?: ride.startedAt) - ride.startedAt)
     val extra = if (ride.source == RideSource.STRAVA) "dari Strava" else "makan ${ride.eat.count} kali"
-    val base = "${formatShortDate(localDateOf(ride.startedAt))}, $duration, $extra"
+    val effort = ride.effort?.let { ", capek $it dari 10" }.orEmpty()
+    val base = "${formatShortDate(localDateOf(ride.startedAt))}, $duration, $extra$effort"
     return if (ride.notes.isBlank()) base else "$base. ${ride.notes}"
 }

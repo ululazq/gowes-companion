@@ -18,7 +18,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ululazq.gowescompanion.container
 import com.ululazq.gowescompanion.ride.RideAlarm
 
-data class SystemStatus(val notifications: Boolean, val exactAlarm: Boolean, val batteryUnrestricted: Boolean) {
+/** [location] tidak ikut [allGood], karena GPS hanya pilihan tambahan. */
+data class SystemStatus(
+    val notifications: Boolean, val exactAlarm: Boolean, val batteryUnrestricted: Boolean, val location: Boolean,
+) {
     val allGood get() = notifications && exactAlarm && batteryUnrestricted
 }
 
@@ -39,6 +42,7 @@ private fun readStatus(context: Context) = SystemStatus(
     exactAlarm = RideAlarm(context).canBeExact(),
     batteryUnrestricted = context.getSystemService(PowerManager::class.java)
         .isIgnoringBatteryOptimizations(context.packageName),
+    location = context.container.gps.allowed(),
 )
 
 private fun Context.packageUri(): Uri = Uri.fromParts("package", packageName, null)
@@ -55,6 +59,10 @@ private fun Context.openFirstAvailable(vararg intents: Intent) {
 }
 
 private fun Context.appDetails() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri())
+
+fun Context.openAppDetails() = openFirstAvailable(appDetails())
+
+fun Context.openLocationSettings() = openFirstAvailable(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
 
 fun Context.openNotificationSettings() = openFirstAvailable(
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),

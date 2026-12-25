@@ -21,7 +21,7 @@ class RideCsvTest {
                 startedAt = millis("2026-01-08T22:30:00Z"), endedAt = millis("2026-01-09T01:40:00Z"),
                 distanceKm = 58.29, hrAvg = 138, hrMax = 165, elevationM = 210, eatCount = 5, drinkCount = 11,
                 eatIgnored = 1, drinkIgnored = 2, verdict = Verdict.GAS,
-                notes = "Kaki enteng, \"mantap\"\nangin kencang",
+                notes = "Kaki enteng, \"mantap\"\nangin kencang", effort = 7, complaints = setOf(Complaint.KRAM, Complaint.LUTUT),
             ),
             RideLog(startedAt = millis("2026-01-10T22:30:00Z"), endedAt = millis("2026-01-10T23:00:00Z")),
         )
@@ -63,6 +63,16 @@ class RideCsvTest {
         assertNull(ride.distanceKm)
         assertNull(ride.hrAvg)
         assertNull(ride.elevationM)
+    }
+
+    @Test
+    fun `CSV dari versi lama tanpa kolom capek tetap terbaca`() {
+        val text = RideCsv.write(listOf(RideLog(millis("2026-01-08T22:30:00Z"), millis("2026-01-08T23:00:00Z"), distanceKm = 12.0)), jakarta)
+        val old = text.trim().lines().joinToString("\n") { it.split(',').dropLast(2).joinToString(",") }
+        val ride = RideCsv.read(old)!!.rides.single()
+        assertEquals(12.0, ride.distanceKm!!, 0.0)
+        assertNull(ride.effort)
+        assertTrue(ride.complaints.isEmpty())
     }
 
     @Test

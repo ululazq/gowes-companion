@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.ululazq.gowescompanion.data.AppDatabase
 import com.ululazq.gowescompanion.data.AutoConditions
+import com.ululazq.gowescompanion.data.Backups
 import com.ululazq.gowescompanion.data.BikeRepository
 import com.ululazq.gowescompanion.data.ChecklistRepository
 import com.ululazq.gowescompanion.data.ConditionsRepository
@@ -12,6 +13,7 @@ import com.ululazq.gowescompanion.data.OpenMeteo
 import com.ululazq.gowescompanion.data.RideFiles
 import com.ululazq.gowescompanion.data.RouteRepository
 import com.ululazq.gowescompanion.data.SettingsRepository
+import com.ululazq.gowescompanion.ride.GpsRecorder
 import com.ululazq.gowescompanion.ride.RideAlarm
 import com.ululazq.gowescompanion.ride.RideController
 import com.ululazq.gowescompanion.ride.RideNotifier
@@ -34,11 +36,15 @@ class AppContainer(context: Context) {
     val openMeteo = OpenMeteo()
     val autoConditions = AutoConditions(context, settings, conditions, openMeteo, ForecastScheduler(context))
     val rides = database.rideDao()
+    val tracks = database.trackDao()
     val bike = BikeRepository(rides, database.serviceDao(), settings)
     val routes = RouteRepository(context, database.routeDao())
     val rideFiles = RideFiles(context, rides)
+    val backups = Backups(context, database, settings)
     val notifier = RideNotifier(context)
-    val rideController = RideController(context, rides, settings, conditions, notifier, RideAlarm(context))
+    val gps = GpsRecorder(context, rides, tracks, settings, notifier)
+    val rideController =
+        RideController(context, rides, settings, conditions, notifier, RideAlarm(context), tracks, gps)
     val widget = WidgetUpdater(context, conditions, rides)
 }
 

@@ -28,6 +28,8 @@ data class RideLog(
     val verdict: Verdict? = null,
     val source: RideSource = RideSource.APP,
     val notes: String = "",
+    val effort: Int? = null,
+    val complaints: Set<Complaint> = emptySet(),
 )
 
 data class RideFile(val source: RideSource, val rides: List<RideLog>, val otherActivities: Int, val unreadable: Int)
@@ -35,7 +37,7 @@ data class RideFile(val source: RideSource, val rides: List<RideLog>, val otherA
 object RideCsv {
     private val header = listOf(
         "mulai", "selesai", "durasi_menit", "jarak_km", "hr_rata", "hr_maks", "elevasi_m", "makan", "minum",
-        "makan_diabaikan", "minum_diabaikan", "putusan", "sumber", "catatan",
+        "makan_diabaikan", "minum_diabaikan", "putusan", "sumber", "catatan", "capek", "keluhan",
     )
 
     /** Diawali BOM supaya Excel membaca hurufnya sebagai UTF-8. */
@@ -49,6 +51,7 @@ object RideCsv {
                         time(r.startedAt, zone), time(r.endedAt, zone), (r.endedAt - r.startedAt) / 60_000,
                         r.distanceKm, r.hrAvg, r.hrMax, r.elevationM, r.eatCount, r.drinkCount,
                         r.eatIgnored, r.drinkIgnored, r.verdict?.name, r.source.name, r.notes,
+                        r.effort, Complaint.encode(r.complaints),
                     ),
                 ),
             )
@@ -87,6 +90,8 @@ object RideCsv {
                 verdict = Verdict.entries.find { it.name == cell("putusan") },
                 source = RideSource.entries.find { it.name == cell("sumber") } ?: RideSource.APP,
                 notes = cell("catatan"),
+                effort = cell("capek").toIntOrNull()?.takeIf { it in 1..10 },
+                complaints = Complaint.decode(cell("keluhan")),
             )
         }
         return RideFile(RideSource.APP, rides, otherActivities = 0, unreadable = rows.size - rides.size)

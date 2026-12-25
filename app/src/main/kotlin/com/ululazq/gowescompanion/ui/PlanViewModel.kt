@@ -74,7 +74,10 @@ class PlanViewModel(
         PlanUi(form, s, shopping)
     }.loadableIn(this)
 
-    init {
+    init { reload() }
+
+    /** Dipanggil lagi setelah cadangan dipulihkan, karena isian di layar tidak mengikuti pengaturan dengan sendirinya. */
+    fun reload() {
         viewModelScope.launch {
             val s = settings.settings.first()
             form.value = PlanForm(

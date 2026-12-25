@@ -1,7 +1,9 @@
 package com.ululazq.gowescompanion.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -10,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,14 +23,26 @@ import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.data.RideDao
+import com.ululazq.gowescompanion.data.RideTrack
+import com.ululazq.gowescompanion.data.TrackDao
+import com.ululazq.gowescompanion.domain.Complaint
+import com.ululazq.gowescompanion.domain.GpsTrack
 import com.ululazq.gowescompanion.domain.RideSource
+import com.ululazq.gowescompanion.domain.RouteMath
+import com.ululazq.gowescompanion.domain.TrackCoverage
+import com.ululazq.gowescompanion.domain.TrackTotals
 import com.ululazq.gowescompanion.ride.RideController
+import com.ululazq.gowescompanion.ride.roundedKm
+import com.ululazq.gowescompanion.ui.theme.Jarak
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-data class LogForm(val distance: String, val hrAvg: String, val hrMax: String, val elevation: String, val notes: String) {
+data class LogForm(
+    val distance: String, val hrAvg: String, val hrMax: String, val elevation: String, val notes: String,
+    val effort: Int? = null, val complaints: Set<Complaint> = emptySet(),
+) {
     val distanceKm get() = parseNumber(distance)?.takeIf { it > 0 && it <= 1000 }
     val elevationM get() = elevation.trim().toIntOrNull()?.takeIf { it in 0..20_000 }
     val hrAvgValue get() = hrAvg.toBpm()
@@ -55,16 +70,19 @@ data class LogForm(val distance: String, val hrAvg: String, val hrMax: String, v
     }
 }
 
-data class DetailUi(val ride: Ride?, val form: LogForm)
+data class DetailUi(val ride: Ride?, val form: LogForm, val track: RideTrack?)
 
 class RideDetailViewModel(
     private val rideId: Long,
     private val rides: RideDao,
     private val controller: RideController,
+    tracks: TrackDao,
 ) : ViewModel() {
     private val edited = MutableStateFlow<LogForm?>(null)
 
-    val ui = combine(rides.observe(rideId), edited) { ride, form -> DetailUi(ride, form ?: ride.toForm()) }.loadableIn(this)
+    val ui = combine(rides.observe(rideId), edited, tracks.observe(rideId)) { ride, form, track ->
+        DetailUi(ride, form ?: ride.toForm(), track)
+    }.loadableIn(this)
 
     fun edit(form: LogForm) { edited.value = form }
 
@@ -79,6 +97,8 @@ class RideDetailViewModel(
                     hrMax = form.hrMaxValue,
                     elevationM = form.elevationM,
                     notes = form.notes.trim(),
+                    effort = form.effort,
+                    complaints = Complaint.encode(form.complaints),
                 ),
             )
             onDone()
@@ -105,6 +125,8 @@ class RideDetailViewModel(
         hrMax = this?.hrMax?.toString().orEmpty(),
         elevation = this?.elevationM?.toString().orEmpty(),
         notes = this?.notes.orEmpty(),
+        effort = this?.effort,
+        complaints = Complaint.decode(this?.complaints.orEmpty()),
     )
 }
 
@@ -112,7 +134,7 @@ private const val RESUME_WINDOW_MS = 10 * 60_000L
 
 @Composable
 fun RideDetailScreen(rideId: Long, onBack: () -> Unit, onResumed: () -> Unit) {
-    val viewModel = appViewModel { RideDetailViewModel(rideId, it.rides, it.rideController) }
+    val viewModel = appViewModel { RideDetailViewModel(rideId, it.rides, it.rideController, it.tracks) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     var askDelete by rememberSaveable { mutableStateOf(false) }
 
@@ -136,6 +158,8 @@ fun RideDetailScreen(rideId: Long, onBack: () -> Unit, onResumed: () -> Unit) {
                     if (ride.source == RideSource.APP && System.currentTimeMillis() - endedAt in 0 until RESUME_WINDOW_MS) {
                         SecondaryButton("Belum selesai, lanjutkan ride", { viewModel.resume(onResumed) })
                     }
+                    EffortFields(ui.form, viewModel::edit)
+                    ui.track?.let { GpsSummary(it.totals, it.path, ride, endedAt, ui.form, viewModel::edit) }
                     SectionTitle("Isi log")
                     LogFields(ui.form, viewModel::edit)
                     PrimaryButton("Simpan log", { viewModel.save(ui.form, onBack) }, enabled = ui.form.canSave)
@@ -178,6 +202,51 @@ private fun Summary(ride: Ride, endedAt: Long) {
         }
         ride.verdict?.let { BodyText("Putusan pagi itu: ${it.title}") }
     }
+}
+
+@Composable
+private fun EffortFields(form: LogForm, onEdit: (LogForm) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
+        SectionTitle("Seberapa capek?")
+        BodyText(form.effort?.let(::effortText) ?: "1 sangat ringan, 10 sudah tidak sanggup lagi. Nilai seluruh ride, bukan bagian terberatnya.")
+        ChoiceRow(
+            (1..10).toList(), form.effort, { "$it" },
+            { onEdit(form.copy(effort = if (form.effort == it) null else it)) },
+            perRow = 5, spoken = ::effortText,
+        )
+        BodyText("Ada keluhan? Pilih semua yang terasa.", Modifier.padding(top = Jarak.s))
+        MultiChoice(Complaint.entries, form.complaints, { it.label }, { onEdit(form.copy(complaints = it)) })
+    }
+}
+
+private fun effortText(effort: Int): String = "$effort dari 10, " + when (effort) {
+    in 1..4 -> "santai"
+    in 5..6 -> "sedang"
+    in 7..8 -> "berat"
+    else -> "habis-habisan"
+}
+
+@Composable
+private fun GpsSummary(totals: TrackTotals, path: String, ride: Ride, endedAt: Long, form: LogForm, onEdit: (LogForm) -> Unit) {
+    val coverage = GpsTrack.coverage(totals, ride.startedAt, endedAt) ?: return
+    val points = remember(path) { RouteMath.decode(path) }
+    val km = formatNumber(totals.roundedKm)
+    SectionTitle("Rekaman GPS")
+    Text(
+        listOfNotNull("$km km", totals.movingKmh?.let { "rata-rata jalan ${formatKm(it)} km/jam" }).joinToString(", "),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    val problem = when (coverage) {
+        TrackCoverage.LENGKAP -> null
+        TrackCoverage.TELAT_MULAI -> "GPS baru merekam ${formatDuration((totals.firstAt ?: ride.startedAt) - ride.startedAt)} setelah start, jadi jarak aslinya lebih jauh."
+        TrackCoverage.SEMPAT_HILANG -> "Sinyal sempat hilang, dan ${formatKm(totals.gapKm)} km ditarik garis lurus. Jarak aslinya bisa lebih jauh."
+        TrackCoverage.BERHENTI_DULUAN -> "Rekaman berhenti jam ${formatClock(totals.seenAt ?: endedAt)}, sebelum ride selesai."
+    }
+    if (problem != null) BodyText(problem)
+    if (form.distance != km && (problem != null || form.distance.isBlank())) {
+        SecondaryButton("Pakai $km km untuk log", { onEdit(form.copy(distance = km)) })
+    }
+    if (points.size >= 2) RouteMap(points, "Jalur ride, $km km")
 }
 
 @Composable

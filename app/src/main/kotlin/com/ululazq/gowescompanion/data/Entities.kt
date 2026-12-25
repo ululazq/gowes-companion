@@ -3,13 +3,16 @@ package com.ululazq.gowescompanion.data
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.ululazq.gowescompanion.domain.CoachRide
+import com.ululazq.gowescompanion.domain.Complaint
 import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.ReminderTimer
 import com.ululazq.gowescompanion.domain.RideLog
 import com.ululazq.gowescompanion.domain.RideSource
 import com.ululazq.gowescompanion.domain.RideState
+import com.ululazq.gowescompanion.domain.TrackTotals
 import com.ululazq.gowescompanion.domain.Verdict
 import java.time.Instant
 import java.time.ZoneId
@@ -66,6 +69,12 @@ data class Ride(
     val notes: String = "",
     val elevationM: Int? = null,
     @ColumnInfo(defaultValue = "APP") val source: RideSource = RideSource.APP,
+    /** Nilai capek 1 sampai 10. */
+    val effort: Int? = null,
+    /** Dibaca lewat [Complaint.decode]. */
+    @ColumnInfo(defaultValue = "") val complaints: String = "",
+    /** Target waktu yang berlaku saat ride dimulai, dibaca lewat Pacing.decode. */
+    @ColumnInfo(defaultValue = "") val targets: String = "",
 ) {
     fun state() = RideState(startedAt, eat, drink, cotLimitAt, cotWarned)
 
@@ -79,11 +88,14 @@ data class Ride(
         hrMax = hrMax ?: log.hrMax,
         elevationM = elevationM ?: log.elevationM,
         notes = notes.ifBlank { log.notes },
+        effort = effort ?: log.effort,
+        complaints = complaints.ifBlank { Complaint.encode(log.complaints) },
     )
 
     fun toLog(endedAt: Long) = RideLog(
         startedAt, endedAt, distanceKm, hrAvg, hrMax, elevationM, eat.count, drink.count,
         eat.ignoredAt(endedAt), drink.ignoredAt(endedAt), verdict, source, notes,
+        effort, Complaint.decode(complaints),
     )
 
     /** Null kalau masih berjalan atau jaraknya belum diisi. */
@@ -99,6 +111,8 @@ data class Ride(
             eatCount = eat.count,
             eatIgnored = eat.ignoredAt(end),
             fromApp = source == RideSource.APP,
+            effort = effort,
+            complaints = Complaint.decode(complaints),
         )
     }
 
@@ -115,6 +129,8 @@ data class Ride(
             notes = log.notes,
             elevationM = log.elevationM,
             source = log.source,
+            effort = log.effort,
+            complaints = Complaint.encode(log.complaints),
         )
     }
 }
@@ -138,4 +154,25 @@ data class SavedRoute(
     val gainM: Int?,
     val highestM: Int?,
     val points: String,
+    /** Tanjakan terkumpul tiap km, dipisah koma. Kosong untuk rute tanpa ketinggian atau yang diimpor versi lama. */
+    @ColumnInfo(defaultValue = "") val profile: String = "",
+) {
+    val climbs: List<Int> get() = profile.split(',').mapNotNull { it.toIntOrNull() }
+}
+
+/** Terpisah dari [Ride] karena berubah tiap beberapa detik. Layar dan pengingat tidak perlu ikut dihitung ulang. */
+@Entity(tableName = "ride_tracks")
+data class RideTrack(
+    @PrimaryKey val rideId: Long,
+    @Embedded val totals: TrackTotals = TrackTotals(),
+    /** Jarak saat titik peta terakhir disimpan. */
+    val savedKm: Double = 0.0,
+    val warnedKm: Double = 0.0,
+    val warnedCot: Boolean = false,
+    /** Jalur yang sudah diringkas, diisi saat ride selesai. */
+    val path: String = "",
 )
+
+/** Penampung jalur selama ride berjalan. Isinya dipindah ke [RideTrack.path] lalu dihapus. */
+@Entity(tableName = "track_points", indices = [Index("rideId")])
+data class TrackPoint(@PrimaryKey(autoGenerate = true) val id: Long = 0, val rideId: Long, val lat: Double, val lon: Double)

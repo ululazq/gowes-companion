@@ -55,4 +55,7 @@ fun minutesUntil(at: Long, now: Long): Int = ceil((at - now).coerceAtLeast(0) / 
 fun formatNumber(value: Double): String =
     String.format(id, "%.2f", value).trimEnd('0').trimEnd(',')
 
+/** Satu angka di belakang koma, cukup untuk jarak yang terus bertambah. */
+fun formatKm(value: Double): String = String.format(id, "%.1f", value).removeSuffix(",0")
+
 fun parseNumber(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }

@@ -11,10 +11,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.NextPrayer
+import com.ululazq.gowescompanion.domain.Pacing
 import com.ululazq.gowescompanion.domain.Place
 import com.ululazq.gowescompanion.domain.PrayerTimes
 import java.io.IOException
@@ -24,6 +26,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 data class Settings(
@@ -53,6 +56,13 @@ data class Settings(
     val goalDate: LocalDate? = null,
     /** Batas waktu dari panitia event, kalau ada. */
     val goalLimitMin: Int? = null,
+    /** Rute asal target di atas, supaya tanjakannya dibagi sesuai letaknya. Null kalau target diketik sendiri. */
+    val goalRouteId: Long? = null,
+    val splitKm: Int = 25,
+    val restMin: Int = 10,
+    /** Target waktu untuk ride berikutnya, dibaca lewat Pacing.decode. Dikosongkan begitu ride dimulai. */
+    val rideTargets: String = "",
+    val gps: Boolean = false,
 ) {
     val plannedMinutes: Int? get() = CarbCalculator.plannedMinutes(planDurationMin, planDistanceKm, speedKmh)
 
@@ -75,6 +85,34 @@ class SettingsRepository(context: Context) {
 
     suspend fun update(transform: (Settings) -> Settings) {
         store.edit { prefs -> write(prefs, transform(read(prefs))) }
+    }
+
+    suspend fun dump(): Map<String, Any> = store.data.first().asMap().entries.associate { (key, value) -> key.name to value }
+
+    /** Melempar RuntimeException kalau ada isi yang tidak mungkin dibuat app ini. */
+    fun check(values: Map<String, Any>) {
+        val s = read(mutablePreferencesOf().apply { putAll(values) })
+        require(s.eatIntervalMin in 5..120 && s.drinkIntervalMin in 5..120 && s.bufferMin in 0..180)
+        require(s.speedKmh in 5.0..50.0 && s.hrRest in 20..240 && s.hrMax in 20..240 && s.zone2Upper in 20..240)
+        require(s.place.latitude in -90.0..90.0 && s.place.longitude in -180.0..180.0)
+        require(s.splitKm in Pacing.STEP_KM && s.restMin in Pacing.REST_MIN)
+    }
+
+    suspend fun replace(values: Map<String, Any>) {
+        store.edit { prefs ->
+            prefs.clear()
+            prefs.putAll(values)
+        }
+    }
+
+    private fun MutablePreferences.putAll(values: Map<String, Any>) = values.forEach { (name, value) ->
+        when (value) {
+            is Boolean -> this[booleanPreferencesKey(name)] = value
+            is Int -> this[intPreferencesKey(name)] = value
+            is Long -> this[longPreferencesKey(name)] = value
+            is Double -> this[doublePreferencesKey(name)] = value
+            is String -> this[stringPreferencesKey(name)] = value
+        }
     }
 
     private fun read(p: Preferences): Settings {
@@ -105,6 +143,11 @@ class SettingsRepository(context: Context) {
             goalGainM = p[Keys.goalGain],
             goalDate = p[Keys.goalDay]?.let(LocalDate::ofEpochDay),
             goalLimitMin = p[Keys.goalLimit],
+            goalRouteId = p[Keys.goalRoute],
+            splitKm = p[Keys.splitKm] ?: d.splitKm,
+            restMin = p[Keys.restMin] ?: d.restMin,
+            rideTargets = p[Keys.rideTargets] ?: d.rideTargets,
+            gps = p[Keys.gps] ?: d.gps,
         )
     }
 
@@ -138,6 +181,11 @@ class SettingsRepository(context: Context) {
         s.goalGainM?.let { p[Keys.goalGain] = it } ?: p.remove(Keys.goalGain)
         s.goalDate?.let { p[Keys.goalDay] = it.toEpochDay() } ?: p.remove(Keys.goalDay)
         s.goalLimitMin?.let { p[Keys.goalLimit] = it } ?: p.remove(Keys.goalLimit)
+        s.goalRouteId?.let { p[Keys.goalRoute] = it } ?: p.remove(Keys.goalRoute)
+        p[Keys.splitKm] = s.splitKm
+        p[Keys.restMin] = s.restMin
+        p[Keys.rideTargets] = s.rideTargets
+        p[Keys.gps] = s.gps
     }
 
     private fun minuteToTime(minute: Int) = LocalTime.of(minute / 60, minute % 60)
@@ -170,5 +218,10 @@ class SettingsRepository(context: Context) {
         val goalGain = intPreferencesKey("goal_gain")
         val goalDay = longPreferencesKey("goal_day")
         val goalLimit = intPreferencesKey("goal_limit")
+        val goalRoute = longPreferencesKey("goal_route")
+        val splitKm = intPreferencesKey("split_km")
+        val restMin = intPreferencesKey("rest_min")
+        val rideTargets = stringPreferencesKey("ride_targets")
+        val gps = booleanPreferencesKey("gps")
     }
 }

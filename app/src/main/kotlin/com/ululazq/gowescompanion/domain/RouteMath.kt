@@ -1,5 +1,6 @@
 package com.ululazq.gowescompanion.domain
 
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.min
@@ -28,7 +29,7 @@ object RouteMath {
         val elevations = points.mapNotNull { it.elevation }
         return RouteStats(
             distanceKm = points.zipWithNext(::distanceKm).sum(),
-            gainM = if (elevations.size < 2) null else climb(elevations).roundToInt(),
+            gainM = if (elevations.size < 2) null else Climb().apply { elevations.forEach(::add) }.total.roundToInt(),
             highestM = elevations.maxOrNull()?.roundToInt(),
         )
     }
@@ -40,18 +41,30 @@ object RouteMath {
         return 2 * EARTH_KM * asin(min(1.0, sqrt(h)))
     }
 
-    private fun climb(elevations: List<Double>): Double {
-        var reference = elevations.first()
+    private class Climb {
+        private var reference: Double? = null
         var total = 0.0
-        elevations.forEach { e ->
-            if (e >= reference + CLIMB_THRESHOLD_M) {
-                total += e - reference
-                reference = e
-            } else if (e <= reference - CLIMB_THRESHOLD_M) {
-                reference = e
-            }
+            private set
+
+        fun add(elevation: Double) {
+            val from = reference ?: elevation
+            if (elevation >= from + CLIMB_THRESHOLD_M) total += elevation - from
+            if (reference == null || abs(elevation - from) >= CLIMB_THRESHOLD_M) reference = elevation
         }
-        return total
+    }
+
+    /** Tanjakan terkumpul di tiap km penuh, lalu totalnya di finis. Kosong kalau file tidak punya ketinggian. */
+    fun climbs(points: List<GeoPoint>): List<Int> {
+        if (points.count { it.elevation != null } < 2) return emptyList()
+        val climb = Climb()
+        val result = mutableListOf(0)
+        var walked = 0.0
+        points.forEachIndexed { i, point ->
+            if (i > 0) walked += distanceKm(points[i - 1], point)
+            point.elevation?.let(climb::add)
+            while (walked >= result.size) result += climb.total.roundToInt()
+        }
+        return result + climb.total.roundToInt()
     }
 
     /** File GPX bisa berisi puluhan ribu titik. Untuk gambar selebar layar HP, 800 titik sudah lebih dari cukup. */

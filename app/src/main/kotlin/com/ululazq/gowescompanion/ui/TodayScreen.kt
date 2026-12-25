@@ -44,6 +44,7 @@ import com.ululazq.gowescompanion.data.Settings
 import com.ululazq.gowescompanion.data.isAuto
 import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.CotStatus
+import com.ululazq.gowescompanion.domain.Pacing
 import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.Verdict
 import com.ululazq.gowescompanion.ui.theme.Jarak
@@ -65,6 +66,7 @@ data class TodayUi(
 ) {
     val prayer = settings.nextPrayer(date.atTime(settings.startTime))
     val cot = settings.cotResult(prayer)
+    val targets = Pacing.decode(settings.rideTargets)
 
     /** Hal yang perlu dipastikan sebelum mulai. Tidak pernah memblokir, keputusan tetap di user. */
     val concerns: List<String> = buildList {
@@ -114,6 +116,8 @@ class TodayNav(
     val maintenance: () -> Unit,
     val routes: () -> Unit,
     val coach: () -> Unit,
+    val start: () -> Unit,
+    val pace: () -> Unit,
 )
 
 /** [startRequested] bernilai true saat tombol di widget ditekan. Alurnya sama dengan menekan tombol di layar ini. */
@@ -176,6 +180,12 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
                 VerdictBlock(ui.conditions, ui.auto, nav.conditions)
                 if (!system.allGood) SystemWarning(system, nav.settings)
                 CotRow(ui, nav.cot)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LinkRow("Jam start", "${formatClock(ui.settings.startTime)}. Bandingkan dengan jam lain untuk hari ini dan besok", nav.start)
+                ui.targets.lastOrNull()?.let { finish ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    LinkRow("Target per titik", "${formatKm(finish.km)} km, ${ui.targets.size} titik. Dipakai di ride berikutnya", nav.pace)
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 LinkRow(
                     "Checklist",

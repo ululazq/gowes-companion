@@ -10,6 +10,7 @@ data class HourForecast(
     val rainChance: Int?,
     val feelsLike: Double?,
     val windKmh: Double?,
+    val pm25: Double? = null,
 )
 
 /** Kondisi terburuk selama ride, bukan rata-ratanya. */
@@ -21,6 +22,8 @@ data class Outlook(
     val rainChance: Int?,
     val feelsLikeMax: Int?,
     val windMaxKmh: Int?,
+    /** Rata-rata selama ride, karena yang penting jumlah yang terhirup. */
+    val pm25: Int? = null,
 ) {
     companion object {
         private const val HOUR = 3_600_000L
@@ -37,6 +40,7 @@ data class Outlook(
                 rainChance = ride.mapNotNull { it.rainChance }.maxOrNull(),
                 feelsLikeMax = ride.mapNotNull { it.feelsLike }.maxOrNull()?.roundToInt(),
                 windMaxKmh = ride.mapNotNull { it.windKmh }.maxOrNull()?.roundToInt(),
+                pm25 = ride.mapNotNull { it.pm25 }.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
             )
         }
 
