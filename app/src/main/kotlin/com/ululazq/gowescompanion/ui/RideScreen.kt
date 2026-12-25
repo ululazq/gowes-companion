@@ -102,7 +102,13 @@ private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () ->
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Text(formatStopwatch(now - ride.startedAt), Modifier.weight(1f), style = type.displaySmall)
+        Text(
+            formatStopwatch(now - ride.startedAt),
+            Modifier.weight(1f),
+            style = type.displaySmall,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = type.displaySmall.fontSize),
+        )
         Text("Makan ${ride.eat.count} kali", style = type.titleMedium)
     }
 
@@ -163,7 +169,7 @@ private fun EatBlock(eat: ReminderTimer, now: Long) {
     Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
         if (eat.pendingSince != null) {
             Surface(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(bottom = Jarak.s),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 shape = MaterialTheme.shapes.medium,
@@ -177,7 +183,7 @@ private fun EatBlock(eat: ReminderTimer, now: Long) {
         }
         Text("Makan berikutnya", style = type.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            formatCountdown(nextAt - now),
+            formatCountdown((nextAt - now).coerceAtMost(interval * 60_000L)),
             style = type.displayLarge,
             maxLines = 1,
             autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = type.displayLarge.fontSize),

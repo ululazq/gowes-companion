@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -18,8 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -147,22 +146,18 @@ private fun ShowActiveRide(nav: NavHostController) {
 
 @Composable
 private fun TabBar(currentRoute: String?, onOpen: (String) -> Unit) {
-    val labelStyle = MaterialTheme.typography.labelMedium
+    // Di huruf HP terbesar, label dibatasi 1,2x supaya empat tab tetap muat tanpa patah di tengah kata
+    val labelStyle = MaterialTheme.typography.labelMedium.let { style ->
+        val scale = LocalDensity.current.fontScale
+        style.copy(fontSize = style.fontSize * (scale.coerceAtMost(1.2f) / scale))
+    }
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Tab.entries.forEach { tab ->
             NavigationBarItem(
                 selected = tab.route == currentRoute,
                 onClick = { onOpen(tab.route) },
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = {
-                    // Di huruf HP terbesar, label mengecil secukupnya supaya tidak patah di tengah kata
-                    Text(
-                        tab.label,
-                        style = labelStyle,
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = labelStyle.fontSize),
-                    )
-                },
+                label = { Text(tab.label, style = labelStyle, maxLines = 1) },
             )
         }
     }

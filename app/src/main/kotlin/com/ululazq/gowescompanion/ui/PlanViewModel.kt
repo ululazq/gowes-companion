@@ -123,8 +123,8 @@ fun PlanFields(form: PlanForm, onEdit: ((PlanForm) -> PlanForm) -> Unit, modifie
             unit = "jam", error = form.durationError, decimal = true,
         )
         NumberField(
-            "Target jarak (boleh kosong)", form.distance, { text -> onEdit { it.copy(distance = text) } },
-            unit = "km", error = form.distanceError, decimal = true,
+            "Target jarak", form.distance, { text -> onEdit { it.copy(distance = text) } },
+            unit = "km", error = form.distanceError, hint = "Boleh kosong", decimal = true,
         )
         NumberField(
             "Kecepatan rata-rata", form.speed, { text -> onEdit { it.copy(speed = text) } },

@@ -211,7 +211,7 @@ private fun VerdictBlock(conditions: DayConditions?, onClick: () -> Unit) {
         shape = shape,
     ) {
         Column(
-            Modifier.padding(Jarak.m).heightIn(min = 168.dp),
+            Modifier.padding(Jarak.m).heightIn(min = 128.dp),
             verticalArrangement = Arrangement.spacedBy(Jarak.s, Alignment.Bottom),
         ) {
             if (conditions == null) {
