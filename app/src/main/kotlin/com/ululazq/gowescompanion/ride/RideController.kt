@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
-import com.ululazq.gowescompanion.data.ConditionsSource
+import com.ululazq.gowescompanion.data.ConditionsRepository
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.data.RideDao
 import com.ululazq.gowescompanion.data.SettingsRepository
@@ -13,6 +13,7 @@ import com.ululazq.gowescompanion.domain.ReminderTimer
 import com.ululazq.gowescompanion.domain.RideEngine
 import com.ululazq.gowescompanion.domain.RideState
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -30,7 +31,7 @@ class RideController(
     private val context: Context,
     private val rides: RideDao,
     private val settings: SettingsRepository,
-    private val conditions: ConditionsSource,
+    private val conditions: ConditionsRepository,
     private val notifier: RideNotifier,
     private val alarm: RideAlarm,
 ) {
@@ -47,7 +48,8 @@ class RideController(
                 now = now,
                 eatIntervalMin = config.eatIntervalMin.takeIf { config.eatEnabled },
                 drinkIntervalMin = config.drinkIntervalMin.takeIf { config.drinkEnabled },
-                cotLimitAt = config.prayerTime?.let { PrayerCot.limitMillis(now, it, config.bufferMin, zone) },
+                cotLimitAt = config.nextPrayer(LocalDateTime.now(zone))
+                    ?.let { PrayerCot.limitMillis(now, it.time, config.bufferMin, zone) },
             )
             notifier.createChannels(config.sound)
             notifier.cancelFinished()

@@ -36,9 +36,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.R
+import com.ululazq.gowescompanion.data.AutoState
 import com.ululazq.gowescompanion.data.BikeState
 import com.ululazq.gowescompanion.data.DayConditions
+import com.ululazq.gowescompanion.data.FetchStatus
 import com.ululazq.gowescompanion.data.Settings
+import com.ululazq.gowescompanion.data.isAuto
 import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.CotStatus
 import com.ululazq.gowescompanion.domain.Verdict
@@ -53,17 +56,19 @@ import kotlinx.coroutines.launch
 data class TodayUi(
     val date: LocalDate,
     val conditions: DayConditions?,
+    val auto: AutoState,
     val checklist: ChecklistUi,
     val settings: Settings,
     val rideRunning: Boolean,
     val bike: BikeState,
 ) {
-    val cot = settings.cotResult()
+    val prayer = settings.nextPrayer(date.atTime(settings.startTime))
+    val cot = settings.cotResult(prayer)
 
     /** Hal yang perlu dipastikan sebelum mulai. Tidak pernah memblokir, keputusan tetap di user. */
     val concerns: List<String> = buildList {
         when (conditions?.verdict) {
-            null -> add("AQI hari ini belum diisi.")
+            null -> add("AQI hari ini belum ada.")
             Verdict.GAS, Verdict.GAS_HATI_HATI -> Unit
             else -> add("Putusan hari ini: ${conditions.verdict.title}. ${conditions.verdict.detail}")
         }
@@ -79,18 +84,21 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     val ui = date.flatMapLatest { day ->
         combine(
-            container.conditions.observe(day),
+            combine(container.conditions.observe(day), container.autoConditions.state) { conditions, auto -> conditions to auto },
             container.checklist.items,
             container.settings.settings,
             container.rideController.active,
             container.bike.state,
-        ) { conditions, items, settings, ride, bike ->
-            TodayUi(day, conditions, ChecklistUi(items, settings.showNotOwned), settings, ride != null, bike)
+        ) { (conditions, auto), items, settings, ride, bike ->
+            TodayUi(day, conditions, auto, ChecklistUi(items, settings.showNotOwned), settings, ride != null, bike)
         }
     }.loadableIn(this)
 
-    /** App bisa tetap hidup semalaman, jadi tanggalnya dicek lagi tiap layar dibuka. */
-    fun refreshDate() { date.value = LocalDate.now() }
+    /** App bisa tetap hidup semalaman, jadi tanggal dan prakiraannya dicek lagi tiap layar dibuka. */
+    fun refresh() {
+        date.value = LocalDate.now()
+        container.receiverScope.launch { container.autoConditions.refresh() }
+    }
 
     fun startRide() { viewModelScope.launch { container.rideController.start() } }
 }
@@ -115,7 +123,7 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
     var askConcerns by rememberSaveable { mutableStateOf(false) }
     var askNotifications by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(viewModel) {
-        viewModel.refreshDate()
+        viewModel.refresh()
         onPauseOrDispose { }
     }
 
@@ -163,7 +171,7 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
     ) { padding ->
         LoadableContent(state, padding) { ui ->
             ScreenColumn(padding, spacing = Jarak.s) {
-                VerdictBlock(ui.conditions, nav.conditions)
+                VerdictBlock(ui.conditions, ui.auto, nav.conditions)
                 if (!system.allGood) SystemWarning(system, nav.settings)
                 CotRow(ui, nav.cot)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -216,7 +224,7 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
 }
 
 @Composable
-private fun VerdictBlock(conditions: DayConditions?, onClick: () -> Unit) {
+private fun VerdictBlock(conditions: DayConditions?, auto: AutoState, onClick: () -> Unit) {
     val (background, foreground) = conditions?.let { verdictColors(it.verdict) }
         ?: (MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurface)
     val shape = MaterialTheme.shapes.large
@@ -224,7 +232,7 @@ private fun VerdictBlock(conditions: DayConditions?, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .clickable(role = Role.Button, onClickLabel = "Isi AQI dan hujan", onClick = onClick),
+            .clickable(role = Role.Button, onClickLabel = "Buka AQI dan cuaca", onClick = onClick),
         color = background,
         contentColor = foreground,
         shape = shape,
@@ -235,12 +243,12 @@ private fun VerdictBlock(conditions: DayConditions?, onClick: () -> Unit) {
         ) {
             if (conditions == null) {
                 Text("Boleh gowes hari ini?", style = MaterialTheme.typography.displaySmall)
-                Text("Ketuk untuk isi AQI dan hujan.", style = MaterialTheme.typography.bodyLarge)
+                Text(missingText(auto), style = MaterialTheme.typography.bodyLarge)
             } else {
                 Text(conditions.verdict.title, style = MaterialTheme.typography.displayMedium)
                 Text(conditions.verdict.detail, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "AQI ${conditions.aqi}, ${conditions.rain.label.lowercase()}. Ketuk untuk ubah.",
+                    "${conditions.summary}. ${sourceText(conditions, auto)}",
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
@@ -248,17 +256,29 @@ private fun VerdictBlock(conditions: DayConditions?, onClick: () -> Unit) {
     }
 }
 
+private fun missingText(auto: AutoState): String = when {
+    !auto.enabled -> "Ketuk untuk isi AQI dan hujan."
+    auto.status == FetchStatus.FAILED -> "AQI dan cuaca belum bisa diambil. Cek internet, atau ketuk untuk isi sendiri."
+    else -> "Mengambil AQI dan cuaca..."
+}
+
+private fun sourceText(conditions: DayConditions, auto: AutoState): String {
+    val outlook = auto.outlook
+    return if (conditions.isAuto && outlook != null) "Prakiraan jam ${formatClockRange(outlook.from, outlook.until)}."
+    else "Ketuk untuk ubah."
+}
+
 @Composable
 private fun CotRow(ui: TodayUi, onClick: () -> Unit) {
-    val prayer = ui.settings.prayerTime
+    val prayer = ui.prayer
     val cot = ui.cot
     LinkRow(
         "COT sholat",
         when {
             prayer == null -> "Jam sholat belum diisi"
-            cot == null -> "Sholat ${formatClock(prayer)}. Isi durasi ride dulu."
-            cot.status == CotStatus.CEK_JAM -> "Sholat ${formatClock(prayer)}. Cek lagi jamnya."
-            else -> "${cot.status.label}. Finis paling lambat ${formatClock(cot.latestFinish)}, perkiraan ${formatClock(cot.estimatedFinish)}"
+            cot == null -> "${prayer.label} ${formatClock(prayer.time)}. Isi durasi ride dulu."
+            cot.status == CotStatus.CEK_JAM -> "${prayer.label} ${formatClock(prayer.time)}. Cek lagi jamnya."
+            else -> "${cot.status.label}. ${prayer.label} ${formatClock(prayer.time)}, finis paling lambat ${formatClock(cot.latestFinish)}, perkiraan ${formatClock(cot.estimatedFinish)}"
         },
         onClick,
     )

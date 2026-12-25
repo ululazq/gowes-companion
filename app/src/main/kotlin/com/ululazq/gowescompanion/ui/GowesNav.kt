@@ -46,6 +46,7 @@ private object Route {
     const val DATA = "data"
     const val ROUTES = "routes"
     const val ROUTE = "route/{id}"
+    const val PLACE = "place"
     const val DETAIL = "detail/{id}"
     fun route(id: Long) = "route/$id"
     fun detail(id: Long) = "detail/$id"
@@ -110,8 +111,8 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
             composable(Route.CHECKLIST) { ChecklistScreen() }
             composable(Route.FUEL) { FuelScreen(plan) }
             composable(Route.HISTORY) { HistoryScreen(onOpenRide = { nav.open(Route.detail(it)) }, onOpenData = { nav.open(Route.DATA) }) }
-            composable(Route.CONDITIONS) { ConditionsScreen(onBack = nav::back) }
-            composable(Route.COT) { CotScreen(plan, onBack = nav::back) }
+            composable(Route.CONDITIONS) { ConditionsScreen(onBack = nav::back, onPlace = { nav.open(Route.PLACE) }) }
+            composable(Route.COT) { CotScreen(plan, onBack = nav::back, onPlace = { nav.open(Route.PLACE) }) }
             composable(Route.RIDE) {
                 RideScreen(
                     onBack = nav::back,
@@ -128,8 +129,10 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                     onBack = nav::back,
                     onBandHelp = { nav.open(Route.BAND) },
                     onZones = { nav.open(Route.ZONES) },
+                    onPlace = { nav.open(Route.PLACE) },
                 )
             }
+            composable(Route.PLACE) { PlaceScreen(onBack = nav::back) }
             composable(Route.MAINTENANCE) { MaintenanceScreen(onBack = nav::back) }
             composable(Route.DATA) { RideDataScreen(onBack = nav::back) }
             composable(Route.ROUTES) { RoutesScreen(onBack = nav::back, onOpen = { nav.open(Route.route(it)) }) }

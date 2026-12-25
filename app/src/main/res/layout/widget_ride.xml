@@ -36,7 +36,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="2"
-            android:text="Ketuk untuk isi AQI"
+            android:text="Ketuk untuk buka app"
             android:textColor="@color/putih"
             android:textSize="14sp" />
     </LinearLayout>

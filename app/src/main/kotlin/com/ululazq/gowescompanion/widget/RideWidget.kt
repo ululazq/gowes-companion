@@ -13,11 +13,12 @@ import androidx.annotation.DrawableRes
 import com.ululazq.gowescompanion.MainActivity
 import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.container
-import com.ululazq.gowescompanion.data.ConditionsSource
+import com.ululazq.gowescompanion.data.ConditionsRepository
 import com.ululazq.gowescompanion.data.DayConditions
 import com.ululazq.gowescompanion.data.RideDao
 import com.ululazq.gowescompanion.domain.Verdict
 import com.ululazq.gowescompanion.ui.formatShortDate
+import com.ululazq.gowescompanion.ui.summary
 import com.ululazq.gowescompanion.ui.title
 import java.time.LocalDate
 import java.time.ZoneId
@@ -42,6 +43,7 @@ class RideWidget : AppWidgetProvider() {
         val container = context.container
         container.receiverScope.launch {
             try {
+                container.autoConditions.recompute()
                 container.widget.update()
             } finally {
                 pending.finish()
@@ -52,7 +54,7 @@ class RideWidget : AppWidgetProvider() {
 
 class WidgetUpdater(
     private val context: Context,
-    private val conditions: ConditionsSource,
+    private val conditions: ConditionsRepository,
     private val rides: RideDao,
 ) {
     private val manager = AppWidgetManager.getInstance(context)
@@ -82,7 +84,7 @@ class WidgetUpdater(
             setTextViewText(R.id.widget_verdict, saved?.verdict?.title ?: "Boleh gowes?")
             setTextViewText(
                 R.id.widget_detail,
-                if (saved == null) "AQI belum diisi. $day" else "AQI ${saved.aqi}, ${saved.rain.label.lowercase()}. $day",
+                if (saved == null) "AQI belum ada. $day" else "${saved.summary}. $day",
             )
             setTextColor(R.id.widget_verdict, text)
             setTextColor(R.id.widget_detail, text)

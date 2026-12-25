@@ -50,8 +50,24 @@ interface ConditionsDao {
     @Query("SELECT * FROM conditions ORDER BY date DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<DayConditions>>
 
+    @Query("SELECT * FROM conditions WHERE date = :date")
+    suspend fun get(date: String): DayConditions?
+
     @Upsert
     suspend fun save(conditions: DayConditions)
+
+    /** Satu transaksi, supaya angka yang baru disimpan user tidak tertimpa prakiraan. */
+    @Transaction
+    suspend fun saveAuto(conditions: DayConditions) {
+        val saved = get(conditions.date)
+        if (saved == null || saved.isAuto) save(conditions)
+    }
+
+    @Query("DELETE FROM conditions WHERE date = :date")
+    suspend fun delete(date: String)
+
+    @Query("DELETE FROM conditions WHERE date = :date AND iqAir IS NULL AND weatherCom IS NULL")
+    suspend fun deleteAuto(date: String)
 }
 
 @Dao

@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ululazq.gowescompanion.data.ConditionsSource
+import com.ululazq.gowescompanion.data.ConditionsRepository
 import com.ululazq.gowescompanion.data.DayConditions
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.data.RideDao
@@ -37,7 +37,7 @@ private const val RECENT_VERDICTS = 14
 
 data class HistoryUi(val rides: List<Ride>, val totals: RideTotals, val verdicts: List<DayConditions>)
 
-class HistoryViewModel(rides: RideDao, conditions: ConditionsSource) : ViewModel() {
+class HistoryViewModel(rides: RideDao, conditions: ConditionsRepository) : ViewModel() {
     val ui = combine(rides.observeFinished(), conditions.observeRecent(RECENT_VERDICTS)) { list, verdicts ->
         val distances = list.mapNotNull { ride -> ride.distanceKm?.let { RideDistance(localDateOf(ride.startedAt), it) } }
         HistoryUi(list, RideStats.totals(distances, LocalDate.now()), verdicts)
@@ -76,7 +76,7 @@ private fun HistoryList(ui: HistoryUi, onOpenRide: (Long) -> Unit, modifier: Mod
                 items(ui.verdicts, key = { it.date }) { day ->
                     Column(Modifier.fillMaxWidth().padding(vertical = Jarak.s)) {
                         Text(day.verdict.title, style = MaterialTheme.typography.titleMedium)
-                        BodyText("${formatShortDate(LocalDate.parse(day.date))}, AQI ${day.aqi}, ${day.rain.label.lowercase()}")
+                        BodyText("${formatShortDate(LocalDate.parse(day.date))}, ${day.summary}")
                     }
                 }
             }

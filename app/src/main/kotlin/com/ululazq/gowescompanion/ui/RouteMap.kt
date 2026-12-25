@@ -34,7 +34,7 @@ import com.ululazq.gowescompanion.ui.theme.Jarak
 private val MapHeight = 300.dp
 private val MapPadding = 24.dp
 
-/** Bentuk rute saja, tanpa peta jalan. Gambar jalan harus diunduh dari internet, dan app ini tidak punya izinnya. */
+/** Bentuk rute saja, tanpa peta jalan. Gambar jalan harus diunduh potongan demi potongan dari server peta. */
 @Composable
 fun RouteMap(points: List<GeoPoint>, description: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme

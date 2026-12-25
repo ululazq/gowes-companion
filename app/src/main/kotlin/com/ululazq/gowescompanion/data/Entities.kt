@@ -43,6 +43,9 @@ data class DayConditions(
     val verdict: Verdict,
 )
 
+/** Angka yang diisi user selalu punya minimal satu dari dua sumber ini. */
+val DayConditions.isAuto: Boolean get() = iqAir == null && weatherCom == null
+
 /** Sesi yang sedang berjalan dan log ride memakai tabel yang sama. [endedAt] null berarti masih berjalan. */
 @Entity(tableName = "rides")
 data class Ride(

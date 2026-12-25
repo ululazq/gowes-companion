@@ -3,9 +3,12 @@ package com.ululazq.gowescompanion
 import android.app.Application
 import android.content.Context
 import com.ululazq.gowescompanion.data.AppDatabase
+import com.ululazq.gowescompanion.data.AutoConditions
 import com.ululazq.gowescompanion.data.BikeRepository
 import com.ululazq.gowescompanion.data.ChecklistRepository
-import com.ululazq.gowescompanion.data.ManualConditionsRepository
+import com.ululazq.gowescompanion.data.ConditionsRepository
+import com.ululazq.gowescompanion.data.ForecastScheduler
+import com.ululazq.gowescompanion.data.OpenMeteo
 import com.ululazq.gowescompanion.data.RideFiles
 import com.ululazq.gowescompanion.data.RouteRepository
 import com.ululazq.gowescompanion.data.SettingsRepository
@@ -27,7 +30,9 @@ class AppContainer(context: Context) {
 
     val settings = SettingsRepository(context)
     val checklist = ChecklistRepository(database.checklistDao())
-    val conditions = ManualConditionsRepository(database.conditionsDao())
+    val conditions = ConditionsRepository(database.conditionsDao())
+    val openMeteo = OpenMeteo()
+    val autoConditions = AutoConditions(context, settings, conditions, openMeteo, ForecastScheduler(context))
     val rides = database.rideDao()
     val bike = BikeRepository(rides, database.serviceDao(), settings)
     val routes = RouteRepository(context, database.routeDao())
@@ -46,6 +51,7 @@ class GowesApp : Application() {
             container.notifier.createChannels(container.settings.settings.first().sound)
         }
         container.receiverScope.launch { container.widget.keepUpdated() }
+        container.receiverScope.launch { container.autoConditions.keepUpdated() }
     }
 }
 

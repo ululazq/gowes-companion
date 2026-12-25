@@ -2,7 +2,7 @@
 
 Teman ride untuk satu pesepeda endurance: checklist persiapan, pengingat makan dan minum yang sampai ke smartband, hitungan bekal karbo, putusan AQI dan hujan, batas waktu sholat, zona HR, dan log ride.
 
-Semua data tersimpan di HP. App tidak punya izin internet, tidak butuh akun, dan tidak memakai API key.
+Semua data tersimpan di HP. Internet hanya dipakai untuk mengambil prakiraan AQI dan cuaca, tanpa akun dan tanpa API key. Tanpa internet pun app tetap jalan.
 
 **Android Studio tidak dibutuhkan.** Laptop juga tidak perlu JDK, Gradle, atau Android SDK. APK dibuat oleh GitHub Actions.
 
@@ -81,7 +81,7 @@ HP bisa menghentikan app di tengah ride demi menghemat baterai.
 
 ## Tes manual 5 menit
 
-1. Pasang APK, buka app, isi AQI, dan pastikan putusannya muncul di layar Hari Ini.
+1. Pasang APK, buka app dengan internet menyala, dan pastikan putusan AQI muncul di layar Hari Ini. Ganti lokasinya kalau bukan Jakarta.
 2. Di Pengaturan, izinkan notifikasi dan matikan hemat baterai.
 3. Setel interval minum ke 5 menit, tekan **Tes notifikasi ke band**, kunci HP, dan rasakan getar di band.
 4. Tekan **Mulai Ride**, geser app dari daftar aplikasi terakhir, lalu kunci HP. Tunggu sampai pengingat minum muncul di band.
@@ -109,19 +109,26 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 - **Impor riwayat Strava.** Lewat file arsip dari Strava, bukan lewat akun. Caranya tertulis di layar yang sama.
 - **Widget layar utama.** Putusan AQI hari ini dan tombol Mulai Ride. Tekan lama layar utama HP, pilih Widget, cari Gowes Companion.
 
-### Nanti, belum dibuat
+- **AQI dan cuaca otomatis.** Diambil dari Open-Meteo saat app dibuka dan tiap sekitar 3 jam. Putusannya memakai kondisi terburuk selama jam ride, dari jam start sampai perkiraan finis. Angka yang diisi manual selalu menang.
+- **Jam sholat otomatis.** Dihitung di HP dengan kriteria Kemenag, jadi tidak pernah butuh internet. COT memakai sholat pertama setelah jam start.
+- **Lokasi.** Pengaturan > Lokasi. Bawaannya Jakarta, bisa diganti ke kota atau kecamatan lain di Indonesia.
 
-Dua fitur ini butuh izin internet, jadi app tidak lagi 100% lokal kalau dibuat.
+## Internet dan privasi
 
-- AQI dan cuaca otomatis dari API publik tanpa key. Titik sambungnya sudah ada: interface `ConditionsSource`.
-- Jam sholat otomatis dari API publik, misalnya Aladhan, untuk Jakarta.
+App hanya menghubungi Open-Meteo. Yang dikirim adalah koordinat kota yang dipilih dan nama yang diketik di pencarian lokasi. Seperti situs lain, server mereka juga melihat alamat IP, dan menyimpan catatannya paling lama 90 hari. GPS, log ride, rute, dan pengaturan tidak pernah dikirim.
+
+Untuk mematikannya: **Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
+
+Data cuaca dari [Open-Meteo.com](https://open-meteo.com/), lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AQI dari model CAMS (Copernicus Atmosphere Monitoring Service). Paket gratisnya untuk pemakaian nonkomersial.
 
 ## Keterbatasan
 
 - Getar di band bergantung pada Huawei Health dan koneksi Bluetooth. App hanya bisa memastikan notifikasinya muncul di HP.
 - Pola getar makan, minum, dan COT berbeda di HP. Band bisa memakai pola getarnya sendiri, jadi bedakan dari teksnya.
 - App tidak membaca HR dari band. Huawei tidak membuka data HR live secara bebas ke app pihak ketiga.
-- AQI, hujan, dan jam sholat diisi manual. Jam sholat bergeser sedikit tiap hari, jadi perbarui sebelum ride.
+- AQI otomatis berasal dari model global dengan petak sekitar 45 km, bukan sensor di dekatmu. Udara di jalan bisa lebih buruk, jadi cek IQAir kalau angkanya mendekati batas 100 atau 150.
+- Prakiraan yang umurnya lebih dari sehari tidak dipakai lagi.
+- Jam sholat dicocokkan dengan jadwal Kemenag 2026 di enam daerah. Selisihnya paling banyak 1 menit, kecuali Maghrib di Kota Bandung yang jadwal resminya sekitar 4 menit lebih lambat.
 - Kalau app dihentikan lewat **Paksa berhenti** di pengaturan HP, semua pengingat ikut berhenti. Beberapa merek HP melakukan hal serupa kalau hemat baterai masih aktif.
 - Peta rute hanya menggambar bentuk jalurnya, tanpa nama jalan. Gambar peta harus diunduh dari internet.
 - Km perawatan hanya menghitung ride yang jaraknya sudah diisi.
@@ -153,6 +160,9 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Km perawatan dihitung dari tanggal, bukan dari angka odometer | Mengimpor ride lama tidak membuat perawatan yang baru dikerjakan terlihat lewat. |
 | Ride impor dicocokkan dari waktunya | Ride yang sama sering direkam app ini dan Strava. Data yang cocok hanya mengisi kolom kosong, tidak menimpa. |
 | Impor Strava lewat file arsip | API Strava butuh akun, client secret, dan internet. |
+| Jam sholat dihitung, bukan diunduh | Rumusnya tetap, hasilnya cocok dengan jadwal resmi, dan tetap ada saat sinyal hilang. |
+| Open-Meteo untuk AQI dan cuaca | Tidak butuh key. IQAir dan WAQI butuh key, dan weather.com tidak punya API publik. |
+| `JobScheduler`, bukan WorkManager | Hanya satu tugas berkala, dan sudah ada di Android tanpa library tambahan. |
 | Tanpa Hilt | Satu modul dan sedikit objek. `AppContainer` cukup. |
 | AGP 9.5.3, Gradle 9.6.0, Kotlin 2.3.21, SDK 37 | Versi stabil yang kompatibel satu sama lain per Desember 2026. |
 

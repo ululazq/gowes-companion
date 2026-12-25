@@ -17,6 +17,8 @@ fun formatClock(time: LocalTime): String = clock.format(time)
 
 fun formatClock(millis: Long): String = clock.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
+fun formatClockRange(from: Long, until: Long): String = "${formatClock(from)}-${formatClock(until)}"
+
 fun formatLongDate(date: LocalDate): String = longDate.format(date)
 
 fun formatShortDate(date: LocalDate): String = shortDate.format(date)

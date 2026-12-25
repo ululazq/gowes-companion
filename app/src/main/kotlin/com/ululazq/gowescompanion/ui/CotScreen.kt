@@ -1,6 +1,8 @@
 package com.ululazq.gowescompanion.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -14,14 +16,18 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ululazq.gowescompanion.domain.CotResult
 import com.ululazq.gowescompanion.domain.CotStatus
+import com.ululazq.gowescompanion.domain.PrayerTimes
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.time.LocalTime
+import java.time.ZoneId
 
 private enum class TimeTarget { PRAYER, START }
 
@@ -34,7 +40,7 @@ val CotStatus.label: String
     }
 
 @Composable
-fun CotScreen(viewModel: PlanViewModel, onBack: () -> Unit) {
+fun CotScreen(viewModel: PlanViewModel, onBack: () -> Unit, onPlace: () -> Unit) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf<TimeTarget?>(null) }
 
@@ -42,10 +48,19 @@ fun CotScreen(viewModel: PlanViewModel, onBack: () -> Unit) {
         LoadableContent(state, padding) { plan ->
             val s = plan.settings
             ScreenColumn(padding) {
-                LinkRow(
-                    "Jam sholat berikutnya", s.prayerTime?.let(::formatClock) ?: "Belum diisi. Ketuk untuk isi.",
-                    onClick = { editing = TimeTarget.PRAYER },
+                SwitchRow(
+                    "Jam sholat otomatis", s.autoPrayer, { on -> viewModel.updateSettings { it.copy(autoPrayer = on) } },
+                    detail = "Dihitung di HP, tanpa internet",
                 )
+                if (s.autoPrayer) {
+                    PrayerSchedule(plan)
+                    LinkRow("Lokasi", s.place.name, onPlace)
+                } else {
+                    LinkRow(
+                        "Jam sholat berikutnya", s.prayerTime?.let(::formatClock) ?: "Belum diisi. Ketuk untuk isi.",
+                        onClick = { editing = TimeTarget.PRAYER },
+                    )
+                }
                 LinkRow("Jam start", formatClock(s.startTime), onClick = { editing = TimeTarget.START })
                 StepperRow(
                     title = "Buffer sebelum sholat",
@@ -81,12 +96,31 @@ fun CotScreen(viewModel: PlanViewModel, onBack: () -> Unit) {
     }
 }
 
+/** Lima jam hari ini. Yang dipakai untuk COT ditandai dengan teks, bukan hanya warna. */
+@Composable
+private fun PrayerSchedule(plan: PlanUi) {
+    val times = remember(plan.today, plan.settings.place) {
+        PrayerTimes.of(plan.today, plan.settings.place, ZoneId.systemDefault())
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
+        times.forEach { (prayer, time) ->
+            val next = prayer == plan.prayer?.prayer
+            val color = if (next) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            val style = if (next) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                Text(if (next) "${prayer.label}, batas ride ini" else prayer.label, Modifier.weight(1f), color, style = style)
+                Text(formatClock(time), color = color, style = style)
+            }
+        }
+    }
+}
+
 @Composable
 private fun CotVerdict(plan: PlanUi, onUseDuration: (Int) -> Unit) {
     val cot = plan.cot
     if (cot == null) {
         BodyText(
-            if (plan.settings.prayerTime == null) "Isi jam sholat untuk melihat batas finisnya."
+            if (plan.prayer == null) "Isi jam sholat untuk melihat batas finisnya."
             else "Isi durasi atau jarak di bawah untuk melihat perkiraan finis.",
         )
         return

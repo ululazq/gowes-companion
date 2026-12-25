@@ -11,10 +11,16 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.ululazq.gowescompanion.domain.CarbCalculator
+import com.ululazq.gowescompanion.domain.NextPrayer
+import com.ululazq.gowescompanion.domain.Place
+import com.ululazq.gowescompanion.domain.PrayerTimes
 import java.io.IOException
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -25,6 +31,10 @@ data class Settings(
     val drinkEnabled: Boolean = true,
     val drinkIntervalMin: Int = 15,
     val sound: Boolean = false,
+    val autoConditions: Boolean = true,
+    val place: Place = Place.JAKARTA,
+    val autoPrayer: Boolean = true,
+    /** Jam sholat yang diisi user, hanya dipakai kalau [autoPrayer] mati. */
     val prayerTime: LocalTime? = null,
     val startTime: LocalTime = LocalTime.of(5, 30),
     val bufferMin: Int = 45,
@@ -39,6 +49,10 @@ data class Settings(
     val odometerAt: Long? = null,
 ) {
     val plannedMinutes: Int? get() = CarbCalculator.plannedMinutes(planDurationMin, planDistanceKm, speedKmh)
+
+    fun nextPrayer(after: LocalDateTime): NextPrayer? =
+        if (autoPrayer) PrayerTimes.next(after, place, ZoneId.systemDefault())
+        else prayerTime?.let { NextPrayer(null, it) }
 }
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
@@ -65,6 +79,9 @@ class SettingsRepository(context: Context) {
             drinkEnabled = p[Keys.drinkEnabled] ?: d.drinkEnabled,
             drinkIntervalMin = p[Keys.drinkInterval] ?: d.drinkIntervalMin,
             sound = p[Keys.sound] ?: d.sound,
+            autoConditions = p[Keys.autoConditions] ?: d.autoConditions,
+            place = readPlace(p) ?: d.place,
+            autoPrayer = p[Keys.autoPrayer] ?: d.autoPrayer,
             prayerTime = p[Keys.prayerMinute]?.let(::minuteToTime),
             startTime = p[Keys.startMinute]?.let(::minuteToTime) ?: d.startTime,
             bufferMin = p[Keys.buffer] ?: d.bufferMin,
@@ -81,7 +98,15 @@ class SettingsRepository(context: Context) {
         )
     }
 
+    private fun readPlace(p: Preferences): Place? =
+        Place(p[Keys.placeName] ?: return null, p[Keys.latitude] ?: return null, p[Keys.longitude] ?: return null)
+
     private fun write(p: MutablePreferences, s: Settings) {
+        p[Keys.autoConditions] = s.autoConditions
+        p[Keys.placeName] = s.place.name
+        p[Keys.latitude] = s.place.latitude
+        p[Keys.longitude] = s.place.longitude
+        p[Keys.autoPrayer] = s.autoPrayer
         p[Keys.eatEnabled] = s.eatEnabled
         p[Keys.eatInterval] = s.eatIntervalMin
         p[Keys.drinkEnabled] = s.drinkEnabled
@@ -110,6 +135,11 @@ class SettingsRepository(context: Context) {
         val drinkEnabled = booleanPreferencesKey("drink_enabled")
         val drinkInterval = intPreferencesKey("drink_interval")
         val sound = booleanPreferencesKey("sound")
+        val autoConditions = booleanPreferencesKey("auto_conditions")
+        val placeName = stringPreferencesKey("place_name")
+        val latitude = doublePreferencesKey("latitude")
+        val longitude = doublePreferencesKey("longitude")
+        val autoPrayer = booleanPreferencesKey("auto_prayer")
         val prayerMinute = intPreferencesKey("prayer_minute")
         val startMinute = intPreferencesKey("start_minute")
         val buffer = intPreferencesKey("buffer")

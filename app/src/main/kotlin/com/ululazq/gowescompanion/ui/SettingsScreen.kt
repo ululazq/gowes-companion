@@ -10,16 +10,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.data.Settings
-import com.ululazq.gowescompanion.data.SettingsRepository
-import com.ululazq.gowescompanion.ride.RideNotifier
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(
-    private val repository: SettingsRepository,
-    private val notifier: RideNotifier,
-) : ViewModel() {
+class SettingsViewModel(private val container: AppContainer) : ViewModel() {
+    private val repository = container.settings
     val settings = repository.settings.loadableIn(this)
 
     fun update(change: (Settings) -> Settings) { viewModelScope.launch { repository.update(change) } }
@@ -27,14 +24,18 @@ class SettingsViewModel(
     fun setSound(on: Boolean) {
         viewModelScope.launch {
             repository.update { it.copy(sound = on) }
-            notifier.createChannels(on)
+            container.notifier.createChannels(on)
         }
+    }
+
+    fun setAutoConditions(on: Boolean) {
+        container.receiverScope.launch { container.autoConditions.setEnabled(on) }
     }
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onBandHelp: () -> Unit, onZones: () -> Unit) {
-    val viewModel = appViewModel { SettingsViewModel(it.settings, it.notifier) }
+fun SettingsScreen(onBack: () -> Unit, onBandHelp: () -> Unit, onZones: () -> Unit, onPlace: () -> Unit) {
+    val viewModel = appViewModel { SettingsViewModel(it) }
     val state by viewModel.settings.collectAsStateWithLifecycle()
     AppScaffold("Pengaturan", onBack = onBack) { padding ->
         LoadableContent(state, padding) { s ->
@@ -50,6 +51,13 @@ fun SettingsScreen(onBack: () -> Unit, onBandHelp: () -> Unit, onZones: () -> Un
                 }
                 SwitchRow("Bunyi", s.sound, viewModel::setSound, detail = "Getar tetap jalan walau bunyi mati")
                 BodyText("Perubahan interval berlaku mulai ride berikutnya.")
+
+                SectionTitle("Data otomatis")
+                SwitchRow(
+                    "AQI dan cuaca otomatis", s.autoConditions, viewModel::setAutoConditions,
+                    detail = "Diambil saat app dibuka dan tiap sekitar 3 jam",
+                )
+                LinkRow("Lokasi", "${s.place.name}. Untuk AQI, cuaca, dan jam sholat", onPlace)
 
                 SectionTitle("Band dan zona")
                 LinkRow("Notifikasi ke Huawei Band", "Cara mengaktifkan dan tes getar", onBandHelp)
@@ -108,7 +116,11 @@ private fun Permissions() {
         "Mulai setelah HP menyala", null, "", "",
         "Kalau HP restart di tengah ride, pengingat dijadwalkan lagi. Tidak perlu diatur.",
     )
-    BodyText("App ini tidak meminta izin internet. Semua data tersimpan di HP.")
+    PermissionBlock(
+        "Internet", null, "", "",
+        "Hanya untuk mengambil prakiraan dan mencari lokasi di Open-Meteo. Yang dikirim cuma koordinat kota pilihanmu " +
+            "dan nama yang kamu cari. Log ride, rute, dan data lain tetap di HP.",
+    )
 }
 
 @Composable

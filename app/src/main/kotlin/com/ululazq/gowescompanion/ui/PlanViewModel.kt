@@ -13,8 +13,10 @@ import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.CarbNeed
 import com.ululazq.gowescompanion.domain.CotResult
 import com.ululazq.gowescompanion.domain.Food
+import com.ululazq.gowescompanion.domain.NextPrayer
 import com.ululazq.gowescompanion.domain.PrayerCot
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -41,13 +43,14 @@ data class PlanUi(val form: PlanForm, val settings: Settings, val shopping: Map<
     val need: CarbNeed? = planned?.let(CarbCalculator::need)
     val totalGram: Int = CarbCalculator.totalGram(shopping)
     val mealItems: Int = CarbCalculator.mealItems(shopping)
-    val cot: CotResult? = settings.cotResult()
+    val today: LocalDate = LocalDate.now()
+    val prayer: NextPrayer? = settings.nextPrayer(today.atTime(settings.startTime))
+    val cot: CotResult? = settings.cotResult(prayer)
 }
 
-fun Settings.cotResult(): CotResult? {
-    val prayer = prayerTime ?: return null
+fun Settings.cotResult(prayer: NextPrayer?): CotResult? {
     val planned = plannedMinutes ?: return null
-    return PrayerCot.evaluate(prayer, startTime, bufferMin, planned)
+    return PrayerCot.evaluate(prayer?.time ?: return null, startTime, bufferMin, planned)
 }
 
 /** Dipakai bersama oleh layar Bekal dan COT, supaya durasi rencananya selalu sama. */

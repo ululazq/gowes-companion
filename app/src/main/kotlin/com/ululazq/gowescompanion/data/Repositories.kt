@@ -2,25 +2,28 @@ package com.ululazq.gowescompanion.data
 
 import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.Food
+import com.ululazq.gowescompanion.domain.Outlook
 import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.RideGate
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
-/** Sumber AQI dan cuaca harian. Versi otomatis nanti cukup membuat implementasi baru dari interface ini. */
-interface ConditionsSource {
-    fun observe(date: LocalDate): Flow<DayConditions?>
-    fun observeRecent(limit: Int): Flow<List<DayConditions>>
-}
-
-class ManualConditionsRepository(private val dao: ConditionsDao) : ConditionsSource {
-    override fun observe(date: LocalDate) = dao.observe(date.toString())
-    override fun observeRecent(limit: Int) = dao.observeRecent(limit)
+/** Putusan harian, dari prakiraan otomatis atau dari angka yang diisi user. */
+class ConditionsRepository(private val dao: ConditionsDao) {
+    fun observe(date: LocalDate): Flow<DayConditions?> = dao.observe(date.toString())
+    fun observeRecent(limit: Int): Flow<List<DayConditions>> = dao.observeRecent(limit)
 
     suspend fun save(date: LocalDate, iqAir: Int?, weatherCom: Int?, rain: Rain) {
         val aqi = requireNotNull(RideGate.effectiveAqi(iqAir, weatherCom)) { "Minimal satu angka AQI harus diisi" }
         dao.save(DayConditions(date.toString(), iqAir, weatherCom, aqi, rain, RideGate.decide(aqi, rain)))
     }
+
+    suspend fun saveAuto(date: LocalDate, outlook: Outlook) = dao.saveAuto(
+        DayConditions(date.toString(), null, null, outlook.aqi, outlook.rain, RideGate.decide(outlook.aqi, outlook.rain)),
+    )
+
+    suspend fun clear(date: LocalDate) = dao.delete(date.toString())
+    suspend fun clearAuto(date: LocalDate) = dao.deleteAuto(date.toString())
 }
 
 class ChecklistRepository(private val dao: ChecklistDao) {

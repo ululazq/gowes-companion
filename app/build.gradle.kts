@@ -14,8 +14,8 @@ android {
         applicationId = "com.ululazq.gowescompanion"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     buildTypes {
@@ -53,4 +53,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    // android.jar di unit test hanya berisi kerangka org.json, jadi butuh versi aslinya
+    testImplementation(libs.json)
 }

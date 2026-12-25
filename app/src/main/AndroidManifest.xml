@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Izin INTERNET sengaja tidak ada: app ini 100% lokal. -->
+    <!-- Hanya untuk prakiraan AQI dan cuaca serta cari lokasi di Open-Meteo. Lihat OpenMeteo.kt. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -41,6 +43,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Pengingat makan dan minum tepat waktu selama sesi bersepeda yang dimulai user" />
         </service>
+
+        <service
+            android:name=".data.ForecastJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
             android:name=".ride.RideReceiver"

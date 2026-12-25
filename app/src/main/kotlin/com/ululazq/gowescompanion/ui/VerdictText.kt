@@ -3,6 +3,8 @@ package com.ululazq.gowescompanion.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.ululazq.gowescompanion.data.DayConditions
+import com.ululazq.gowescompanion.data.isAuto
 import com.ululazq.gowescompanion.domain.Verdict
 
 val Verdict.title: String
@@ -22,6 +24,10 @@ val Verdict.detail: String
         Verdict.SKIP_AQI -> "Udara di atas 150. Jangan gowes di luar hari ini."
         Verdict.TUNDA_HUJAN -> "Hujan deras atau petir. Tunggu reda, atau skip hari ini."
     }
+
+/** "Sekitar" menandai angka prakiraan, bukan angka sensor yang diisi user. */
+val DayConditions.summary: String
+    get() = "AQI ${if (isAuto) "sekitar " else ""}$aqi, ${rain.label.lowercase()}"
 
 /** Pasangan warna latar dan teks. */
 @Composable
