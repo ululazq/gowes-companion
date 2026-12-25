@@ -1,0 +1,96 @@
+package com.ululazq.gowescompanion.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.ululazq.gowescompanion.data.SettingsRepository
+import com.ululazq.gowescompanion.ride.RideNotifier
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+enum class BandTest { SIAP, MENUNGGU, TERKIRIM }
+
+class BandHelpViewModel(
+    private val settings: SettingsRepository,
+    private val notifier: RideNotifier,
+) : ViewModel() {
+    private val _test = MutableStateFlow(BandTest.SIAP)
+    val test = _test.asStateFlow()
+
+    /** Jeda memberi waktu mengunci HP, karena sebagian HP tidak meneruskan notifikasi saat layar menyala. */
+    fun runTest() {
+        if (_test.value == BandTest.MENUNGGU) return
+        viewModelScope.launch {
+            _test.value = BandTest.MENUNGGU
+            notifier.createChannels(settings.settings.first().sound)
+            delay(5_000)
+            notifier.showTestEat()
+            delay(5_000)
+            notifier.showTestDrink()
+            _test.value = BandTest.TERKIRIM
+        }
+    }
+}
+
+private val steps = listOf(
+    "Buka aplikasi Huawei Health di HP.",
+    "Masuk ke Perangkat, lalu pilih Band 11 Pro.",
+    "Buka Notifikasi dan nyalakan sakelar utamanya.",
+    "Cari Gowes Companion di daftar aplikasi, lalu aktifkan.",
+    "Pastikan band terhubung lewat Bluetooth dan mode Jangan Ganggu di band mati.",
+)
+
+@Composable
+fun BandHelpScreen(onBack: () -> Unit) {
+    val viewModel = appViewModel { BandHelpViewModel(it.settings, it.notifier) }
+    val test by viewModel.test.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val canNotify = rememberSystemStatus().notifications
+
+    AppScaffold("Notifikasi ke band", onBack = onBack) { padding ->
+        ScreenColumn(padding) {
+            BodyText("App ini tidak terhubung langsung ke band. Huawei Health yang meneruskan notifikasi HP ke band.")
+            steps.forEachIndexed { index, step ->
+                Text("${index + 1}. $step", style = MaterialTheme.typography.bodyLarge)
+            }
+            BodyText("Kalau Gowes Companion belum ada di daftar, kirim tes sekali dulu lalu buka lagi daftarnya.")
+
+            SectionTitle("Tes sebelum ride beneran")
+            if (canNotify) {
+                PrimaryButton("Tes notifikasi ke band", viewModel::runTest, enabled = test != BandTest.MENUNGGU)
+                Text(
+                    when (test) {
+                        BandTest.SIAP -> "Setelah ditekan, kunci HP. Tes makan muncul 5 detik kemudian, lalu tes minum."
+                        BandTest.MENUNGGU -> "Kunci HP sekarang dan lihat band kamu."
+                        BandTest.TERKIRIM -> "Dua tes sudah dikirim dari HP. Kalau band diam, ulangi langkah di atas."
+                    },
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            } else {
+                Text(
+                    "Notifikasi HP untuk app ini masih mati, jadi tesnya belum bisa dikirim.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                PrimaryButton("Buka izin notifikasi", context::openNotificationSettings)
+            }
+            BodyText(
+                "Di HP, makan bergetar tiga kali panjang dan minum dua kali pendek. Band bisa memakai pola getarnya sendiri, " +
+                    "jadi lihat teksnya untuk membedakan makan dan minum.",
+            )
+        }
+    }
+}

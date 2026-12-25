@@ -10,6 +10,7 @@ data class ReminderTimer(
     val ignored: Int = 0,
     val pendingSince: Long? = null,
     val turn: Int = 0,
+    val lastDoneAt: Long? = null,
 ) {
     fun isDue(now: Long): Boolean = nextAt != null && now >= nextAt
 
@@ -18,8 +19,13 @@ data class ReminderTimer(
         return copy(nextAt = nextFrom(now), ignored = ignored + missed, turn = turn + missed, pendingSince = now)
     }
 
+    /** Ketukan kedua dalam 5 detik dianggap tombol tertekan dua kali karena jalan bergelombang. */
     fun done(now: Long): ReminderTimer =
-        copy(nextAt = nextFrom(now), count = count + 1, turn = turn + 1, pendingSince = null)
+        if (lastDoneAt != null && now - lastDoneAt < 5_000L) {
+            this
+        } else {
+            copy(nextAt = nextFrom(now), count = count + 1, turn = turn + 1, pendingSince = null, lastDoneAt = now)
+        }
 
     fun snooze(now: Long, minutes: Int): ReminderTimer =
         if (intervalMin == null) this else copy(nextAt = now + minutes * MINUTE, pendingSince = null)

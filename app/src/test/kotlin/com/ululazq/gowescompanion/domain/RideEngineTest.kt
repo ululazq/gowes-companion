@@ -59,6 +59,13 @@ class RideEngineTest {
     }
 
     @Test
+    fun `tombol tertekan dua kali hanya dihitung sekali`() {
+        val twice = ride().eat.done(min(20)).done(min(20) + 1_200)
+        assertEquals(1, twice.count)
+        assertEquals(2, twice.done(min(21)).count)
+    }
+
+    @Test
     fun `tunda 10 menit tidak dihitung diabaikan dan isinya tetap sama`() {
         val fired = RideEngine.tick(ride(drink = null), min(30))
         val snoozed = fired.state.copy(eat = fired.state.eat.snooze(min(31), RideEngine.SNOOZE_MIN))

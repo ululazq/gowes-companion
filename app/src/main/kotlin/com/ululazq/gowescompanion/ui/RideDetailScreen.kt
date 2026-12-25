@@ -1,0 +1,188 @@
+package com.ululazq.gowescompanion.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.ululazq.gowescompanion.R
+import com.ululazq.gowescompanion.data.Ride
+import com.ululazq.gowescompanion.data.RideDao
+import com.ululazq.gowescompanion.ride.RideController
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+data class LogForm(val distance: String, val hrAvg: String, val hrMax: String, val notes: String) {
+    val distanceKm get() = parseNumber(distance)?.takeIf { it > 0 && it <= 1000 }
+    val hrAvgValue get() = hrAvg.toBpm()
+    val hrMaxValue get() = hrMax.toBpm()
+
+    val distanceError get() = "Isi angka, misalnya 58,29".takeIf { distance.isNotBlank() && distanceKm == null }
+    val hrAvgError get() = BPM_ERROR.takeIf { hrAvg.isNotBlank() && hrAvgValue == null }
+    val hrMaxError: String?
+        get() {
+            val avg = hrAvgValue
+            val max = hrMaxValue
+            return when {
+                hrMax.isNotBlank() && max == null -> BPM_ERROR
+                avg != null && max != null && max < avg -> "HR maks lebih kecil dari rata-rata"
+                else -> null
+            }
+        }
+    val canSave get() = distanceError == null && hrAvgError == null && hrMaxError == null
+
+    private fun String.toBpm() = trim().toIntOrNull()?.takeIf { it in 30..240 }
+
+    private companion object {
+        const val BPM_ERROR = "Isi angka bulat 30 sampai 240"
+    }
+}
+
+data class DetailUi(val ride: Ride?, val form: LogForm)
+
+class RideDetailViewModel(
+    private val rideId: Long,
+    private val rides: RideDao,
+    private val controller: RideController,
+) : ViewModel() {
+    private val edited = MutableStateFlow<LogForm?>(null)
+
+    val ui = combine(rides.observe(rideId), edited) { ride, form -> DetailUi(ride, form ?: ride.toForm()) }.loadableIn(this)
+
+    fun edit(form: LogForm) { edited.value = form }
+
+    fun save(form: LogForm, onDone: () -> Unit) {
+        if (!form.canSave) return
+        viewModelScope.launch {
+            val ride = rides.get(rideId) ?: return@launch
+            rides.update(
+                ride.copy(
+                    distanceKm = form.distanceKm,
+                    hrAvg = form.hrAvgValue,
+                    hrMax = form.hrMaxValue,
+                    notes = form.notes.trim(),
+                ),
+            )
+            onDone()
+        }
+    }
+
+    fun delete(onDone: () -> Unit) {
+        viewModelScope.launch {
+            rides.deleteFinished(rideId)
+            onDone()
+        }
+    }
+
+    fun resume(onDone: () -> Unit) {
+        viewModelScope.launch {
+            if (controller.active.first() == null) controller.resume(rideId)
+            onDone()
+        }
+    }
+
+    private fun Ride?.toForm() = LogForm(
+        distance = this?.distanceKm?.let(::formatNumber).orEmpty(),
+        hrAvg = this?.hrAvg?.toString().orEmpty(),
+        hrMax = this?.hrMax?.toString().orEmpty(),
+        notes = this?.notes.orEmpty(),
+    )
+}
+
+private const val RESUME_WINDOW_MS = 10 * 60_000L
+
+@Composable
+fun RideDetailScreen(rideId: Long, onBack: () -> Unit) {
+    val viewModel = appViewModel { RideDetailViewModel(rideId, it.rides, it.rideController) }
+    val state by viewModel.ui.collectAsStateWithLifecycle()
+    var askDelete by rememberSaveable { mutableStateOf(false) }
+
+    AppScaffold(
+        "Ringkasan ride",
+        onBack = onBack,
+        actions = {
+            IconButton(onClick = { askDelete = true }) {
+                Icon(painterResource(R.drawable.ic_delete), contentDescription = "Hapus ride")
+            }
+        },
+    ) { padding ->
+        LoadableContent(state, padding) { ui ->
+            val ride = ui.ride
+            val endedAt = ride?.endedAt
+            if (ride == null || endedAt == null) {
+                CenterMessage(if (ride == null) "Ride ini sudah dihapus." else "Ride ini masih berjalan.", padding)
+            } else {
+                ScreenColumn(padding) {
+                    Summary(ride, endedAt)
+                    if (System.currentTimeMillis() - endedAt < RESUME_WINDOW_MS) {
+                        SecondaryButton("Belum selesai, lanjutkan ride", { viewModel.resume(onBack) })
+                    }
+                    SectionTitle("Isi log")
+                    LogFields(ui.form, viewModel::edit)
+                    PrimaryButton("Simpan log", { viewModel.save(ui.form, onBack) }, enabled = ui.form.canSave)
+                }
+            }
+        }
+    }
+
+    if (askDelete) {
+        ConfirmDialog(
+            title = "Hapus ride ini?",
+            text = "Ringkasan dan catatannya hilang permanen dari HP.",
+            confirm = "Hapus ride",
+            onConfirm = { askDelete = false; viewModel.delete(onBack) },
+            onDismiss = { askDelete = false },
+        )
+    }
+}
+
+@Composable
+private fun Summary(ride: Ride, endedAt: Long) {
+    val type = MaterialTheme.typography
+    val eatIgnored = ride.eat.ignoredAt(endedAt)
+    val drinkIgnored = ride.drink.ignoredAt(endedAt)
+    Column {
+        BodyText("${formatShortDate(localDateOf(ride.startedAt))}, ${formatClock(ride.startedAt)} sampai ${formatClock(endedAt)}")
+        Text(formatDuration(endedAt - ride.startedAt), style = type.displayMedium)
+        Text("Makan ${ride.eat.count} kali, minum ${ride.drink.count} kali", style = type.titleMedium)
+        Text(
+            when {
+                eatIgnored + drinkIgnored == 0 -> "Tidak ada pengingat yang diabaikan."
+                else -> "Pengingat diabaikan: makan $eatIgnored, minum $drinkIgnored."
+            },
+            style = type.bodyLarge,
+            color = if (eatIgnored > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ride.verdict?.let { BodyText("Putusan pagi itu: ${it.title}") }
+    }
+}
+
+@Composable
+private fun LogFields(form: LogForm, onEdit: (LogForm) -> Unit) {
+    NumberField("Jarak", form.distance, { onEdit(form.copy(distance = it)) }, unit = "km", error = form.distanceError, decimal = true)
+    NumberField("HR rata-rata", form.hrAvg, { onEdit(form.copy(hrAvg = it)) }, unit = "bpm", error = form.hrAvgError)
+    NumberField("HR maks", form.hrMax, { onEdit(form.copy(hrMax = it)) }, unit = "bpm", error = form.hrMaxError)
+    OutlinedTextField(
+        value = form.notes,
+        onValueChange = { onEdit(form.copy(notes = it)) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("Catatan") },
+        supportingText = { Text("Misalnya kondisi kaki, rute, atau apa yang dimakan", style = MaterialTheme.typography.bodySmall) },
+        minLines = 3,
+        shape = MaterialTheme.shapes.small,
+    )
+}
