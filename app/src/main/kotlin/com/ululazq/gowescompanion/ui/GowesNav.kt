@@ -114,7 +114,16 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit) {
             composable(Route.BAND) { BandHelpScreen(onBack = nav::back) }
             composable(Route.ZONES) { HrZonesScreen(onBack = nav::back) }
             composable(Route.DETAIL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
-                RideDetailScreen(rideId = entry.arguments?.getLong("id") ?: 0L, onBack = nav::back)
+                RideDetailScreen(
+                    rideId = entry.arguments?.getLong("id") ?: 0L,
+                    onBack = nav::back,
+                    onResumed = {
+                        nav.navigate(Route.RIDE) {
+                            popUpTo(Route.DETAIL) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                )
             }
         }
     }

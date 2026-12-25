@@ -106,7 +106,7 @@ class RideDetailViewModel(
 private const val RESUME_WINDOW_MS = 10 * 60_000L
 
 @Composable
-fun RideDetailScreen(rideId: Long, onBack: () -> Unit) {
+fun RideDetailScreen(rideId: Long, onBack: () -> Unit, onResumed: () -> Unit) {
     val viewModel = appViewModel { RideDetailViewModel(rideId, it.rides, it.rideController) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     var askDelete by rememberSaveable { mutableStateOf(false) }
@@ -129,7 +129,7 @@ fun RideDetailScreen(rideId: Long, onBack: () -> Unit) {
                 ScreenColumn(padding) {
                     Summary(ride, endedAt)
                     if (System.currentTimeMillis() - endedAt < RESUME_WINDOW_MS) {
-                        SecondaryButton("Belum selesai, lanjutkan ride", { viewModel.resume(onBack) })
+                        SecondaryButton("Belum selesai, lanjutkan ride", { viewModel.resume(onResumed) })
                     }
                     SectionTitle("Isi log")
                     LogFields(ui.form, viewModel::edit)

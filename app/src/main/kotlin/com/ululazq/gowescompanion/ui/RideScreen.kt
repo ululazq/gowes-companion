@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -175,7 +177,12 @@ private fun EatBlock(eat: ReminderTimer, now: Long) {
             }
         }
         Text("Makan berikutnya", style = type.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(formatCountdown(nextAt - now), style = type.displayLarge, maxLines = 1)
+        Text(
+            formatCountdown(nextAt - now),
+            style = type.displayLarge,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = type.displayLarge.fontSize),
+        )
         val dashes = interval.coerceAtMost(30)
         val left = ceil((nextAt - now).coerceAtLeast(0) / (interval * 60_000.0) * dashes).toInt()
         MarkaBar(left, dashes, "${minutesUntil(nextAt, now)} menit lagi waktunya makan", height = 24.dp)

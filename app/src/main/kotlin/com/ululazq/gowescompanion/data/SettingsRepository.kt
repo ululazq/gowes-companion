@@ -3,6 +3,7 @@ package com.ululazq.gowescompanion.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -75,7 +76,7 @@ class SettingsRepository(context: Context) {
         )
     }
 
-    private fun write(p: androidx.datastore.preferences.core.MutablePreferences, s: Settings) {
+    private fun write(p: MutablePreferences, s: Settings) {
         p[Keys.eatEnabled] = s.eatEnabled
         p[Keys.eatInterval] = s.eatIntervalMin
         p[Keys.drinkEnabled] = s.drinkEnabled

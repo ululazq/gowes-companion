@@ -80,7 +80,7 @@ interface RideDao {
     suspend fun deleteFinished(id: Long)
 }
 
-@Database(entities = [ChecklistItem::class, DayConditions::class, Ride::class], version = 1, exportSchema = true)
+@Database(entities = [ChecklistItem::class, DayConditions::class, Ride::class], version = 1, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun checklistDao(): ChecklistDao
     abstract fun conditionsDao(): ConditionsDao
