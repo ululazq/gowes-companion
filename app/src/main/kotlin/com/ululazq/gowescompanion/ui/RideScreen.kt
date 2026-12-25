@@ -101,7 +101,11 @@ private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () ->
     val type = MaterialTheme.typography
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(Jarak.m),
+    ) {
         Text(
             formatStopwatch(now - ride.startedAt),
             Modifier.weight(1f),
