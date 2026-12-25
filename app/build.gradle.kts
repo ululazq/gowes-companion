@@ -14,8 +14,20 @@ android {
         applicationId = "com.ululazq.gowescompanion"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
+    }
+
+    // Hanya GitHub Actions yang mengisi variabel ini. Build lokal tetap memakai kunci debug bawaan.
+    val signingKey = providers.environmentVariable("SIGNING_KEY_FILE").orNull
+    if (signingKey != null) {
+        signingConfigs.getByName("debug") {
+            storeFile = file(signingKey)
+            storeType = "pkcs12"
+            storePassword = providers.environmentVariable("SIGNING_KEY_PASSWORD").get()
+            keyAlias = "gowes"
+            keyPassword = storePassword
+        }
     }
 
     buildTypes {
