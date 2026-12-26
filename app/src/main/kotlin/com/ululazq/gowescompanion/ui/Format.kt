@@ -68,8 +68,8 @@ fun formatNumber(value: Double): String =
 /** Satu angka di belakang koma, cukup untuk jarak yang terus bertambah. */
 fun formatKm(value: Double): String = String.format(id, "%.1f", value).removeSuffix(",0")
 
-/** Ukuran unduhan, dibulatkan ke atas. */
+/** Ukuran unduhan. Spasinya tidak bisa dipatah, supaya satuannya tidak pindah baris. */
 fun formatSize(megabytes: Double): String =
-    if (megabytes < 1000) "${ceil(megabytes).toInt()} MB" else "${formatKm(megabytes / 1000)} GB"
+    if (megabytes < 1000) "${ceil(megabytes).toInt()}\u00A0MB" else "${formatKm(megabytes / 1000)}\u00A0GB"
 
 fun parseNumber(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }

@@ -104,6 +104,7 @@ private fun DownloadBar(state: Download, onCancel: () -> Unit) {
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                 .padding(Jarak.m),
+            verticalArrangement = Arrangement.spacedBy(Jarak.s),
         ) {
             if (state is Download.Failed) {
                 ErrorText(failureText(state.reason))
