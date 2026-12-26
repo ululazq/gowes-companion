@@ -1,6 +1,7 @@
 package com.ululazq.gowescompanion.data
 
 import android.content.Context
+import android.util.Log
 import btools.router.FormatJson
 import btools.router.RoutingContext
 import btools.router.RoutingEngine
@@ -38,16 +39,20 @@ class RoadRouter(private val context: Context, private val roads: RoadData) {
     suspend fun route(from: GeoPoint, to: GeoPoint, quiet: Boolean, heading: Double? = null): RouteResult {
         val missing = roads.missing(from, to)
         if (missing.isNotEmpty()) return RouteResult.NeedsData(missing)
-        return mutex.withLock { calculate(from, to, quiet, heading) }
+        return mutex.withLock {
+            // Taman atau stasiun bisa hanya tersambung lewat tangga, jadi tangga boleh kalau tidak ada jalan lain
+            calculate(from, to, quiet, heading, stairs = false).takeIf { it is RouteResult.Found }
+                ?: calculate(from, to, quiet, heading, stairs = true)
+        }
     }
 
-    private suspend fun calculate(from: GeoPoint, to: GeoPoint, quiet: Boolean, heading: Double?): RouteResult = coroutineScope {
+    private suspend fun calculate(from: GeoPoint, to: GeoPoint, quiet: Boolean, heading: Double?, stairs: Boolean): RouteResult = coroutineScope {
         copyProfiles()
         val rc = RoutingContext().apply {
             localFunction = File(profiles, if (quiet) "fastbike-lowtraffic.brf" else "fastbike.brf").path
             // Tanpa mode ini BRouter tidak menuliskan petunjuk belok
             turnInstructionMode = 2
-            keyValues = hashMapOf("allow_steps" to "0")
+            keyValues = hashMapOf("allow_steps" to if (stairs) "1" else "0")
             if (heading != null) {
                 startDirection = heading.roundToInt()
                 forceUseStartDirection = true
@@ -63,6 +68,7 @@ class RoadRouter(private val context: Context, private val roads: RoadData) {
             throw e
         }
         val error = engine.errorMessage
+        if (error != null) Log.w("RoadRouter", error)
         when {
             error == null -> try {
                 RouteResult.Found(RouterJson.read(FormatJson(rc).format(engine.foundTrack)))
