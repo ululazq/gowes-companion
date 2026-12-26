@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /** [code] sama dengan kode petunjuk BRouter. [angle] dipakai untuk menggambar panah, minus berarti kiri. */
 enum class TurnKind(val code: Int, val label: String, val angle: Int) {
@@ -112,6 +113,14 @@ object Bearing {
 
     fun of(east: Double, north: Double): Double = (Math.toDegrees(atan2(east, north)) + 360) % 360
     fun between(from: GeoPoint, to: GeoPoint): Double = of(east(from, to), north(from, to))
+
+    fun move(from: GeoPoint, meters: Double, degrees: Double): GeoPoint {
+        val r = Math.toRadians(degrees)
+        return GeoPoint(
+            from.lat + meters * cos(r) / M_PER_DEGREE,
+            from.lon + meters * sin(r) / (M_PER_DEGREE * cos(Math.toRadians(from.lat))),
+        )
+    }
 
     /** Selisih dari [from] ke [to], antara -180 dan 180. Minus berarti ke kiri. */
     fun turn(from: Double, to: Double): Double = ((to - from + 540) % 360) - 180

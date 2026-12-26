@@ -26,9 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,10 +44,13 @@ import com.ululazq.gowescompanion.data.Download
 import com.ululazq.gowescompanion.data.RouteResult
 import com.ululazq.gowescompanion.domain.FoundSpot
 import com.ululazq.gowescompanion.domain.GeoPoint
-import com.ululazq.gowescompanion.domain.RouteMath
+import com.ululazq.gowescompanion.domain.LoopDirection
+import com.ululazq.gowescompanion.domain.RoutedPath
+import com.ululazq.gowescompanion.domain.lengthKm
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -58,6 +64,11 @@ import org.json.JSONException
 
 private const val MAX_KM = 250.0
 private const val MAP_SPOT = "Titik di peta"
+private const val MAX_STOPS = 8
+private const val LOOP_STEP_KM = 5
+private val LoopKm = 10..200
+
+data class Stop(val name: String, val point: GeoPoint)
 
 sealed interface PlanStep {
     data object Idle : PlanStep
@@ -70,15 +81,27 @@ sealed interface PlanStep {
 }
 
 data class TripPlan(
+    /** Rute memutar dari titik berangkat, tanpa tujuan. */
+    val loop: Boolean = false,
+    val loopKm: Int = 40,
+    val direction: LoopDirection = LoopDirection.BEBAS,
     val name: String? = null,
     val destination: GeoPoint? = null,
+    val stops: List<Stop> = emptyList(),
+    /** Ketukan atau hasil cari berikutnya jadi titik lewat. */
+    val addingStop: Boolean = false,
+    val goBack: Boolean = false,
     val fromPhone: Boolean = true,
-    val start: GeoPoint? = null,
+    val start: Stop? = null,
     val quiet: Boolean = false,
     /** Diisi saat tujuan dipilih dari hasil cari, supaya peta bergeser ke sana. */
     val focus: GeoPoint? = null,
     val step: PlanStep = PlanStep.Idle,
 ) {
+    val ready get() = (loop || destination != null) && (fromPhone || start != null)
+
+    /** Rute yang harus melewati titik tertentu tidak boleh diganti jalan pintas ke tujuan. */
+    val direct get() = !loop && !goBack && stops.isEmpty()
     val busy get() = step is PlanStep.Locating || step is PlanStep.Calculating || step is PlanStep.Downloading
 }
 
@@ -136,14 +159,24 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
 
     fun choose(spot: FoundSpot) {
         closeSearch()
-        change { it.copy(name = spot.name, destination = spot.point, focus = spot.point) }
+        change { it.pick(Stop(spot.name, spot.point)).copy(focus = spot.point) }
     }
 
-    fun tapMap(point: GeoPoint) = change {
-        if (!it.fromPhone && it.destination != null && it.start == null) it.copy(start = point)
-        else it.copy(name = MAP_SPOT, destination = point, focus = null)
+    fun tapMap(point: GeoPoint) = change { it.pick(Stop(MAP_SPOT, point)).copy(focus = null) }
+
+    private fun TripPlan.pick(spot: Stop) = when {
+        loop -> copy(fromPhone = false, start = spot)
+        addingStop -> copy(stops = stops + spot, addingStop = false)
+        !fromPhone && destination != null && start == null -> copy(start = spot)
+        else -> copy(name = spot.name, destination = spot.point)
     }
 
+    fun setLoop(on: Boolean) = change { it.copy(loop = on, addingStop = false) }
+    fun setLoopKm(km: Int) = change { it.copy(loopKm = km.coerceIn(LoopKm)) }
+    fun setDirection(direction: LoopDirection) = change { it.copy(direction = direction) }
+    fun setGoBack(on: Boolean) = change { it.copy(goBack = on) }
+    fun addStop(on: Boolean) = change { it.copy(addingStop = on) }
+    fun removeStop(index: Int) = change { plan -> plan.copy(stops = plan.stops.filterIndexed { i, _ -> i != index }) }
     fun setFromPhone(on: Boolean) = change { it.copy(fromPhone = on, start = null) }
     fun setQuiet(on: Boolean) = change { it.copy(quiet = on) }
 
@@ -154,20 +187,20 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
 
     fun build() {
         val asked = _plan.value
-        val destination = asked.destination ?: return
+        if (!asked.loop && asked.destination == null) return
         working?.cancel()
         working = viewModelScope.launch {
             val from = if (asked.fromPhone) {
                 step(PlanStep.Locating)
                 container.position.find() ?: return@launch step(noPosition())
             } else {
-                asked.start ?: return@launch step(PlanStep.Failed("Ketuk titik berangkatnya di peta dulu."))
+                asked.start?.point ?: return@launch step(PlanStep.Failed("Ketuk titik berangkatnya di peta dulu."))
             }
-            if (RouteMath.distanceKm(from, destination) > MAX_KM) {
-                return@launch step(PlanStep.Failed("Tujuannya lebih dari ${MAX_KM.toInt()} km. Pilih yang lebih dekat, lalu sambung dari sana."))
+            if (asked.straightKm(from) > MAX_KM) {
+                return@launch step(PlanStep.Failed("Rutenya lebih dari ${MAX_KM.toInt()} km. Pilih yang lebih dekat, lalu sambung dari sana."))
             }
             step(PlanStep.Calculating)
-            var result = container.router.route(from, destination, asked.quiet)
+            var result = calculate(asked, from)
             if (result is RouteResult.NeedsData) {
                 val bytes = try {
                     container.offline.sizeOf(result.tiles)
@@ -176,16 +209,42 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 if (bytes > 0) return@launch step(PlanStep.NeedsData(result.tiles, bytes))
                 // Yang kurang ternyata laut semua
-                result = container.router.route(from, destination, asked.quiet)
+                result = calculate(asked, from)
             }
             when (result) {
-                is RouteResult.Found ->
-                    step(PlanStep.Done(container.routes.save("Ke ${asked.name ?: MAP_SPOT}", result.path, destination, asked.quiet)))
-                is RouteResult.NeedsData, RouteResult.NoRoad ->
-                    step(PlanStep.Failed("Tidak ada jalan sepeda yang menyambung ke sana. Coba tujuan lain di dekatnya."))
-                RouteResult.FarFromRoad -> step(PlanStep.Failed("Titik berangkat atau tujuannya terlalu jauh dari jalan. Pilih titik di jalan."))
+                is RouteResult.Found -> {
+                    val destination = asked.destination.takeIf { asked.direct }
+                    step(PlanStep.Done(container.routes.save(asked.title(result.path.lengthKm), result.path, destination, asked.quiet)))
+                }
+                is RouteResult.NeedsData, RouteResult.NoRoad -> step(
+                    PlanStep.Failed(
+                        if (asked.loop) "Rute memutar sejauh itu tidak ketemu dari sini. Coba arah atau jarak lain."
+                        else "Tidak ada jalan sepeda yang menyambung ke sana. Coba titik lain di dekatnya.",
+                    ),
+                )
+                RouteResult.FarFromRoad -> step(PlanStep.Failed("Ada titik yang terlalu jauh dari jalan. Pilih titik di jalan."))
             }
         }
+    }
+
+    private suspend fun calculate(plan: TripPlan, from: GeoPoint): RouteResult {
+        if (plan.loop) return container.router.loop(from, plan.loopKm.toDouble(), plan.direction, plan.quiet)
+        val points = plan.through(from)
+        return if (plan.goBack) container.router.returnTrip(points, plan.quiet) else container.router.route(points, plan.quiet)
+    }
+
+    private fun TripPlan.through(from: GeoPoint) = listOf(from) + stops.map { it.point } + listOfNotNull(destination)
+
+    private fun TripPlan.straightKm(from: GeoPoint): Double {
+        if (loop) return 0.0
+        val points = through(from)
+        return RoutedPath(if (goBack) points + from else points, emptyList()).lengthKm
+    }
+
+    private fun TripPlan.title(km: Double): String = when {
+        loop && direction == LoopDirection.BEBAS -> "Memutar ${km.roundToInt()} km"
+        loop -> "Memutar ${km.roundToInt()} km ke ${direction.label.lowercase()}"
+        else -> "Ke ${name ?: MAP_SPOT}" + (if (stops.isEmpty()) "" else " lewat ${stops.size} titik") + if (goBack) ", pulang pergi" else ""
     }
 
     private fun noPosition() =
@@ -225,7 +284,7 @@ fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     // Diukur dari layar, bukan dari sisa ruang, karena keyboard membuat sisa ruangnya ikut lebih lebar dari tinggi
     val sideways = windowSize().let { it.width > it.height }
-    val field = @Composable { SpotField(query, { query = it }, search, { viewModel.find(query) }, viewModel::closeSearch) }
+    val field = @Composable { SpotField(query, { query = it }, plan, search, { viewModel.find(query) }, viewModel::closeSearch) }
     LaunchedEffect(plan.step) {
         (plan.step as? PlanStep.Done)?.let {
             viewModel.opened()
@@ -238,7 +297,11 @@ fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
                 val panelMax = maxHeight * 0.6f
                 val map: @Composable (Modifier) -> Unit = { modifier ->
                     Box(modifier) {
-                        StreetMap(place, offlineMap, plan.start, plan.destination, plan.focus, viewModel::tapMap, Modifier.fillMaxSize())
+                        StreetMap(
+                            place, offlineMap, plan.start?.point, plan.destination.takeUnless { plan.loop },
+                            plan.stops.map { it.point }.takeUnless { plan.loop }.orEmpty(), plan.focus,
+                            viewModel::tapMap, Modifier.fillMaxSize(),
+                        )
                         if (search != SpotSearchState.Idle) SpotResults(search, viewModel::choose)
                     }
                 }
@@ -263,7 +326,7 @@ fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
 }
 
 @Composable
-private fun SpotField(query: String, onChange: (String) -> Unit, search: SpotSearchState, onSearch: () -> Unit, onClose: () -> Unit) {
+private fun SpotField(query: String, onChange: (String) -> Unit, plan: TripPlan, search: SpotSearchState, onSearch: () -> Unit, onClose: () -> Unit) {
     val focus = LocalFocusManager.current
     val submit = {
         if (query.trim().length >= 2) {
@@ -271,13 +334,18 @@ private fun SpotField(query: String, onChange: (String) -> Unit, search: SpotSea
             onSearch()
         }
     }
+    val label = when {
+        plan.loop -> "Berangkat dari tempat lain"
+        plan.addingStop -> "Tempat yang mau dilewati"
+        else -> "Nama tempat atau jalan"
+    }
     Column(Modifier.padding(start = Jarak.m, end = Jarak.m, bottom = Jarak.s)) {
         KontrolNetral {
             OutlinedTextField(
                 value = query,
                 onValueChange = onChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Nama tempat atau jalan") },
+                label = { Text(label) },
                 singleLine = true,
                 trailingIcon = {
                     if (search == SpotSearchState.Idle) TextAction("Cari", submit, enabled = query.trim().length >= 2)
@@ -322,25 +390,92 @@ private fun TripPanel(plan: TripPlan, viewModel: DestinationViewModel) {
         Modifier.fillMaxWidth().navigationBarsPadding().padding(Jarak.m),
         verticalArrangement = Arrangement.spacedBy(Jarak.sm),
     ) {
-        if (plan.destination == null) {
-            Text("Ketuk tujuanmu di peta, atau cari namanya.", style = MaterialTheme.typography.titleMedium)
+        if (plan.addingStop) {
+            Text("Ketuk titik yang mau dilewati, atau cari namanya.", style = MaterialTheme.typography.titleMedium)
+            SecondaryButton("Batal", { viewModel.addStop(false) })
             return@Column
         }
-        Text(
-            plan.name ?: MAP_SPOT, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        if (!plan.busy) {
-            val from = if (plan.fromPhone) "Dari posisi HP" else "Dari titik di peta"
-            MoreInfo("$from, ${if (plan.quiet) "jalan sepi" else "jalan biasa"}") {
-                Text("Berangkat dari", style = MaterialTheme.typography.titleSmall)
-                ChoiceRow(listOf(true, false), plan.fromPhone, { if (it) "Posisi HP" else "Titik di peta" }, viewModel::setFromPhone)
-                Text("Pilih jalan", style = MaterialTheme.typography.titleSmall)
-                ChoiceRow(listOf(false, true), plan.quiet, { if (it) "Lebih sepi" else "Biasa" }, viewModel::setQuiet)
+        if (!plan.busy) ChoiceRow(listOf(false, true), plan.loop, { if (it) "Memutar" else "Ke tujuan" }, viewModel::setLoop)
+        when {
+            plan.loop -> LoopSettings(plan, viewModel)
+            plan.destination == null -> {
+                Text("Ketuk tujuanmu di peta, atau cari namanya.", style = MaterialTheme.typography.titleMedium)
+                return@Column
             }
+            else -> DestinationSettings(plan, viewModel)
         }
         StepContent(plan, viewModel)
     }
 }
+
+@Composable
+private fun DestinationSettings(plan: TripPlan, viewModel: DestinationViewModel) {
+    Text(plan.name ?: MAP_SPOT, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (plan.busy) return
+    val through = if (plan.stops.isEmpty()) "" else ", lewat ${plan.stops.size} titik"
+    MoreInfo("${plan.from()}$through, ${plan.road()}${if (plan.goBack) ", pulang pergi" else ""}") {
+        OptionTitle("Titik yang dilewati")
+        if (plan.stops.isNotEmpty()) StopList(plan.stops, viewModel::removeStop)
+        if (plan.stops.size < MAX_STOPS) SecondaryButton("Tambah titik", { viewModel.addStop(true) })
+        OptionTitle("Pulangnya")
+        ChoiceRow(listOf(false, true), plan.goBack, { if (it) "Lewat jalan lain" else "Sekali jalan" }, viewModel::setGoBack)
+        CommonSettings(plan, viewModel)
+    }
+}
+
+@Composable
+private fun StopList(stops: List<Stop>, onRemove: (Int) -> Unit) = Column {
+    stops.forEachIndexed { i, stop ->
+        if (i > 0) RowDivider()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${i + 1}. ${stop.name}", Modifier.weight(1f).padding(vertical = Jarak.s),
+                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            TextAction("Hapus", { onRemove(i) }, Modifier.semantics { contentDescription = "Hapus titik ${i + 1}" })
+        }
+    }
+}
+
+@Composable
+private fun LoopSettings(plan: TripPlan, viewModel: DestinationViewModel) {
+    if (plan.busy) {
+        Text("Memutar ${plan.loopKm} km", style = MaterialTheme.typography.titleLarge)
+        return
+    }
+    GroupCard {
+        StepperRow(
+            "Jarak", "${plan.loopKm} km", "jarak",
+            { viewModel.setLoopKm(plan.loopKm - LOOP_STEP_KM) }, { viewModel.setLoopKm(plan.loopKm + LOOP_STEP_KM) },
+            canMinus = plan.loopKm > LoopKm.first, canPlus = plan.loopKm < LoopKm.last,
+        )
+    }
+    val direction = if (plan.direction == LoopDirection.BEBAS) "arah bebas" else "ke ${plan.direction.label.lowercase()}"
+    MoreInfo("${plan.from()}, $direction, ${plan.road()}") {
+        OptionTitle("Arah")
+        ChoiceRow(LoopDirection.entries, plan.direction, { it.label }, viewModel::setDirection, perRow = 3)
+        CommonSettings(plan, viewModel)
+    }
+}
+
+@Composable
+private fun CommonSettings(plan: TripPlan, viewModel: DestinationViewModel) {
+    OptionTitle("Berangkat dari")
+    ChoiceRow(listOf(true, false), plan.fromPhone, { if (it) "Posisi HP" else "Titik di peta" }, viewModel::setFromPhone)
+    OptionTitle("Pilih jalan")
+    ChoiceRow(listOf(false, true), plan.quiet, { if (it) "Lebih sepi" else "Biasa" }, viewModel::setQuiet)
+}
+
+@Composable
+private fun OptionTitle(text: String) = Text(text, style = MaterialTheme.typography.titleSmall)
+
+private fun TripPlan.from() = when {
+    fromPhone -> "Dari posisi HP"
+    start == null || start.name == MAP_SPOT -> "Dari titik di peta"
+    else -> "Dari ${start.name}"
+}
+
+private fun TripPlan.road() = if (quiet) "jalan sepi" else "jalan biasa"
 
 @Composable
 private fun StepContent(plan: TripPlan, viewModel: DestinationViewModel) {
@@ -349,12 +484,14 @@ private fun StepContent(plan: TripPlan, viewModel: DestinationViewModel) {
     val build = { if (plan.fromPhone) gps.set(true) else viewModel.build() }
     when (val step = plan.step) {
         PlanStep.Idle, is PlanStep.Done -> {
-            if (!plan.fromPhone && plan.start == null) BodyText("Ketuk titik berangkatnya di peta.")
-            else PrimaryButton("Buat rute", build)
+            if (plan.ready) PrimaryButton(if (plan.loop) "Buat rute memutar" else "Buat rute", build)
+            else BodyText("Ketuk titik berangkatnya di peta.")
             if (gps.denied) GpsDenied()
         }
         PlanStep.Locating -> Waiting("Mencari posisi HP. Lebih cepat di tempat terbuka.", viewModel::cancel)
-        PlanStep.Calculating -> Waiting("Menghitung rute...", viewModel::cancel)
+        PlanStep.Calculating -> Waiting(
+            if (plan.loop) "Mencoba beberapa rute memutar. Makin jauh jaraknya, makin lama." else "Menghitung rute...", viewModel::cancel,
+        )
         is PlanStep.NeedsData -> {
             BodyText(
                 "Data jalan daerah ini belum ada di HP. Cukup diunduh sekali, setelah itu rute dihitung tanpa internet." +

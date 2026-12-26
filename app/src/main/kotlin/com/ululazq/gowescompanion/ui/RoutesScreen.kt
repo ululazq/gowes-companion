@@ -22,19 +22,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.RouteRepository
 import com.ululazq.gowescompanion.data.SavedRoute
-import com.ululazq.gowescompanion.data.SettingsRepository
 import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.GuideLine
 import com.ululazq.gowescompanion.domain.RouteMath
-import com.ululazq.gowescompanion.ride.RideController
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 sealed interface RouteImport {
@@ -98,8 +99,8 @@ fun RoutesScreen(onOpen: (Long) -> Unit, onPlan: () -> Unit) {
             ScreenColumn(padding) {
                 (importState as? RouteImport.Failed)?.let { ErrorText(it.message) }
                 if (reading) BodyText("Membaca file...")
-                if (routes.isEmpty()) BodyText("Belum ada rute. Pilih tujuan di peta, atau ambil file GPX dari Strava, Komoot, atau Garmin Connect.")
-                PrimaryButton("Buat rute ke tujuan", onPlan)
+                if (routes.isEmpty()) BodyText("Belum ada rute. Buat dari peta, atau ambil file GPX dari Strava, Komoot, atau Garmin Connect.")
+                PrimaryButton("Buat rute baru", onPlan)
                 if (routes.isEmpty()) SecondaryButton("Impor file GPX", pick, enabled = !reading)
                 routes.forEach { route ->
                     JourneyCard(route.name, route.points, { onOpen(route.id) }) {
@@ -127,10 +128,21 @@ data class RouteDetailUi(val route: SavedRoute?, val speedKmh: Double, val chose
 
 class RouteDetailViewModel(
     private val id: Long,
-    private val repository: RouteRepository,
-    private val settings: SettingsRepository,
-    private val rides: RideController,
+    private val container: AppContainer,
 ) : ViewModel() {
+    private val repository = container.routes
+    private val settings = container.settings
+    private val rides = container.rideController
+    val info = routeInfo(container, repository.observe(id)).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val download = container.offline.download
+
+    init {
+        viewModelScope.launch { container.offline.refresh() }
+        container.receiverScope.launch { container.autoConditions.refresh() }
+    }
+
+    fun downloadSpots() = container.offline.downloadSpots()
+
     val ui = combine(repository.observe(id), settings.settings) { route, s ->
         RouteDetailUi(route, s.speedKmh, s.rideRouteId == id)
     }.loadableIn(this)
@@ -159,8 +171,10 @@ class RouteDetailViewModel(
 fun RouteDetailScreen(
     id: Long, onBack: () -> Unit, onFollow: (Boolean) -> Unit, onUse: (Double) -> Unit, onCoach: () -> Unit, onPace: () -> Unit,
 ) {
-    val viewModel = appViewModel { RouteDetailViewModel(id, it.routes, it.settings, it.rideController) }
+    val viewModel = appViewModel { RouteDetailViewModel(id, it) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
+    val info by viewModel.info.collectAsStateWithLifecycle()
+    val download by viewModel.download.collectAsStateWithLifecycle()
     var askDelete by rememberSaveable { mutableStateOf(false) }
     AppScaffold(
         "Detail rute",
@@ -177,6 +191,10 @@ fun RouteDetailScreen(
             else ScreenColumn(padding) {
                 RouteContent(
                     route, ui.speedKmh, onUse,
+                    more = {
+                        info?.wind?.let { RouteWindInfo(it) }
+                        info?.let { RouteStopsInfo(it.stops, download, viewModel::downloadSpots) }
+                    },
                     follow = { FollowRoute(route, ui.chosen, { viewModel.follow(onFollow) }, viewModel::unfollow) },
                     onCoach = { viewModel.setAsGoal(route, onCoach) },
                     onPace = { viewModel.setAsGoal(route, onPace) },
@@ -197,7 +215,8 @@ fun RouteDetailScreen(
 
 @Composable
 private fun RouteContent(
-    route: SavedRoute, speedKmh: Double, onUse: (Double) -> Unit, follow: @Composable () -> Unit, onCoach: () -> Unit, onPace: () -> Unit,
+    route: SavedRoute, speedKmh: Double, onUse: (Double) -> Unit, more: @Composable () -> Unit, follow: @Composable () -> Unit,
+    onCoach: () -> Unit, onPace: () -> Unit,
 ) {
     val points = remember(route.points) { RouteMath.decode(route.points) }
     val km = formatNumber(route.distanceKm)
@@ -213,6 +232,7 @@ private fun RouteContent(
         BodyText("Sekitar ${formatMinutes(minutes)} di ${formatNumber(speedKmh)} km/jam. Tanjakan dan istirahat belum dihitung.")
     }
     follow()
+    more()
     SecondaryButton("Pakai jarak ini untuk bekal", { onUse(route.distanceKm) }, enabled = minutes != null)
     if (minutes == null) BodyText("Perkiraan durasinya lebih dari 12 jam, di luar batas kalkulator bekal.")
     SecondaryButton("Hitung COT rute ini", onCoach)
@@ -236,10 +256,10 @@ private fun FollowRoute(route: SavedRoute, chosen: Boolean, onFollow: () -> Unit
     }
     MoreInfo("Ada $turns petunjuk belok") {
         BodyText(
-            if (route.destLat == null) {
-                "Belokannya ditebak dari bentuk jalur GPX, jadi bisa kurang pas di jalan berkelok dan simpang yang rapat."
-            } else {
-                "Belokannya dari data jalan OpenStreetMap. Kalau kamu keluar rute, app menghitung rute baru sendiri."
+            when {
+                route.rejoin -> "Belokannya dari data jalan OpenStreetMap. Kalau kamu keluar rute, app mencari jalan kembali ke rute ini."
+                route.destLat != null -> "Belokannya dari data jalan OpenStreetMap. Kalau kamu keluar rute, app menghitung rute baru sendiri."
+                else -> "Belokannya ditebak dari bentuk jalur GPX, jadi bisa kurang pas di jalan berkelok dan simpang yang rapat."
             },
         )
         BodyText("Tetap ikuti rambu. App tidak tahu jalan yang sedang ditutup atau berubah arah.")

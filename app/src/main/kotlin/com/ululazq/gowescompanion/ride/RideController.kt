@@ -6,6 +6,7 @@ import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.ululazq.gowescompanion.data.ConditionsRepository
 import com.ululazq.gowescompanion.data.Guide
+import com.ululazq.gowescompanion.data.HeartDao
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.data.RideDao
 import com.ululazq.gowescompanion.data.RouteDao
@@ -48,6 +49,7 @@ class RideController(
     private val gps: GpsRecorder,
     private val routes: RouteDao,
     private val navigator: Navigator,
+    private val hearts: HeartDao,
 ) {
     private val mutex = Mutex()
 
@@ -152,7 +154,15 @@ class RideController(
         val now = System.currentTimeMillis()
         val totals = tracks.close(ride.id)?.totals
         val complete = totals != null && GpsTrack.coverage(totals, ride.startedAt, now) == TrackCoverage.LENGKAP
-        rides.update(ride.copy(endedAt = now, distanceKm = ride.distanceKm ?: totals?.takeIf { complete }?.roundedKm))
+        val heart = hearts.get(ride.id)?.totals?.takeIf { it.covers(now - ride.startedAt) }
+        rides.update(
+            ride.copy(
+                endedAt = now,
+                distanceKm = ride.distanceKm ?: totals?.takeIf { complete }?.roundedKm,
+                hrAvg = ride.hrAvg ?: heart?.avg,
+                hrMax = ride.hrMax ?: heart?.max,
+            ),
+        )
         alarm.cancel()
         notifier.cancelReminders()
         navigator.pause()
@@ -164,9 +174,17 @@ class RideController(
         val ride = rides.get(id)
         if (ride == null || rides.getActive() != null) return@exclusive
         val state = RideEngine.resume(ride.state(), System.currentTimeMillis())
-        // Jarak dari GPS masih akan bertambah, sedangkan angka yang diketik user dibiarkan
+        // Jarak dari GPS dan detak jantung dari band masih akan berubah, sedangkan angka yang diketik user dibiarkan
         val fromGps = ride.distanceKm != null && ride.distanceKm == tracks.get(id)?.totals?.roundedKm
-        rides.update(ride.with(state).copy(endedAt = null, distanceKm = ride.distanceKm.takeIf { !fromGps }))
+        val heart = hearts.get(id)?.totals
+        rides.update(
+            ride.with(state).copy(
+                endedAt = null,
+                distanceKm = ride.distanceKm.takeIf { !fromGps },
+                hrAvg = ride.hrAvg.takeIf { it != heart?.avg },
+                hrMax = ride.hrMax.takeIf { it != heart?.max },
+            ),
+        )
         notifier.cancelFinished()
         alarm.schedule(RideEngine.nextWakeAt(state))
         startService(withGps = true)

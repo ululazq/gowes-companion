@@ -53,6 +53,7 @@ private object Route {
     const val SETTINGS = "settings"
     const val BAND = "band"
     const val BAND_REPLY = "band-reply"
+    const val HEART = "heart"
     const val ZONES = "zones"
     const val MAINTENANCE = "maintenance"
     const val DATA = "data"
@@ -184,12 +185,8 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
             composable(Route.DESTINATION) {
                 DestinationScreen(
                     onBack = nav::back,
-                    onRoute = { id ->
-                        nav.navigate(Route.route(id)) {
-                            popUpTo(Route.DESTINATION) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
+                    // Kembali dari hasilnya membuka pilihan tadi, supaya bisa dibuat ulang dengan jarak atau arah lain
+                    onRoute = { nav.open(Route.route(it)) },
                 )
             }
             composable(Route.OFFLINE) { OfflineScreen(onBack = nav::back) }
@@ -210,9 +207,10 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                     onPace = { nav.open(Route.PACE) },
                 )
             }
-            composable(Route.BAND) { BandHelpScreen(onBack = nav::back, onReplyTest = { nav.open(Route.BAND_REPLY) }) }
+            composable(Route.BAND) { BandHelpScreen(onBack = nav::back, onReplyTest = { nav.open(Route.BAND_REPLY) }, onHeart = { nav.open(Route.HEART) }) }
             composable(Route.BAND_REPLY) { BandReplyScreen(onBack = nav::back) }
-            composable(Route.ZONES) { HrZonesScreen(onBack = nav::back) }
+            composable(Route.HEART) { HeartScreen(onBack = nav::back) }
+            composable(Route.ZONES) { HrZonesScreen(onBack = nav::back, onHeart = { nav.open(Route.HEART) }) }
             composable(Route.DETAIL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 RideDetailScreen(
                     rideId = entry.arguments?.getLong("id") ?: 0L,

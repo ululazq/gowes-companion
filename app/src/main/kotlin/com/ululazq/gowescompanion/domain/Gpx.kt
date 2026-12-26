@@ -2,6 +2,8 @@ package com.ululazq.gowescompanion.domain
 
 import java.io.InputStream
 import java.io.StringReader
+import java.time.Instant
+import java.util.Locale
 import javax.xml.parsers.SAXParserFactory
 import org.xml.sax.Attributes
 import org.xml.sax.InputSource
@@ -22,6 +24,32 @@ object Gpx {
         val points = handler.track.ifEmpty { handler.route }
         return if (points.size < 2) null else GpxRoute(handler.name ?: handler.fileName, points)
     }
+
+    /** Ketinggian tidak ditulis karena angka GPS HP kasar. Strava dan Komoot menghitungnya sendiri dari peta. */
+    fun write(name: String, points: List<TracePoint>): String = buildString {
+        append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
+        append("""<gpx version="1.1" creator="Gowes Companion" xmlns="http://www.topografix.com/GPX/1/1" """)
+        append("""xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">""").append('\n')
+        points.firstOrNull()?.let { append("<metadata><time>${timeOf(it)}</time></metadata>\n") }
+        append("<trk><name>${escape(name)}</name><type>cycling</type>\n")
+        RideTrace.segments(points).forEach { segment ->
+            append("<trkseg>\n")
+            segment.forEach { p ->
+                append(String.format(Locale.ROOT, "<trkpt lat=\"%.5f\" lon=\"%.5f\">", p.lat, p.lon))
+                append("<time>${timeOf(p)}</time>")
+                p.hr?.let {
+                    append("<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>$it</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>")
+                }
+                append("</trkpt>\n")
+            }
+            append("</trkseg>\n")
+        }
+        append("</trk>\n</gpx>\n")
+    }
+
+    private fun timeOf(point: TracePoint) = Instant.ofEpochMilli(point.at).toString()
+
+    private fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     private class Handler : DefaultHandler() {
         val track = mutableListOf<GeoPoint>()

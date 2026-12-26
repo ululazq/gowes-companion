@@ -19,6 +19,7 @@ import com.ululazq.gowescompanion.data.SpotSearch
 import com.ululazq.gowescompanion.ride.BandProbe
 import com.ululazq.gowescompanion.ride.CurrentPosition
 import com.ululazq.gowescompanion.ride.GpsRecorder
+import com.ululazq.gowescompanion.ride.HeartMonitor
 import com.ululazq.gowescompanion.ride.Navigator
 import com.ululazq.gowescompanion.ride.RideAlarm
 import com.ululazq.gowescompanion.ride.RideController
@@ -46,7 +47,7 @@ class AppContainer(context: Context) {
     val tracks = database.trackDao()
     val bike = BikeRepository(rides, database.serviceDao(), settings)
     val routes = RouteRepository(context, database.routeDao())
-    val rideFiles = RideFiles(context, rides)
+    val rideFiles = RideFiles(context, rides, tracks)
     val backups = Backups(context, database, settings)
     val notifier = RideNotifier(context)
     val bandProbe = BandProbe(context, notifier)
@@ -56,10 +57,13 @@ class AppContainer(context: Context) {
     val speaker = Speaker(context)
     val guides = database.guideDao()
     val navigator = Navigator(context, guides, settings, notifier, speaker, router, receiverScope)
-    val gps = GpsRecorder(context, rides, tracks, settings, notifier, navigator)
+    val hearts = database.heartDao()
+    val heart = HeartMonitor(context, rides, hearts, settings, notifier)
+    val gps = GpsRecorder(context, rides, tracks, settings, notifier, navigator, heart)
     val position = CurrentPosition(context, gps)
     val rideController = RideController(
         context, rides, settings, conditions, notifier, RideAlarm(context), tracks, gps, database.routeDao(), navigator,
+        hearts,
     )
     val widget = WidgetUpdater(context, conditions, rides)
 }

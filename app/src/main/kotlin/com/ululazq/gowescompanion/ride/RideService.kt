@@ -60,7 +60,10 @@ class RideService : Service() {
             return START_NOT_STICKY
         }
         running = true
-        if (loop == null) loop = scope.launch { run() }
+        if (loop == null) {
+            loop = scope.launch { run() }
+            scope.launch { container.heart.record() }
+        }
         if (gps && gpsJob?.isActive != true) gpsJob = scope.launch { container.gps.record() }
         // Sistem memasang notifikasi di atas belakangan, jadi bisa menimpa hitungan yang lebih baru
         scope.launch {

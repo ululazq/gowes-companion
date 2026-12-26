@@ -70,6 +70,7 @@ private const val STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
 private const val LOAD_MS = 8_000L
 private const val START = "berangkat"
 private const val DESTINATION = "tujuan"
+private const val STOPS = "lewat"
 
 /** Posisi kamera disimpan di luar peta, supaya peta yang digambar ulang tidak kembali ke kota awal. */
 class MapCamera(var lat: Double, var lon: Double, var zoom: Double)
@@ -84,6 +85,7 @@ fun StreetMap(
     offline: OfflineMap?,
     start: GeoPoint?,
     destination: GeoPoint?,
+    stops: List<GeoPoint>,
     focus: GeoPoint?,
     onTap: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
@@ -128,11 +130,17 @@ fun StreetMap(
         failed = false
         ready.setStyle(Style.Builder().run { if (local) fromJson(offline.style) else fromUri(STYLE_URL) }) { loaded ->
             loaded.recolor(colors)
-            listOf(START, DESTINATION).forEach { loaded.addSource(GeoJsonSource(it)) }
+            listOf(START, STOPS, DESTINATION).forEach { loaded.addSource(GeoJsonSource(it)) }
             loaded.addLayer(
                 CircleLayer("$START-titik", START).withProperties(
                     circleRadius(8f), circleColor(colors.background.toArgb()),
                     circleStrokeWidth(4f), circleStrokeColor(colors.onSurface.toArgb()),
+                ),
+            )
+            loaded.addLayer(
+                CircleLayer("$STOPS-titik", STOPS).withProperties(
+                    circleRadius(8f), circleColor(colors.onSurface.toArgb()),
+                    circleStrokeWidth(4f), circleStrokeColor(colors.background.toArgb()),
                 ),
             )
             loaded.addLayer(
@@ -147,8 +155,9 @@ fun StreetMap(
         delay(LOAD_MS)
         if (style == null) failed = true
     }
-    LaunchedEffect(style, start) { style?.show(START, start) }
-    LaunchedEffect(style, destination) { style?.show(DESTINATION, destination) }
+    LaunchedEffect(style, start) { style?.show(START, listOfNotNull(start)) }
+    LaunchedEffect(style, stops) { style?.show(STOPS, stops) }
+    LaunchedEffect(style, destination) { style?.show(DESTINATION, listOfNotNull(destination)) }
     LaunchedEffect(map, focus) {
         if (focus != null) map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(focus.lat, focus.lon), 14.0))
     }
@@ -186,8 +195,8 @@ internal fun MapSource(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-private fun Style.show(source: String, point: GeoPoint?) {
-    val features = if (point == null) emptyList() else listOf(Feature.fromGeometry(Point.fromLngLat(point.lon, point.lat)))
+private fun Style.show(source: String, points: List<GeoPoint>) {
+    val features = points.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
     getSourceAs<GeoJsonSource>(source)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 

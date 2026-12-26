@@ -52,6 +52,8 @@ class OfflineViewModel(container: AppContainer) : ViewModel() {
     fun delete(region: OfflineRegion) { viewModelScope.launch { offline.delete(region) } }
     fun updateRoad(name: String) = offline.downloadRoads(setOf(name))
     fun deleteRoad(name: String) { viewModelScope.launch { offline.deleteRoad(name) } }
+    fun downloadSpots() = offline.downloadSpots()
+    fun deleteSpots() { viewModelScope.launch { offline.deleteSpots() } }
     fun cancel() = offline.cancel()
 }
 
@@ -88,6 +90,7 @@ fun OfflineScreen(onBack: () -> Unit) {
                 BodyText("Peta jalan dan data untuk membuat rute, disimpan di HP supaya bisa dipakai tanpa internet. Mencari nama tempat tetap butuh internet.")
                 if (download !is Download.Running) DownloadAll(files, viewModel)
                 Regions(files, download !is Download.Running, viewModel)
+                Spots(files, download !is Download.Running, viewModel)
                 OtherRoads(files, download !is Download.Running, viewModel)
             }
         }
@@ -182,6 +185,27 @@ private fun RegionRow(region: OfflineRegion, files: OfflineFiles, enabled: Boole
         if (files.complete(region)) TextAction("Perbarui", { onDownload(true) }, enabled = enabled)
         else TextAction(if (started) "Lanjutkan" else "Unduh", { onDownload(false) }, enabled = enabled)
         if (started) TextAction("Hapus", onDelete, enabled = enabled)
+    }
+}
+
+/** Perkiraan sebelum mengunduh, diukur Desember 2026. */
+internal const val SPOTS_MB = 1.0
+
+@Composable
+private fun Spots(files: OfflineFiles, enabled: Boolean, viewModel: OfflineViewModel) {
+    val saved = files.spots
+    SectionTitle("Tempat singgah")
+    GroupCard {
+        ItemRow(
+            title = "Minimarket, masjid, SPBU, bengkel",
+            detail = {
+                if (saved == null) BodyText("Se-Indonesia, sekitar ${formatSize(SPOTS_MB)}")
+                else StatusText(Nada.AMAN, "Ada di HP, ${formatSize(saved.bytes / 1e6)}, diunduh ${formatShortDate(localDateOf(saved.savedAt))}")
+            },
+        ) {
+            TextAction(if (saved == null) "Unduh" else "Perbarui", viewModel::downloadSpots, enabled = enabled)
+            if (saved != null) TextAction("Hapus", viewModel::deleteSpots, enabled = enabled)
+        }
     }
 }
 

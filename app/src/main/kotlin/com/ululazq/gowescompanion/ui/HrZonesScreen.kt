@@ -34,13 +34,13 @@ data class HrForm(val rest: String, val max: String) {
         }
 }
 
-data class HrUi(val form: HrForm, val zones: List<HrZone>?, val zone2Upper: Int)
+data class HrUi(val form: HrForm, val zones: List<HrZone>?, val zone2Upper: Int, val band: String?)
 
 class HrZonesViewModel(private val settings: SettingsRepository) : ViewModel() {
     private val form = MutableStateFlow<HrForm?>(null)
 
     val ui = combine(form.filterNotNull(), settings.settings) { form, s ->
-        HrUi(form, form.values?.let { (rest, max) -> HrZones.karvonen(rest, max) }, s.zone2Upper)
+        HrUi(form, form.values?.let { (rest, max) -> HrZones.karvonen(rest, max) }, s.zone2Upper, s.heartName)
     }.loadableIn(this)
 
     init {
@@ -62,7 +62,7 @@ class HrZonesViewModel(private val settings: SettingsRepository) : ViewModel() {
 }
 
 @Composable
-fun HrZonesScreen(onBack: () -> Unit) {
+fun HrZonesScreen(onBack: () -> Unit, onHeart: () -> Unit) {
     val viewModel = appViewModel { HrZonesViewModel(it.settings) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     AppScaffold("Zona HR", onBack = onBack) { padding ->
@@ -90,6 +90,9 @@ fun HrZonesScreen(onBack: () -> Unit) {
                         canPlus = ui.zone2Upper < 180,
                     )
                 }
+                GroupCard {
+                    LinkRow("Detak jantung dari band", ui.band ?: "Pantau Zone 2 langsung selama ride", onHeart)
+                }
                 MoreInfo("Kenapa angkanya bisa beda") {
                     BodyText("Catatan rumus kamu menyebut Zone 2 di 100-133 bpm. Menurut rasa dan talk test, 136-140 masih Zone 2.")
                     zones?.get(1)?.let { z2 ->
@@ -98,7 +101,6 @@ fun HrZonesScreen(onBack: () -> Unit) {
                                 "Rumus lain memberi angka lain. Kalau masih bisa ngobrol satu kalimat penuh, itu patokan yang lebih jujur.",
                         )
                     }
-                    BodyText("Layar ini cuma referensi. App tidak membaca HR dari band.")
                 }
             }
         }

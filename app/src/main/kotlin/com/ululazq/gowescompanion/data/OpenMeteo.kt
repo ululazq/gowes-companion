@@ -17,7 +17,7 @@ class OpenMeteo {
         val weather = async {
             Http.get(
                 "https://api.open-meteo.com/v1/forecast?$query" +
-                    "&hourly=weather_code,precipitation_probability,apparent_temperature,wind_speed_10m",
+                    "&hourly=weather_code,precipitation_probability,apparent_temperature,wind_speed_10m,wind_direction_10m",
             )
         }
         RawForecast(air.await(), weather.await())

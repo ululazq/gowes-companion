@@ -72,6 +72,8 @@ import com.ululazq.gowescompanion.domain.PrayerCot
 import com.ululazq.gowescompanion.domain.ReminderTimer
 import com.ululazq.gowescompanion.domain.RideEngine
 import com.ululazq.gowescompanion.domain.RouteMath
+import com.ululazq.gowescompanion.ride.HeartStatus
+import com.ululazq.gowescompanion.ride.HeartView
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.time.Instant
 import java.time.ZoneId
@@ -90,6 +92,8 @@ import kotlinx.coroutines.launch
 
 internal val ShortWindow = 600.dp
 
+data class HeartUi(val view: HeartView, val avg: Int?, val zone2Upper: Int)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class RideViewModel(private val container: AppContainer) : ViewModel() {
     private val controller = container.rideController
@@ -102,6 +106,15 @@ class RideViewModel(private val container: AppContainer) : ViewModel() {
     val gps = combine(container.settings.settings, container.gps.status, track) { s, status, track ->
         GpsUi(container.gps.exists(), s.gps, status, track?.totals)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GpsUi())
+
+    private val heartTotals = controller.active.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null) flowOf(null) else container.hearts.observe(id)
+    }
+
+    /** Null kalau belum ada band yang disambungkan. */
+    val heart = combine(container.settings.settings, container.heart.view, heartTotals) { s, view, heart ->
+        s.heartAddress?.let { HeartUi(view, heart?.totals?.avg, s.zone2Upper) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Terisi kalau ride ini mengikuti rute, juga sebelum posisi pertamanya ketemu. */
     val routeName = controller.active.map { it?.id }.distinctUntilChanged()
@@ -117,6 +130,13 @@ class RideViewModel(private val container: AppContainer) : ViewModel() {
         .map { it?.let(RouteMath::decode).orEmpty() }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val ahead = rideAhead(container, line, track.map { it?.totals?.movingKmh })
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        openMap()
+    }
 
     fun openMap() { viewModelScope.launch { container.offline.refresh() } }
 
@@ -137,6 +157,8 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit, onOffline: () -> Uni
     var lastId by rememberSaveable { mutableStateOf<Long?>(null) }
     val routeName by viewModel.routeName.collectAsStateWithLifecycle()
     val guide by viewModel.guide.collectAsStateWithLifecycle()
+    val heart by viewModel.heart.collectAsStateWithLifecycle()
+    val ahead by viewModel.ahead.collectAsStateWithLifecycle()
     var askFinish by rememberSaveable { mutableStateOf(false) }
     var askStopGuide by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -171,6 +193,8 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit, onOffline: () -> Uni
                     if (gps.on && routeName != null) MapBlock(viewModel, onOffline)
                     EatRing(ride.eat, now, small = routeName != null, Modifier.align(Alignment.CenterHorizontally))
                     RideStatsGrid(ride, gps, now)
+                    heart?.let { HeartBlock(it) }
+                    if (routeName != null) ahead?.let { AheadBlock(it) }
                     GpsBlock(ride, gps, now, viewModel::setGps)
                     // Tanpa rute, waktu sampai ke titik berikutnya lebih penting daripada peta
                     if (gps.on && routeName == null) MapBlock(viewModel, onOffline)
@@ -386,6 +410,28 @@ private fun RowScope.DrinkStat(drink: ReminderTimer, now: Long) {
         drink.pendingSince != null ->
             StatusText(Nada.PERINGATAN, "Minum sekarang", Modifier.weight(1f), MaterialTheme.typography.titleLarge)
         else -> Stat("Minum lagi", formatCountdown(nextAt - now), Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun HeartBlock(heart: HeartUi) {
+    val bpm = heart.view.bpm
+    val high = bpm != null && bpm > heart.zone2Upper
+    Column(verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
+        StatRow {
+            Stat(
+                "Detak jantung", bpm?.toString() ?: "-", Modifier.weight(1f), unit = bpm?.let { "bpm" },
+                color = if (high) Nada.PERINGATAN.color else Color.Unspecified,
+            )
+            Stat("Rata-rata detak", heart.avg?.toString() ?: "-", Modifier.weight(1f), unit = heart.avg?.let { "bpm" })
+        }
+        when {
+            high -> StatusText(Nada.PERINGATAN, "Di atas Zone 2 kamu, batasnya ${heart.zone2Upper} bpm.")
+            heart.view.status == HeartStatus.READING || heart.view.status == HeartStatus.CONNECTED -> Unit
+            heart.view.status == HeartStatus.NOT_ALLOWED -> BodyText("Band tidak terbaca karena izin Bluetooth belum ada.")
+            heart.view.status == HeartStatus.BLUETOOTH_OFF -> BodyText("Band tidak terbaca karena Bluetooth HP mati.")
+            else -> BodyText("Mencari band. Pastikan siaran detak jantungnya menyala.")
+        }
     }
 }
 
