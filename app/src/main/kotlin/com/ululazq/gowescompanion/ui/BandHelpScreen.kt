@@ -55,7 +55,7 @@ private val steps = listOf(
 )
 
 @Composable
-fun BandHelpScreen(onBack: () -> Unit, onReplyTest: () -> Unit) {
+fun BandHelpScreen(onBack: () -> Unit, onReplyTest: () -> Unit, onHeart: () -> Unit) {
     val viewModel = appViewModel { BandHelpViewModel(it.settings, it.notifier) }
     val test by viewModel.test.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -90,7 +90,11 @@ fun BandHelpScreen(onBack: () -> Unit, onReplyTest: () -> Unit) {
                 )
                 PrimaryButton("Buka izin notifikasi", context::openNotificationSettings)
             }
-            GroupCard { LinkRow("Tes jawab dari band", "Coba jawab makan dan minum tanpa memegang HP", onReplyTest) }
+            GroupCard {
+                LinkRow("Detak jantung", "Baca detak jantung dari band selama ride", onHeart)
+                RowDivider()
+                LinkRow("Tes jawab dari band", "Coba jawab makan dan minum tanpa memegang HP", onReplyTest)
+            }
             MoreInfo("Kenapa getarnya bisa sama") {
                 BodyText(
                     "Huawei Health yang meneruskan notifikasi HP ke band. Di HP, makan bergetar tiga kali panjang dan minum dua kali " +

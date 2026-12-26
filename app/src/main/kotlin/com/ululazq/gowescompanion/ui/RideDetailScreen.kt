@@ -1,5 +1,8 @@
 package com.ululazq.gowescompanion.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,16 +20,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.R
+import com.ululazq.gowescompanion.data.HeartDao
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.data.RideDao
+import com.ululazq.gowescompanion.data.RideFiles
 import com.ululazq.gowescompanion.data.RideTrack
 import com.ululazq.gowescompanion.data.TrackDao
 import com.ululazq.gowescompanion.domain.Complaint
 import com.ululazq.gowescompanion.domain.GpsTrack
+import com.ululazq.gowescompanion.domain.HeartTotals
 import com.ululazq.gowescompanion.domain.RideSource
 import com.ululazq.gowescompanion.domain.RouteMath
 import com.ululazq.gowescompanion.domain.TrackCoverage
@@ -35,7 +44,13 @@ import com.ululazq.gowescompanion.ride.RideController
 import com.ululazq.gowescompanion.ride.roundedKm
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import com.ululazq.gowescompanion.ui.theme.KontrolNetral
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -71,19 +86,40 @@ data class LogForm(
     }
 }
 
-data class DetailUi(val ride: Ride?, val form: LogForm, val track: RideTrack?)
+data class DetailUi(val ride: Ride?, val form: LogForm, val track: RideTrack?, val hasTrace: Boolean, val heart: HeartTotals?)
 
 class RideDetailViewModel(
     private val rideId: Long,
     private val rides: RideDao,
     private val controller: RideController,
+    private val files: RideFiles,
     tracks: TrackDao,
+    hearts: HeartDao,
 ) : ViewModel() {
     private val edited = MutableStateFlow<LogForm?>(null)
 
-    val ui = combine(rides.observe(rideId), edited, tracks.observe(rideId)) { ride, form, track ->
-        DetailUi(ride, form ?: ride.toForm(), track)
+    val ui = combine(
+        rides.observe(rideId), edited, tracks.observe(rideId), tracks.observeHasTrace(rideId), hearts.observe(rideId),
+    ) { ride, form, track, hasTrace, heart ->
+        DetailUi(ride, form ?: ride.toForm(), track, hasTrace, heart?.totals)
     }.loadableIn(this)
+
+    /** Null berarti belum mengekspor, false berarti gagal. */
+    private val _exported = MutableStateFlow<Boolean?>(null)
+    val exported = _exported.asStateFlow()
+
+    fun export(uri: Uri, ride: Ride) {
+        viewModelScope.launch {
+            _exported.value = try {
+                files.exportGpx(uri, rideId, "Ride ${formatShortDate(localDateOf(ride.startedAt))}")
+                true
+            } catch (_: IOException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+        }
+    }
 
     fun edit(form: LogForm) { edited.value = form }
 
@@ -135,8 +171,9 @@ private const val RESUME_WINDOW_MS = 10 * 60_000L
 
 @Composable
 fun RideDetailScreen(rideId: Long, onBack: () -> Unit, onResumed: () -> Unit) {
-    val viewModel = appViewModel { RideDetailViewModel(rideId, it.rides, it.rideController, it.tracks) }
+    val viewModel = appViewModel { RideDetailViewModel(rideId, it.rides, it.rideController, it.rideFiles, it.tracks, it.hearts) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
+    val exported by viewModel.exported.collectAsStateWithLifecycle()
     var askDelete by rememberSaveable { mutableStateOf(false) }
 
     AppScaffold(
@@ -161,6 +198,8 @@ fun RideDetailScreen(rideId: Long, onBack: () -> Unit, onResumed: () -> Unit) {
                     }
                     EffortFields(ui.form, viewModel::edit)
                     ui.track?.let { GpsSummary(it.totals, it.path, ride, endedAt, ui.form, viewModel::edit) }
+                    ExportGpx(ride, ui.track, ui.hasTrace, exported) { viewModel.export(it, ride) }
+                    ui.heart?.let { HeartSummary(it, endedAt - ride.startedAt, ui.form, viewModel::edit) }
                     SectionTitle("Isi log")
                     LogFields(ui.form, viewModel::edit)
                     PrimaryButton("Simpan log", { viewModel.save(ui.form, onBack) }, enabled = ui.form.canSave)
@@ -251,6 +290,39 @@ private fun GpsSummary(totals: TrackTotals, path: String, ride: Ride, endedAt: L
         SecondaryButton("Pakai $km km untuk log", { onEdit(form.copy(distance = km)) })
     }
     if (points.size >= 2) RouteMap(points, "Jalur ride, $km km")
+}
+
+@Composable
+private fun ExportGpx(ride: Ride, track: RideTrack?, hasTrace: Boolean, exported: Boolean?, onExport: (Uri) -> Unit) {
+    if (!hasTrace) {
+        if (track?.path.orEmpty().isNotEmpty()) BodyText("Ekspor GPX hanya untuk ride yang direkam mulai versi 0.9.")
+        return
+    }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri -> uri?.let(onExport) }
+    val name = remember(ride.startedAt) {
+        DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm", Locale.ROOT).format(Instant.ofEpochMilli(ride.startedAt).atZone(ZoneId.systemDefault()))
+    }
+    SecondaryButton("Ekspor ke GPX", { saver.launch("gowes-$name.gpx") })
+    when (exported) {
+        null -> BodyText("Untuk diunggah ke Strava atau Komoot. File ini berisi jalur lengkapmu, termasuk titik awal dan akhirnya.")
+        true -> StatusText(Nada.AMAN, "GPX tersimpan. Unggah lewat situs Strava atau Komoot.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        false -> ErrorText("File tidak bisa ditulis. Pilih folder lain, misalnya Download.")
+    }
+}
+
+@Composable
+private fun HeartSummary(heart: HeartTotals, rideMs: Long, form: LogForm, onEdit: (LogForm) -> Unit) {
+    val avg = heart.avg ?: return
+    SectionTitle("Detak jantung dari band")
+    Text("Rata-rata $avg bpm, maks ${heart.max} bpm", style = MaterialTheme.typography.titleMedium)
+    val read = formatDuration(heart.seconds * 1000L)
+    BodyText(
+        if (heart.covers(rideMs)) "${formatDuration(heart.aboveSec * 1000L)} di atas batas Zone 2."
+        else "Band hanya terbaca $read dari ${formatDuration(rideMs)}, jadi angkanya belum tentu mewakili seluruh ride.",
+    )
+    if (form.hrAvg != "$avg" || form.hrMax != "${heart.max}") {
+        SecondaryButton("Pakai angka ini untuk log", { onEdit(form.copy(hrAvg = "$avg", hrMax = "${heart.max}")) })
+    }
 }
 
 @Composable

@@ -15,6 +15,7 @@ import com.ululazq.gowescompanion.data.RideDao
 import com.ululazq.gowescompanion.data.RideTrack
 import com.ululazq.gowescompanion.data.SettingsRepository
 import com.ululazq.gowescompanion.data.TrackDao
+import com.ululazq.gowescompanion.data.TrackPoint
 import com.ululazq.gowescompanion.domain.Bearing
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.GpsFix
@@ -48,6 +49,7 @@ class GpsRecorder(
     private val settings: SettingsRepository,
     private val notifier: RideNotifier,
     private val navigator: Navigator,
+    private val heart: HeartMonitor,
 ) {
     private val manager = context.getSystemService(LocationManager::class.java)
     private val _status = MutableStateFlow(GpsStatus.OFF)
@@ -130,7 +132,7 @@ class GpsRecorder(
             val lat = after.anchorLat
             val lon = after.anchorLon
             val point = if (moved && lat != null && lon != null && (before.firstAt == null || after.distanceKm - track.savedKm >= POINT_KM)) {
-                GeoPoint(lat, lon)
+                TrackPoint(rideId = rideId, lat = lat, lon = lon, at = after.anchorAt ?: seenAt, hr = heart.freshBpm())
             } else {
                 null
             }
@@ -173,7 +175,7 @@ class GpsRecorder(
         const val INTERVAL_MS = 3_000L
         const val LOST_MS = 20_000L
         const val SAVE_MS = 30_000L
-        const val POINT_KM = 0.04
+        const val POINT_KM = 0.02
         const val MAX_ACCURACY_M = 50f
         const val TURN_M = 10
     }

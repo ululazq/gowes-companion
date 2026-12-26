@@ -156,6 +156,7 @@ private fun Permissions(system: SystemStatus) {
     MoreInfo("Izin lain") {
         OtherPermission("Lokasi", "Untuk mencatat jarak dan memandu rute selama ride, dan sebagai titik berangkat saat membuat rute. " +
                 "Posisi dan jalurmu disimpan di HP dan tidak pernah dikirim.")
+        OtherPermission("Perangkat di sekitar", "Bluetooth, hanya untuk membaca detak jantung dari band yang kamu sambungkan. Angkanya disimpan di HP.")
         OtherPermission("Berjalan di latar depan", "Menjaga sesi tetap hidup saat HP dikunci atau app ditutup, dan menyelesaikan unduhan peta.")
         OtherPermission("Menahan HP tetap bangun", "10 detik tiap pengingat, supaya notifikasinya sempat terkirim ke band, dan selama peta sedang diunduh.")
         OtherPermission("Mulai setelah HP menyala", "Kalau HP restart di tengah ride, pengingat dijadwalkan lagi.")

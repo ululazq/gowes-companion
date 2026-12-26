@@ -14,7 +14,9 @@ import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ululazq.gowescompanion.domain.GeoPoint
+import com.ululazq.gowescompanion.domain.RideTrace
 import com.ululazq.gowescompanion.domain.RouteMath
+import com.ululazq.gowescompanion.domain.TracePoint
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -131,9 +133,17 @@ interface RideDao {
     @Query("DELETE FROM guides WHERE rideId = :id")
     suspend fun deleteGuide(id: Long)
 
+    @Query("DELETE FROM ride_traces WHERE rideId = :id")
+    suspend fun deleteTrace(id: Long)
+
+    @Query("DELETE FROM ride_hearts WHERE rideId = :id")
+    suspend fun deleteHeart(id: Long)
+
     @Transaction
     suspend fun deleteFinished(id: Long) {
         if (deleteRide(id) == 0) return
+        deleteTrace(id)
+        deleteHeart(id)
         deleteTrack(id)
         deleteGuide(id)
         deletePoints(id)
@@ -166,23 +176,56 @@ interface TrackDao {
     @Query("DELETE FROM track_points WHERE rideId = :rideId")
     suspend fun deletePoints(rideId: Long)
 
+    @Query("SELECT * FROM ride_traces WHERE rideId = :rideId")
+    suspend fun trace(rideId: Long): RideTraceRow?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM ride_traces WHERE rideId = :rideId AND points != '')")
+    fun observeHasTrace(rideId: Long): Flow<Boolean>
+
+    @Query("SELECT * FROM ride_traces")
+    suspend fun getAllTraces(): List<RideTraceRow>
+
+    @Upsert
+    suspend fun saveTrace(trace: RideTraceRow)
+
     /** [RideTrack.path] tidak ikut ditulis, supaya titik GPS yang telat datang tidak menghapus jalur yang sudah jadi. */
     @Transaction
-    suspend fun step(track: RideTrack, point: GeoPoint?) {
+    suspend fun step(track: RideTrack, point: TrackPoint?) {
         save(track.copy(path = get(track.rideId)?.path.orEmpty()))
-        if (point != null) addPoint(TrackPoint(rideId = track.rideId, lat = point.lat, lon = point.lon))
+        if (point != null) addPoint(point)
     }
 
     /** Ride yang dilanjutkan bisa ditutup lebih dari sekali, jadi titik baru disambung ke jalur lama. */
     @Transaction
     suspend fun close(rideId: Long): RideTrack? {
         val track = get(rideId) ?: return null
-        val path = RouteMath.decode(track.path) + points(rideId).map { GeoPoint(it.lat, it.lon) }
+        val points = points(rideId)
+        val path = RouteMath.decode(track.path) + points.map { GeoPoint(it.lat, it.lon) }
         val closed = track.copy(path = RouteMath.encode(RouteMath.thin(path)))
         save(closed)
+        val timed = points.filter { it.at > 0 }.map { TracePoint(it.lat, it.lon, it.at, it.hr) }
+        if (timed.isNotEmpty()) {
+            val before = trace(rideId)?.points.orEmpty()
+            saveTrace(RideTraceRow(rideId, RideTrace.encode(RideTrace.decode(before) + timed)))
+        }
         deletePoints(rideId)
         return closed
     }
+}
+
+@Dao
+interface HeartDao {
+    @Query("SELECT * FROM ride_hearts WHERE rideId = :rideId")
+    fun observe(rideId: Long): Flow<RideHeart?>
+
+    @Query("SELECT * FROM ride_hearts WHERE rideId = :rideId")
+    suspend fun get(rideId: Long): RideHeart?
+
+    @Query("SELECT * FROM ride_hearts")
+    suspend fun getAll(): List<RideHeart>
+
+    @Upsert
+    suspend fun save(heart: RideHeart)
 }
 
 @Dao
@@ -251,7 +294,7 @@ interface GuideDao {
 @Database(
     entities = [
         ChecklistItem::class, DayConditions::class, Ride::class, ServicePart::class, SavedRoute::class, RideTrack::class,
-        TrackPoint::class, Guide::class,
+        TrackPoint::class, Guide::class, RideTraceRow::class, RideHeart::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = false,
@@ -264,14 +307,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun routeDao(): RouteDao
     abstract fun trackDao(): TrackDao
     abstract fun guideDao(): GuideDao
+    abstract fun heartDao(): HeartDao
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "gowes.db")
                 .addCallback(SeedDefaults)
-                .addMigrations(AddServiceAndRoutes, AddTracksAndEffort, AddGuides)
+                .addMigrations(AddServiceAndRoutes, AddTracksAndEffort, AddGuides, AddTracesAndHearts)
                 .build()
     }
 
@@ -339,6 +383,20 @@ abstract class AppDatabase : RoomDatabase() {
                 "CREATE TABLE IF NOT EXISTS guides (rideId INTEGER NOT NULL, name TEXT NOT NULL, distanceKm REAL NOT NULL, " +
                     "line TEXT NOT NULL, turns TEXT NOT NULL, profile TEXT NOT NULL, destLat REAL, destLon REAL, " +
                     "quiet INTEGER NOT NULL, alongM REAL NOT NULL, PRIMARY KEY(rideId))",
+            )
+        }
+    }
+
+    private object AddTracesAndHearts : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE track_points ADD COLUMN at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE track_points ADD COLUMN hr INTEGER")
+            db.execSQL("ALTER TABLE routes ADD COLUMN rejoin INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE guides ADD COLUMN rejoin INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("CREATE TABLE IF NOT EXISTS ride_traces (rideId INTEGER NOT NULL, points TEXT NOT NULL, PRIMARY KEY(rideId))")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS ride_hearts (rideId INTEGER NOT NULL, seconds INTEGER NOT NULL, " +
+                    "beats INTEGER NOT NULL, max INTEGER NOT NULL, aboveSec INTEGER NOT NULL, PRIMARY KEY(rideId))",
             )
         }
     }

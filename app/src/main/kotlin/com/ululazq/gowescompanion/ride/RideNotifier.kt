@@ -38,6 +38,7 @@ class RideNotifier(private val context: Context) {
         COT("cot", "Peringatan COT", "Getar sangat panjang, lalu dua pendek", longArrayOf(0, 1200, 300, 200, 150, 200)),
         TURN("arah", "Petunjuk Arah", "Satu getar panjang", longArrayOf(0, 500)),
         OFF_ROUTE("keluar_rute", "Keluar Rute", "Empat getar cepat", longArrayOf(0, 120, 80, 120, 80, 120, 80, 120)),
+        HEART("detak", "Detak Jantung", "Tiga getar pendek", longArrayOf(0, 200, 150, 200, 150, 200)),
         SESSION("sesi", "Sesi Ride", "Status ride yang sedang berjalan", longArrayOf(0, 80)),
     }
 
@@ -122,6 +123,10 @@ class RideNotifier(private val context: Context) {
             GuideText.title(event), GuideText.detail(event), emptyList(), guide = true,
         )
     }
+
+    fun showHighHeart(bpm: Int, upper: Int) = alert(
+        Channel.HEART, ID_HEART, "Detak jantung $bpm", "Sudah 3 menit di atas batas Zone 2 kamu ($upper). Turunkan pace.", emptyList(),
+    )
 
     fun showNewRoute(title: String, text: String) {
         manager.cancel(ID_OFF_ROUTE)
@@ -234,6 +239,7 @@ class RideNotifier(private val context: Context) {
         manager.cancel(ID_COT)
         manager.cancel(ID_PACE_POINT)
         manager.cancel(ID_PACE_COT)
+        manager.cancel(ID_HEART)
     }
 
     private fun alert(
@@ -304,6 +310,7 @@ class RideNotifier(private val context: Context) {
         private const val ID_TEST_REPLY = 12
         private const val ID_TURN = 13
         private const val ID_OFF_ROUTE = 14
+        private const val ID_HEART = 15
         private const val GUIDE_MS = 90_000L
     }
 }
