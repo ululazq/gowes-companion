@@ -20,7 +20,7 @@ def shot(n):
 def nodes():
     for _ in range(4):
         sh("rm -f /sdcard/u.xml"); sh("uiautomator dump /sdcard/u.xml")
-        x = subprocess.run(["adb", "exec-out", "cat", "/sdcard/u.xml"], capture_output=True).stdout.decode("utf8", "replace")
+        x = subprocess.run(["adb", "exec-out", "cat", "/sdcard/u.xml"], capture_output=True).stdout.decode("utf8", "replace").replace("\u00a0", " ").replace("&#160;", " ")
         try: return list(ET.fromstring(x[x.index("<?xml"):]).iter("node"))
         except Exception: time.sleep(1)
     return []
@@ -256,14 +256,14 @@ for _ in range(40):
     time.sleep(3)
 print("beban:", sh("cat /proc/loadavg").strip())
 sh("settings put global auto_time 0"); sh("settings put global auto_time_zone 0"); time.sleep(2)
-ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6", "luring", "luring2")
+ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6", "luring", "luring2", "luring3")
 print(sh("cmd alarm set-timezone Asia/Jakarta"))
 if not ONLINE: internet(False); set_clock(1767911400)
 time.sleep(3); print("jam:", sh("date"))
 print(adb("install", "lama/app-debug.apk" if PART in ("migrasi", "pembaruan", "naik") else "apk/app-debug.apk"))
 adb("logcat", "-c")
 sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
-if PART in ("luring", "luring2"):
+if PART in ("luring", "luring2", "luring3"):
     os.makedirs("berkas", exist_ok=True); grant(); izin_lokasi(); push("belok.gpx", belok_gpx()); internet(True); restart()
     UKURAN = {"jawa": 250362352, "sumatera": 186519168, "kalimantan": 112447795, "sulawesi": 82639692, "nusa-tenggara": 71685121, "maluku": 34188185, "papua": 52278247}
     def isi_peta(): return {l.split()[-1]: int(l.split()[4]) for l in sh(f"ls -l /data/data/{PKG}/files/peta").splitlines() if l.startswith("-")}
@@ -699,6 +699,9 @@ elif PART == "luring":
     time.sleep(1); shot("n2-jalan"); tap("Perkecil peta"); tap("Perkecil peta"); time.sleep(3); shot("n3-kecil"); tap("Perbesar peta"); tap("Perbesar peta"); tap("Perbesar peta"); time.sleep(3); shot("n4-besar")
     a = find("Tutup peta"); down(); shot("n5-gulir"); check("layar tetap bisa digulir dari peta", find("Tutup peta", tries=1) is None or center(find("Tutup peta"))[1] < center(a)[1]); top()
     ke_posisi(-3.695, 128.18); ke_posisi(-3.696, 128.181); time.sleep(2); see("Peta Maluku belum ada di HP"); shot("n6-belum-ada"); see("Unduh peta offline"); tap("Tutup peta"); time.sleep(1); shot("n7-tutup")
+elif PART == "luring3":
+    print(sh("dumpsys SurfaceFlinger | grep GLES")); buka("Peta offline"); tombol("Jawa", "Unduh"); check("Jawa selesai", tunggu("Ada di HP", 180)); ke("Rute"); tap("Impor file GPX", scroll=True); pick("belok.gpx"); back(); ke("Rute"); tap("Buat rute ke tujuan"); time.sleep(12); shot("z0-peta"); back()
+    ke("Rute"); tap("Rute uji belok", exact=False, scroll=True); tap("Ikuti rute ini", scroll=True, tries=12); time.sleep(1); top(); ke_posisi(*titik(0, -200)); tap("Mulai Ride", scroll=True); tap("Tetap mulai"); time.sleep(4); jalan_ke((0, 0), (0, 240)); tap("Lihat peta", scroll=True); time.sleep(5); shot("z1-ride"); jalan_ke((0, 480), (0, 900), (0, 1200), (0, 1480), (200, 1500), (400, 1500)); time.sleep(2); shot("z2-belok"); catatan()
 elif PART == "luring2":
     sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
     def miring(name): sh("wm size 1440x720"); time.sleep(6); shot(name); sh("wm size 720x1440"); time.sleep(4)
