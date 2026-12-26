@@ -66,6 +66,9 @@ object RidePlanner {
     private const val REST_FROM_MIN = 75.0
     private const val REST_BEST_MIN = 90.0
     private const val REST_LATEST_MIN = 105.0
+
+    /** Kalau tidak ada tempat sampai [REST_LATEST_MIN], lebih baik terus sedikit daripada berhenti di pinggir jalan kosong. */
+    private const val REST_STRETCH_MIN = 125.0
     private const val REST_LEN = 15
     private const val PRAYER_LEN = 20
     private const val MEAL_LEN = 60
@@ -75,7 +78,8 @@ object RidePlanner {
     private const val ALMOST_THERE_MIN = 30.0
     private const val MOSQUE_REACH_M = 10_000.0
     private const val FOOD_REACH_M = 1_500.0
-    private const val SLEEP_BACK_M = 15_000.0
+    private const val NO_FOOD_M = 5_000.0
+    private const val SLEEP_BACK_M = 25_000.0
     private const val SLEEP_AHEAD_M = 8_000.0
     private const val TOWN_REACH_KM = 12.0
 
@@ -134,8 +138,9 @@ object RidePlanner {
             var target = minOf(from + even, length)
             val limit = limit(start)
             while (target > from + STEP_M * 5 && ride(from, target, start).end.isAfter(limit)) target -= 1_000
-            val sleep = spots.filter { it.spot.kind == SpotKind.PENGINAPAN && it.atM > from + 1_000 && it.atM in target - SLEEP_BACK_M..target + SLEEP_AHEAD_M }
-                .minByOrNull { abs(it.atM - target) }
+            val earliest = target - minOf(SLEEP_BACK_M, (target - from) / 3)
+            val sleep = spots.filter { it.spot.kind == SpotKind.PENGINAPAN && it.atM in earliest..target + SLEEP_AHEAD_M }
+                .minByOrNull { abs(it.atM - target) + 2 * it.offM }
             return ride(from, sleep?.atM ?: target, start).copy(sleep = sleep)
         }
 
@@ -155,7 +160,7 @@ object RidePlanner {
             var m = from
             fun clock(at: Double) = start.plusSeconds(((minutes(at) - minutes(from)) * 60).roundToLong()).plusMinutes(stopped)
             fun stop(at: Double, long: Int, prayers: List<Prayer>, meal: Boolean, spot: RouteSpot?) {
-                stops += PlanStop(at / 1000, clock(at), long, prayers, meal, spot, if (meal) food(at, spot) else null, town(pointAt(at)))
+                stops += PlanStop(at / 1000, clock(at), long, prayers, meal, spot, if (meal && spot?.spot?.kind != SpotKind.MAKAN) food(at, spot) else null, town(pointAt(at)))
                 stopped += long
                 restedAt = at
                 m = at
@@ -170,13 +175,13 @@ object RidePlanner {
                         done += due.key
                         continue
                     }
-                    val mosque = spots.firstOrNull { it.spot.kind == SpotKind.MASJID && it.atM >= m && it.atM <= minOf(m + MOSQUE_REACH_M, until - 1) }
                     val meal = due.key == Prayer.DZUHUR || due.key == Prayer.MAGHRIB
-                    val at = mosque?.atM ?: m
+                    val place = prayerSpot(m, until, meal)
+                    val at = place?.atM ?: m
                     // Dua waktu sholat bisa masuk sebelum masjid berikutnya
                     val prayers = times.filter { (prayer, time) -> prayer !in done && !clock(at).isBefore(time) }.keys.toList()
                     done += prayers
-                    stop(at, if (meal) MEAL_LEN else PRAYER_LEN, prayers, meal, mosque)
+                    stop(at, if (meal) MEAL_LEN else PRAYER_LEN, prayers, meal, place)
                     continue
                 }
                 val ridden = minutes(m) - minutes(restedAt)
@@ -197,16 +202,39 @@ object RidePlanner {
 
         /** Tempat yang dicapai paling dekat dengan 90 menit gowes. Minimarket didahulukan karena ada air dan makanan. */
         private fun restSpot(m: Double, until: Double, ridden: Double): RouteSpot? {
-            val reach = spots.filter { it.atM >= m && it.atM < until && ridden + minutes(it.atM) - minutes(m) <= REST_LATEST_MIN }
-            return listOf(SpotKind.MINIMARKET, SpotKind.SPBU, SpotKind.MAKAN, SpotKind.MASJID).firstNotNullOfOrNull { kind ->
-                reach.filter { it.spot.kind == kind }.minByOrNull { abs(ridden + minutes(it.atM) - minutes(m) - REST_BEST_MIN) }
+            fun riddenAt(spot: RouteSpot) = ridden + minutes(spot.atM) - minutes(m)
+            val ahead = spots.filter {
+                it.atM >= m && minutes(until) - minutes(it.atM) > ALMOST_THERE_MIN / 2 && restCost(it.spot.kind) != null && riddenAt(it) <= REST_STRETCH_MIN
+            }
+            return ahead.filter { riddenAt(it) <= REST_LATEST_MIN }.minByOrNull { abs(riddenAt(it) - REST_BEST_MIN) + restCost(it.spot.kind)!! + detourMin(it) }
+                ?: ahead.minByOrNull { riddenAt(it) + detourMin(it) }
+        }
+
+        /** Dalam menit, supaya bisa dibandingkan dengan selisih waktunya. */
+        private fun restCost(kind: SpotKind): Double? = when (kind) {
+            SpotKind.MINIMARKET -> 0.0
+            SpotKind.SPBU, SpotKind.MAKAN -> 5.0
+            SpotKind.MASJID -> 10.0
+            SpotKind.BENGKEL, SpotKind.PENGINAPAN -> null
+        }
+
+        private fun detourMin(spot: RouteSpot) = 2 * spot.offM / 1000 / input.speedKmh * 60
+
+        /** Masjid terdekat di depan, kalau bisa yang dekat tempat makan. Tanpa masjid, tempat makan atau SPBU. */
+        private fun prayerSpot(m: Double, until: Double, meal: Boolean): RouteSpot? {
+            val ahead = spots.filter { it.atM >= m && it.atM <= minOf(m + MOSQUE_REACH_M, until - 1) }
+            val kinds = if (meal) listOf(SpotKind.MASJID, SpotKind.MAKAN, SpotKind.SPBU) else listOf(SpotKind.MASJID, SpotKind.SPBU)
+            return kinds.firstNotNullOfOrNull { kind ->
+                ahead.filter { it.spot.kind == kind }.minByOrNull {
+                    it.atM - m + 2 * it.offM + if (meal && kind != SpotKind.MAKAN && food(it.atM, it) == null) NO_FOOD_M else 0.0
+                }
             }
         }
 
         private fun food(at: Double, near: RouteSpot?): RouteSpot? {
             val around = spots.filter { abs(it.atM - at) <= FOOD_REACH_M && it != near }
             return listOf(SpotKind.MAKAN, SpotKind.MINIMARKET).firstNotNullOfOrNull { kind ->
-                around.filter { it.spot.kind == kind }.minByOrNull { abs(it.atM - at) }
+                around.filter { it.spot.kind == kind }.minByOrNull { abs(it.atM - at) + 2 * it.offM }
             }
         }
 

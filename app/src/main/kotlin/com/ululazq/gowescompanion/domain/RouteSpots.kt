@@ -1,6 +1,7 @@
 package com.ululazq.gowescompanion.domain
 
 import java.io.BufferedReader
+import kotlin.math.ceil
 import kotlin.math.hypot
 
 enum class SpotKind(val code: Char, val label: String) {
@@ -13,23 +14,33 @@ data class Town(val name: String, val point: GeoPoint)
 
 data class Spot(val kind: SpotKind, val name: String, val point: GeoPoint)
 
-/** Tempat di pinggir rute. [atM] letaknya di rute, jadi jalan yang dilewati dua kali menghasilkan dua. */
-data class RouteSpot(val spot: Spot, val atM: Double, val left: Boolean)
+/** Tempat di dekat rute. [atM] letaknya di rute, jadi jalan yang dilewati dua kali menghasilkan dua. [offM] jarak lurusnya dari rute. */
+data class RouteSpot(val spot: Spot, val atM: Double, val left: Boolean, val offM: Double = 0.0) {
+    val roadside get() = offM <= RouteSpots.ROADSIDE_M
+}
 
 /** [longestGapKm] jarak terjauh tanpa tempat sejenis, dihitung juga dari start dan sampai finis. */
 data class SpotSummary(val kind: SpotKind, val count: Int, val longestGapKm: Double)
 
 object RouteSpots {
-    private const val REACH_M = 150.0
+    const val ROADSIDE_M = 150.0
     private const val SAME_PASS_M = 1_000.0
     private const val CELL = 0.005
     private const val SAMPLE_M = 300.0
-    private const val MARGIN = 0.003
+    private const val CELL_M = 540.0
+    private const val MARGIN_PER_M = 1e-5
+    private const val DETOUR_M = 500.0
+    private const val SLEEP_DETOUR_M = 2_000.0
     private const val TOWN_MARGIN = 0.12
     private const val TOWN = 'k'
 
+    fun roadside(kind: SpotKind): Double = ROADSIDE_M
+
+    /** Rencana boleh mampir sedikit ke luar rute, dan lebih jauh lagi untuk menginap. */
+    fun detour(kind: SpotKind): Double = if (kind == SpotKind.PENGINAPAN) SLEEP_DETOUR_M else DETOUR_M
+
     /** Membaca data singgah baris per baris, karena isinya se-Indonesia. Barisnya urut dari selatan. */
-    fun read(input: BufferedReader, line: List<GeoPoint>): List<Spot> = rows(input, line, MARGIN) { code, name, point ->
+    fun read(input: BufferedReader, line: List<GeoPoint>, reach: (SpotKind) -> Double = ::roadside): List<Spot> = rows(input, line, SpotKind.entries.maxOf(reach) * MARGIN_PER_M * 1.2) { code, name, point ->
         SpotKind.entries.firstOrNull { it.code == code }?.let { Spot(it, name, point) }
     }
 
@@ -61,15 +72,17 @@ object RouteSpots {
 
     private class Hit(val atM: Double, val offM: Double, val left: Boolean)
 
-    fun along(route: GuideRoute, spots: List<Spot>): List<RouteSpot> {
+    fun along(route: GuideRoute, spots: List<Spot>, reach: (SpotKind) -> Double = ::roadside): List<RouteSpot> {
         if (route.points.size < 2) return emptyList()
         val cells = cellsOf(route)
         return spots.flatMap { spot ->
             val row = cell(spot.point.lat)
             val column = cell(spot.point.lon)
             val near = sortedSetOf<Int>()
-            for (r in row - 1..row + 1) for (c in column - 1..column + 1) cells[key(r, c)]?.let(near::addAll)
-            passes(near.mapNotNull { hit(route, it, spot.point) }).map { RouteSpot(spot, it.atM, it.left) }
+            val reachM = reach(spot.kind)
+            val ring = ceil(reachM / CELL_M).toInt()
+            for (r in row - ring..row + ring) for (c in column - ring..column + ring) cells[key(r, c)]?.let(near::addAll)
+            passes(near.map { hit(route, it, spot.point) }.filter { it.offM <= reachM }).map { RouteSpot(spot, it.atM, it.left, it.offM) }
         }.sortedBy { it.atM }
     }
 
@@ -92,16 +105,14 @@ object RouteSpots {
     private fun cell(degrees: Double) = Math.floor(degrees / CELL).toInt()
     private fun key(row: Int, column: Int) = row.toLong() * 100_000 + column
 
-    private fun hit(route: GuideRoute, i: Int, spot: GeoPoint): Hit? {
+    private fun hit(route: GuideRoute, i: Int, spot: GeoPoint): Hit {
         val ax = Bearing.east(spot, route.points[i])
         val ay = Bearing.north(spot, route.points[i])
         val dx = Bearing.east(spot, route.points[i + 1]) - ax
         val dy = Bearing.north(spot, route.points[i + 1]) - ay
         val length2 = dx * dx + dy * dy
         val t = if (length2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / length2).coerceIn(0.0, 1.0)
-        val off = hypot(ax + dx * t, ay + dy * t)
-        if (off > REACH_M) return null
-        return Hit(route.at[i] + (route.at[i + 1] - route.at[i]) * t, off, left = dy * ax - dx * ay > 0)
+        return Hit(route.at[i] + (route.at[i + 1] - route.at[i]) * t, hypot(ax + dx * t, ay + dy * t), left = dy * ax - dx * ay > 0)
     }
 
     /** Titik terdekat tiap kali rute melewati tempat itu. */

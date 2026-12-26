@@ -83,7 +83,7 @@ class RoutePlanViewModel(id: Long, private val container: AppContainer) : ViewMo
         saved ?: return@combine null
         val points = RouteMath.decode(saved.line.ifEmpty { saved.points })
         val guide = if (points.size < 2) null else GuideRoute(points, emptyList())
-        RouteShape(saved, guide, guide?.let { container.offline.spotsAlong(it) }, guide?.let { container.offline.townsNear(it) }.orEmpty())
+        RouteShape(saved, guide, guide?.let { container.offline.spotsAlong(it, RouteSpots::detour) }, guide?.let { container.offline.townsNear(it) }.orEmpty())
     }
 
     /** Berisi null kalau rutenya sudah dihapus. */
@@ -234,7 +234,7 @@ private fun Climbs(ui: RoutePlanUi) {
         return
     }
     SectionTitle("Elevasi")
-    ElevationChart(ui.heights, ui.route.distanceKm)
+    ElevationChart(ui.heights, ui.route.distanceKm, ui.route.highestM)
     val hardest = ui.climbs.sortedByDescending { it.gainM }.take(5).sortedBy { it.fromKm }
     if (hardest.isEmpty()) {
         BodyText("Tidak ada tanjakan panjang di rute ini.")
@@ -274,7 +274,7 @@ private fun DayPlan(index: Int, day: PlanDay, count: Int) {
         if (index == count - 1) PlanRow(day.end, "Sampai", listOfNotNull("Km ${day.toKm.roundToInt()}", day.town).joinToString(", "))
         else PlanRow(day.end, "Menginap", day.lodging())
     }
-    BodyText("Bekal ${if (count == 1) "ride ini" else "hari ini"}: ${day.carbs.minGram} sampai ${day.carbs.maxGram} g karbo dan ${liters(day.waterMinL)} sampai ${liters(day.waterMaxL)} liter air.")
+    BodyText("Bekal ${if (count == 1) "ride ini" else "hari ini"}: ${range("${day.carbs.minGram}", "${day.carbs.maxGram}")} g karbo dan ${range(liters(day.waterMinL), liters(day.waterMaxL))} liter air.")
     day.dry?.let {
         StatusText(
             Nada.PERINGATAN,
@@ -307,14 +307,23 @@ private fun PlanStop.place(): String {
     val where = "km ${km.roundToInt()}" + town?.let { ", $it" }.orEmpty()
     val spot = spot ?: return "${where.replaceFirstChar(Char::uppercase)}. Tidak ada tempat yang tercatat di sekitar sini."
     val eat = food?.let { ". Makan di ${it.spot.name}" }.orEmpty()
-    return "${spot.spot.name}, ${if (spot.left) "kiri" else "kanan"} jalan, $where$eat"
+    val side = if (spot.left) "kiri" else "kanan"
+    return "${spot.spot.name}, ${if (spot.roadside) "$side jalan" else "${spot.away()} di $side rute"}, $where$eat"
+}
+
+/** Dibulatkan ke 100 m, karena jaraknya lurus dan jalan ke sananya bisa lebih jauh. */
+private fun RouteSpot.away(): String {
+    val meters = (offM / 100).roundToInt() * 100
+    return if (meters < 1000) "$meters m" else "${formatKm(meters / 1000.0)} km"
 }
 
 private fun PlanDay.lodging(): String {
     val where = "km ${toKm.roundToInt()}" + town?.let { ", $it" }.orEmpty()
-    return sleep?.let { "${it.spot.name}, $where. Pastikan dulu ada kamar." }
+    return sleep?.let { "${it.spot.name}, ${if (it.roadside) "" else "${it.away()} dari rute, "}$where. Pastikan dulu ada kamar." }
         ?: "${where.replaceFirstChar(Char::uppercase)}. Tidak ada penginapan yang tercatat di sekitar sini, jadi cari dulu sebelum berangkat."
 }
+
+private fun range(from: String, to: String) = if (from == to) from else "$from sampai $to"
 
 private fun liters(value: Double) = formatKm((value * 2).roundToInt().coerceAtLeast(1) / 2.0)
 
@@ -339,9 +348,9 @@ private fun ToBring(ui: RoutePlanUi, plan: RidePlan) {
 private fun PlanMethod(ui: RoutePlanUi) {
     MoreInfo("Cara hitungnya") {
         BodyText("Kecepatannya dari pengaturanmu, dan tiap 100 m tanjakan dianggap 3 km datar. Lampu merah, macet, angin, dan cuaca belum dihitung.")
-        BodyText("Istirahat 15 menit kira-kira tiap 90 menit gowes. Sholat 20 menit di masjid pertama setelah waktunya masuk, atau 1 jam kalau sekalian makan.")
+        BodyText("Istirahat 15 menit kira-kira tiap 90 menit gowes. Sholat 20 menit di masjid terdekat setelah waktunya masuk, atau 1 jam kalau sekalian makan.")
         BodyText("Karbonya 40 sampai 60 g per jam, dan airnya setengah sampai tiga perempat liter per jam. Saat panas, minum lebih banyak.")
         if (ui.settings.dayKm == null) BodyText("Jarak sehari mengikuti ride terpanjangmu 30 hari terakhir, atau $DEFAULT_DAY_KM km kalau belum ada.")
-        BodyText("Nama tempat dari OpenStreetMap, paling jauh 150 m dari rute. Jam buka dan kamar kosong tidak diketahui.")
+        BodyText("Nama tempat dari OpenStreetMap, paling jauh 500 m dari rute, atau 2 km untuk penginapan. Jaraknya garis lurus. Jam buka dan kamar kosong tidak diketahui.")
     }
 }
