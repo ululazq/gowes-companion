@@ -3,7 +3,7 @@ import gzip
 import json
 import sys
 
-DEFAULT = {"m": "Minimarket", "j": "Masjid", "s": "SPBU"}
+DEFAULT = {"m": "Minimarket", "j": "Masjid", "s": "SPBU", "w": "Tempat makan", "h": "Penginapan"}
 REPAIR = {"bicycle": "Toko sepeda", "tyres": "Tambal ban", "motorcycle_repair": "Bengkel motor"}
 
 
@@ -17,6 +17,13 @@ def kind_of(tags):
         return "s"
     if shop in REPAIR or amenity == "bicycle_repair_station":
         return "b"
+    if amenity in ("restaurant", "fast_food", "food_court"):
+        return "w"
+    if tags.get("tourism") in ("hotel", "motel", "guest_house", "hostel"):
+        return "h"
+    # Hanya untuk menamai lokasi, bukan tempat berhenti
+    if tags.get("place") in ("city", "town") and tags.get("name"):
+        return "k"
     return None
 
 
@@ -59,6 +66,6 @@ for lat, lon, kind, name in sorted(rows):
 
 with open(sys.argv[2], "wb") as raw, gzip.GzipFile("", "wb", 9, raw, 0) as out:
     out.write("".join(kept).encode())
-count = {kind: sum(row[0] == kind for row in kept) for kind in "mjsb"}
+count = {kind: sum(row[0] == kind for row in kept) for kind in "mjsbwhk"}
 print(count)
-assert count["m"] > 10_000 and count["j"] > 20_000 and count["s"] > 2_000 and count["b"] > 500, "datanya terlalu sedikit"
+assert count["m"] > 10_000 and count["j"] > 20_000 and count["s"] > 2_000 and count["b"] > 500 and count["w"] > 5_000 and count["h"] > 3_000 and count["k"] > 300, "datanya terlalu sedikit"

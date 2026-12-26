@@ -60,7 +60,7 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-  # Minimarket, masjid, SPBU, dan bengkel se-Indonesia dalam satu file kecil
+  # Tempat singgah dan nama kota se-Indonesia dalam satu file kecil
   singgah:
     if: inputs.isi != 'peta'
     runs-on: ubuntu-latest
@@ -76,7 +76,8 @@ jobs:
         run: |
           osmium tags-filter indonesia.osm.pbf -o singgah.osm.pbf \
             nwr/shop=convenience,supermarket,bicycle,tyres,motorcycle_repair \
-            nwr/amenity=place_of_worship,fuel,bicycle_repair_station
+            nwr/amenity=place_of_worship,fuel,bicycle_repair_station,restaurant,fast_food,food_court \
+            nwr/tourism=hotel,motel,guest_house,hostel n/place=city,town
           osmium export singgah.osm.pbf -f geojsonseq -o singgah.geojsonseq
           python3 .github/scripts/singgah.py singgah.geojsonseq singgah.csv.gz
           ls -l singgah.*
