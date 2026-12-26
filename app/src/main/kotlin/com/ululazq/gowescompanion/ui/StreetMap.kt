@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -32,6 +33,7 @@ import com.ululazq.gowescompanion.data.OfflineMap
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import com.ululazq.gowescompanion.ui.theme.WarnaPeta
+import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -64,6 +66,7 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
+private const val LOAD_MS = 8_000L
 private const val START = "berangkat"
 private const val DESTINATION = "tujuan"
 
@@ -92,7 +95,7 @@ fun StreetMap(
     var failed by remember { mutableStateOf(false) }
     var center by remember { mutableStateOf(GeoPoint(camera.lat, camera.lon)) }
     val local = offline?.covers(center.lat, center.lon)
-    val view = remember { createMap(context, camera) }
+    val view = remember { createMap(context, camera, colors.background) }
     MapLifecycle(view)
 
     LaunchedEffect(view) {
@@ -139,6 +142,9 @@ fun StreetMap(
             )
             style = loaded
         }
+        // Tanpa internet, MapLibre menunggu terus dan tidak melapor gagal
+        delay(LOAD_MS)
+        if (style == null) failed = true
     }
     LaunchedEffect(style, start) { style?.show(START, start) }
     LaunchedEffect(style, destination) { style?.show(DESTINATION, destination) }
@@ -213,11 +219,12 @@ internal fun Style.recolor(colors: ColorScheme) = layers.forEach { layer ->
     }
 }
 
-internal fun createMap(context: Context, camera: MapCamera): MapView {
+internal fun createMap(context: Context, camera: MapCamera, background: Color): MapView {
     MapLibre.getInstance(context)
     HttpRequestUtil.setOkHttpClient(mapClient)
     val options = MapLibreMapOptions.createFromAttributes(context)
         .textureMode(true)
+        .foregroundLoadColor(background.toArgb())
         .logoEnabled(false)
         .compassEnabled(false)
         .attributionEnabled(false)

@@ -5,17 +5,24 @@ import android.net.ConnectivityManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -75,20 +82,35 @@ fun OfflineScreen(onBack: () -> Unit) {
     val viewModel = appViewModel { OfflineViewModel(it) }
     val state by viewModel.files.collectAsStateWithLifecycle()
     val download by viewModel.download.collectAsStateWithLifecycle()
-    AppScaffold("Peta offline", onBack = onBack) { padding ->
+    AppScaffold("Peta offline", onBack = onBack, bottomBar = { DownloadBar(download, viewModel::cancel) }) { padding ->
         LoadableContent(state, padding) { files ->
             ScreenColumn(padding) {
                 BodyText("Peta jalan dan data untuk membuat rute, disimpan di HP supaya bisa dipakai tanpa internet. Mencari nama tempat tetap butuh internet.")
-                if (download is Download.Running) {
-                    DownloadProgress(download)
-                    SecondaryButton("Batal", viewModel::cancel)
-                } else {
-                    (download as? Download.Failed)?.let { ErrorText(failureText(it.reason)) }
-                    DownloadAll(files, viewModel)
-                }
+                if (download !is Download.Running) DownloadAll(files, viewModel)
                 Regions(files, download !is Download.Running, viewModel)
                 OtherRoads(files, download !is Download.Running, viewModel)
             }
+        }
+    }
+}
+
+/** Tidak ikut tergulir, supaya tetap terlihat dari daerah paling bawah. */
+@Composable
+private fun DownloadBar(state: Download, onCancel: () -> Unit) {
+    if (state is Download.Idle) return
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .padding(Jarak.m),
+        ) {
+            if (state is Download.Failed) {
+                ErrorText(failureText(state.reason))
+                return@Column
+            }
+            DownloadProgress(state)
+            TextAction("Batal", onCancel, Modifier.align(Alignment.End))
         }
     }
 }
@@ -210,7 +232,6 @@ fun DownloadProgress(state: Download) {
             drawStopIndicator = {},
         )
     }
-    BodyText("Layar boleh dimatikan. Kemajuannya juga ada di notifikasi.")
 }
 
 fun failureText(reason: Download.Reason): String = when (reason) {
@@ -218,4 +239,6 @@ fun failureText(reason: Download.Reason): String = when (reason) {
     Download.Reason.NO_SPACE -> "Penyimpanan HP tidak cukup. Kosongkan sedikit, lalu coba lagi."
 }
 
-fun Context.usesMobileData(): Boolean = getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+/** Android menganggap internet yang mati sebagai kuota data. */
+fun Context.usesMobileData(): Boolean =
+    getSystemService(ConnectivityManager::class.java).run { activeNetwork != null && isActiveNetworkMetered }

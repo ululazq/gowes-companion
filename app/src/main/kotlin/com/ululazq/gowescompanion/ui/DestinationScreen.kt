@@ -375,6 +375,7 @@ private fun StepContent(plan: TripPlan, viewModel: DestinationViewModel) {
 private fun RoadProgress(viewModel: DestinationViewModel) {
     val state by viewModel.download.collectAsStateWithLifecycle()
     DownloadProgress(state)
+    BodyText("Layar boleh dimatikan. Kemajuannya juga ada di notifikasi.")
     SecondaryButton("Batal", viewModel::cancel)
 }
 
