@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4, pembaruan, capek, titik, gps, cadangan, start, tampilan5, band, pandu, naik, tujuan, peta, luring, luring2, luring3, tampilan6]
+        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4, pembaruan, capek, titik, gps, cadangan, start, tampilan5, band, pandu, naik, tujuan, peta, luring, luring2, luring3, tampilan6, ekspor, detak, memutar, tampilan7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -60,6 +60,8 @@ jobs:
           for f in acak lama resmi; do echo $f; $SIGN verify --print-certs $f/app-debug.apk | grep SHA-256; done
       - if: startsWith(matrix.bagian, 'widget')
         run: pip install --break-system-packages pillow
+      - if: matrix.bagian == 'detak'
+        run: pip install --break-system-packages bumble
       - name: Aktifkan KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -77,7 +79,7 @@ jobs:
           profile: pixel_5
           emulator-boot-timeout: 300
           disable-animations: true
-          emulator-options: -no-window -gpu ${{ matrix.bagian == 'luring3' && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu ${{ matrix.bagian == 'luring3' && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none${{ matrix.bagian == 'detak' && ' -packet-streamer-endpoint default' || '' }}
           script: python3 ci/uji.py ${{ matrix.bagian }}
       - if: always()
         uses: actions/upload-artifact@v4
