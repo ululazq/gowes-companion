@@ -41,6 +41,12 @@ W, H = 1080, 2340
 def hide_keyboard():
     if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(1)
 
+def ketuk_hasil(kata):
+    """Hasil pencarian bisa sama persis dengan teks di kolom carinya, jadi kolomnya dilewati."""
+    for n in nodes():
+        if n.get("class") == "android.widget.TextView" and kata in n.get("text", ""):
+            x, y = center(n); sh(f"input tap {x} {y}"); time.sleep(1); return
+
 def isi(iq=None, wc=None, hujan=None):
     """Mengisi AQI manual dari layar AQI dan cuaca yang sudah terbuka."""
     find("AQI dari weather.com", scroll=True); time.sleep(.5)
@@ -250,7 +256,7 @@ for _ in range(40):
     time.sleep(3)
 print("beban:", sh("cat /proc/loadavg").strip())
 sh("settings put global auto_time 0"); sh("settings put global auto_time_zone 0"); time.sleep(2)
-ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "tampilan6")
+ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6")
 print(sh("cmd alarm set-timezone Asia/Jakarta"))
 if not ONLINE: internet(False); set_clock(1767911400)
 time.sleep(3); print("jam:", sh("date"))
@@ -622,9 +628,11 @@ elif PART == "naik":
     grant(); restart(); print(sh(f"dumpsys package {PKG} | grep versionName")); push("belok.gpx", belok_gpx()); ke("Rute"); tap("Impor file GPX"); pick("belok.gpx"); see("Rute uji belok"); back()
     out = adb("install", "-r", "apk/app-debug.apk"); check("APK baru terpasang di atas 0.6.0", "Success" in out, out.strip()[-120:]); print(sh(f"dumpsys package {PKG} | grep versionName")); launch(); ke("Rute"); tap("Rute uji belok", exact=False)
     see("disimpan sebelum app bisa memandu", "rute lama: ada penjelasannya", scroll=True); shot("g0-rute-lama"); back(); tap("Impor file GPX"); pick("belok.gpx"); see("Ikuti rute ini", "rute yang diimpor ulang bisa diikuti", scroll=True)
+elif PART == "peta":
+    grant(); restart(); ke("Rute"); tap("Buat rute ke tujuan"); time.sleep(20); shot("p0-kota"); fill(0, "Stasiun%sBogor"); sh("input keyevent 66"); time.sleep(5); ketuk_hasil("Bogor"); time.sleep(20); shot("p1-dekat"); see("Buat rute")
 elif PART == "tujuan":
     os.makedirs("berkas", exist_ok=True); grant(); restart(); adb("emu", "geo", "fix", "106.8272", "-6.1754"); ke("Rute"); tap("Buat rute ke tujuan"); time.sleep(12); shot("h0-peta"); print("log peta:", "\n".join([l for l in adb("logcat", "-d").splitlines() if re.search(r"Mbgl|maplibre", l, re.I)][-40:])); see("Ketuk tujuanmu di peta, atau cari namanya"); check("peta termuat", find("Peta tidak bisa dimuat", exact=False, tries=1) is None)
-    fill(0, "Stasiun%sBogor"); sh("input keyevent 66"); time.sleep(5); shot("h1-hasil"); hit = [n.get("text") for n in nodes() if "Bogor" in n.get("text", "") and n.get("class") == "android.widget.TextView"]; print(hit); check("tempat ketemu", bool(hit)); last = find("Bogor", exact=False); tap(hit[0]) if hit else None; time.sleep(6); shot("h2-dipilih")
+    fill(0, "Stasiun%sBogor"); sh("input keyevent 66"); time.sleep(5); shot("h1-hasil"); hit = [n.get("text") for n in nodes() if "Bogor" in n.get("text", "") and n.get("class") == "android.widget.TextView"]; print(hit); check("tempat ketemu", bool(hit)); ketuk_hasil("Bogor"); time.sleep(6); shot("h2-dipilih")
     tap("Buat rute"); time.sleep(1); shot("h3-izin"); tap("While using the app"); n = find("Unduh", exact=False, tries=30); print(n is not None and n.get("text")); check("ukuran unduhan disebut dulu", n is not None and re.fullmatch(r"Unduh \d+ MB", n.get("text")) is not None); shot("h4-unduh"); t0 = time.time(); tap("Unduh", exact=False); shot("h5-mengunduh")
     n = find("Total tanjakan", tries=60); print("unduh dan hitung", round(time.time() - t0), "detik"); check("rute jadi dan detailnya terbuka", n is not None); shot("h6-rute"); name, km, line, turns = rute_tersimpan(); print(name, km, len(line), turns[:200]); check("jarak masuk akal", 45 < km < 75, str(km)); check("belokan dari data jalan", len(turns.split(";")) > 10)
     check("berangkat dari posisi HP", abs(line[0][0] + 6.1754) < .003 and abs(line[0][1] - 106.8272) < .003, str(line[0])); find("petunjuk belok", exact=False, scroll=True); tap("petunjuk belok", exact=False); see("app menghitung rute baru sendiri", scroll=True); shot("h7-detail"); top(); internet(False)

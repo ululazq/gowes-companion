@@ -16,6 +16,10 @@ jobs:
       - run: chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: apk-baru, path: app/build/outputs/apk/debug/app-debug.apk, retention-days: 1 }
+      # SwiftShader OpenGL tidak menggambar teks peta (maplibre-native 3648), jadi labelnya diperiksa lewat Vulkan
+      - run: sed -i 's/android-sdk-opengl/android-sdk-vulkan/' gradle/libs.versions.toml && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: apk-vulkan, path: app/build/outputs/apk/debug/app-debug.apk, retention-days: 1 }
   uji:
     needs: bangun
     runs-on: ubuntu-latest
@@ -23,11 +27,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4, pembaruan, capek, titik, gps, cadangan, start, tampilan5, band, pandu, naik, tujuan, tampilan6]
+        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4, pembaruan, capek, titik, gps, cadangan, start, tampilan5, band, pandu, naik, tujuan, peta, tampilan6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: apk-baru, path: apk }
+        with: { name: "${{ matrix.bagian == 'peta' && 'apk-vulkan' || 'apk-baru' }}", path: apk }
       - name: Ambil APK lama dan samakan tanda tangannya
         if: matrix.bagian == 'migrasi'
         env: { GH_TOKEN: '${{ github.token }}' }
