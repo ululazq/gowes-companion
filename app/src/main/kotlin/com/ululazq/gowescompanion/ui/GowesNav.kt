@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -207,13 +208,20 @@ private fun TabBar(currentRoute: String?, onOpen: (String) -> Unit) {
         val scale = LocalDensity.current.fontScale
         style.copy(fontSize = style.fontSize * (scale.coerceAtMost(1.2f) / scale))
     }
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         Tab.entries.forEach { tab ->
             NavigationBarItem(
                 selected = tab.route == currentRoute,
                 onClick = { onOpen(tab.route) },
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                 label = { Text(tab.label, style = labelStyle, maxLines = 1) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             )
         }
     }

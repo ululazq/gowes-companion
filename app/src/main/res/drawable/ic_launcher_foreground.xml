@@ -8,12 +8,12 @@
     <path
         android:pathData="M50,47 A11,11 0 1,0 50,61 L50,55 L42,55"
         android:strokeWidth="5"
-        android:strokeColor="@color/marka"
+        android:strokeColor="@color/aksen"
         android:strokeLineCap="butt"
         android:strokeLineJoin="miter" />
     <path
         android:pathData="M76,47 A11,11 0 1,0 76,61"
         android:strokeWidth="5"
-        android:strokeColor="@color/marka"
+        android:strokeColor="@color/aksen"
         android:strokeLineCap="butt" />
 </vector>

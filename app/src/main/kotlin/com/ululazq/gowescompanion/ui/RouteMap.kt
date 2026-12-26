@@ -38,7 +38,7 @@ private val MapPadding = 24.dp
 @Composable
 fun RouteMap(points: List<GeoPoint>, description: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val background = colors.surfaceContainer
+    val background = colors.surface
     val line = colors.onSurface
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val density = LocalDensity.current

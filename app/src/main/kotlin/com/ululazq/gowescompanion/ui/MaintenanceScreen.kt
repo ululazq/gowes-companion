@@ -14,14 +14,12 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +40,7 @@ import com.ululazq.gowescompanion.data.PartUse
 import com.ululazq.gowescompanion.data.ServicePart
 import com.ululazq.gowescompanion.domain.ServiceStatus
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -81,14 +80,11 @@ fun MaintenanceScreen(onBack: () -> Unit) {
 
     AppScaffold("Perawatan sepeda", onBack = onBack) { padding ->
         LoadableContent(state, padding) { bike ->
-            ScreenColumn(padding, spacing = Jarak.s) {
+            ScreenColumn(padding) {
                 Odometer(bike, onEdit = { editOdometer = true })
                 SectionTitle("Jadwal perawatan")
                 BodyText("Km dihitung dari jarak di log ride. Angka awalnya patokan umum, ubah sesuai sepeda kamu.")
-                bike.parts.forEachIndexed { i, use ->
-                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    PartRow(use, viewModel::done, viewModel::save, viewModel::delete)
-                }
+                bike.parts.forEach { PartRow(it, viewModel::done, viewModel::save, viewModel::delete) }
                 SecondaryButton("Tambah perawatan", { add = true })
             }
             if (editOdometer) {
@@ -105,13 +101,13 @@ fun MaintenanceScreen(onBack: () -> Unit) {
 
 @Composable
 private fun Odometer(bike: BikeState, onEdit: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
+    InfoCard {
         BodyText(if (bike.hasReading) "Odometer sepeda" else "Total dari log ride")
-        Text("${bike.odometerKm.roundToInt()} km", style = MaterialTheme.typography.displayMedium)
+        Text("${bike.odometerKm.roundToInt()} km", style = MaterialTheme.typography.headlineSmall)
         if (bike.ridesWithoutKm > 0) {
             BodyText("${bike.ridesWithoutKm} ride belum diisi jaraknya, jadi belum ikut dihitung.")
         }
-        SecondaryButton(if (bike.hasReading) "Ubah odometer" else "Isi odometer sepeda", onEdit, Modifier.padding(top = Jarak.xs))
+        SecondaryButton(if (bike.hasReading) "Ubah odometer" else "Isi odometer sepeda", onEdit, Modifier.padding(top = Jarak.s))
     }
 }
 
@@ -128,11 +124,11 @@ private fun PartRow(
     var edit by rememberSaveable(part.id) { mutableStateOf(false) }
     var askDelete by rememberSaveable(part.id) { mutableStateOf(false) }
 
-    Column(Modifier.padding(vertical = Jarak.s), verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
+    InfoCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(part.name, style = MaterialTheme.typography.titleMedium)
-                StatusText(use)
+                PartStatus(use)
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
@@ -147,7 +143,7 @@ private fun PartRow(
         val used = "${use.roundedKm} dari ${part.intervalKm} km"
         MarkaBar((use.usedKm / part.intervalKm * BAR_PARTS).toInt().coerceAtMost(BAR_PARTS), BAR_PARTS, used)
         BodyText(used + ". " + (part.lastDoneAt?.let { "Terakhir ${formatShortDate(localDateOf(it))}" } ?: "Belum pernah dicatat"))
-        SecondaryButton("Sudah dikerjakan", { askDone = true })
+        SecondaryButton("Sudah dikerjakan", { askDone = true }, Modifier.padding(top = Jarak.s))
     }
 
     if (askDone) {
@@ -172,18 +168,13 @@ private fun PartRow(
 }
 
 @Composable
-private fun StatusText(use: PartUse) {
-    val colors = MaterialTheme.colorScheme
+private fun PartStatus(use: PartUse) {
     val left = use.leftKm
-    Text(
-        when (use.status) {
-            ServiceStatus.WAKTUNYA -> if (left < 0) "Lewat ${-left} km" else "Sudah waktunya"
-            ServiceStatus.SEGERA -> "Sebentar lagi, sisa $left km"
-            ServiceStatus.AMAN -> "Sisa $left km"
-        },
-        style = MaterialTheme.typography.titleSmall,
-        color = if (use.status == ServiceStatus.WAKTUNYA) colors.error else colors.onSurfaceVariant,
-    )
+    when (use.status) {
+        ServiceStatus.WAKTUNYA -> StatusText(Nada.PERINGATAN, if (left < 0) "Lewat ${-left} km" else "Sudah waktunya")
+        ServiceStatus.SEGERA -> BodyText("Sebentar lagi, sisa $left km")
+        ServiceStatus.AMAN -> BodyText("Sisa $left km")
+    }
 }
 
 @Composable
@@ -202,8 +193,8 @@ private fun OdometerDialog(bike: BikeState, onSave: (Double) -> Unit, onDismiss:
                 BodyText("Ride setelah ini ditambahkan otomatis. Ride yang sudah lewat dianggap sudah termasuk.")
             }
         },
-        confirmButton = { TextButton(onClick = { km?.let(onSave) }, enabled = km != null) { Text("Simpan") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        confirmButton = { TextAction("Simpan", { km?.let(onSave) }, enabled = km != null) },
+        dismissButton = { TextAction("Batal", onDismiss) },
     )
 }
 
@@ -220,14 +211,16 @@ private fun PartDialog(part: ServicePart?, onSave: (ServicePart) -> Unit, onDism
         title = { Text(if (part == null) "Tambah perawatan" else "Ubah perawatan", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Nama") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                )
+                KontrolNetral {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Nama") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.small,
+                    )
+                }
                 NumberField(
                     "Tiap", interval, { interval = it }, unit = "km",
                     error = "Isi 10 sampai 50000".takeIf { interval.isNotBlank() && km == null },
@@ -237,7 +230,8 @@ private fun PartDialog(part: ServicePart?, onSave: (ServicePart) -> Unit, onDism
             }
         },
         confirmButton = {
-            TextButton(
+            TextAction(
+                "Simpan",
                 onClick = {
                     if (km != null) {
                         val base = part ?: ServicePart(name = "", intervalKm = km)
@@ -245,9 +239,9 @@ private fun PartDialog(part: ServicePart?, onSave: (ServicePart) -> Unit, onDism
                     }
                 },
                 enabled = name.isNotBlank() && km != null,
-            ) { Text("Simpan") }
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { TextAction("Batal", onDismiss) },
     )
     if (pickDate) {
         PastDateDialog(
@@ -277,15 +271,16 @@ private fun PastDateDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDi
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(
+            TextAction(
+                "Pakai tanggal ini",
                 onClick = {
                     picker.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                 },
                 enabled = picker.selectedDateMillis != null,
-            ) { Text("Pakai tanggal ini") }
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { TextAction("Batal", onDismiss) },
     ) {
-        DatePicker(picker)
+        KontrolNetral { DatePicker(picker) }
     }
 }

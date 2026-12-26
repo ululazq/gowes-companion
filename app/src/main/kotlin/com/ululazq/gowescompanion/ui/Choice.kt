@@ -88,10 +88,10 @@ private fun ChoiceBox(text: String, selected: Boolean, modifier: Modifier, sideP
         shape = MaterialTheme.shapes.medium,
         color = if (selected) colors.onSurface else colors.surface,
         contentColor = if (selected) colors.surface else colors.onSurface,
-        border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.outline),
+        border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.onSurfaceVariant),
     ) {
         Box(Modifier.heightIn(min = 52.dp).padding(horizontal = sidePadding, vertical = Jarak.s), contentAlignment = Alignment.Center) {
-            Text(text, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+            Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
     }
 }

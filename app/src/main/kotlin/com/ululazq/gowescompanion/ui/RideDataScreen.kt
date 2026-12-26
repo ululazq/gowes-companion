@@ -4,7 +4,6 @@ import android.database.sqlite.SQLiteException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -162,7 +161,7 @@ fun RideDataScreen(onBack: () -> Unit, onRestored: () -> Unit) {
                     BodyText("Pilih CSV dari app ini, atau zip arsip Strava. Ride yang sudah ada tidak akan dobel, dan isian kamu tidak ditimpa.")
                     SecondaryButton("Pilih file", { picker.launch(arrayOf("*/*")) }, enabled = !busy)
                     SectionTitle("Cara ambil arsip Strava")
-                    Column(verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
+                    InfoCard {
                         stravaSteps.forEachIndexed { i, step -> BodyText("${i + 1}. $step") }
                     }
                 }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -33,6 +32,7 @@ import com.ululazq.gowescompanion.domain.StartOption
 import com.ululazq.gowescompanion.domain.StartReason
 import com.ululazq.gowescompanion.domain.Verdict
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -118,21 +118,14 @@ private fun NoOptions(ui: StartUi, onFetch: () -> Unit) {
 
 @Composable
 private fun BestStart(ui: StartUi, best: StartOption) {
-    Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
+    InfoCard {
         BodyText(formatLongDate(ui.date))
-        Text("Start ${formatClock(best.start)}", style = MaterialTheme.typography.displayMedium)
-        Text(
+        Text("Start ${formatClock(best.start)}", style = MaterialTheme.typography.headlineMedium)
+        BodyText(
             if (best.good) "Selesai sekitar ${formatClock(best.finish)}. ${best.facts()}."
             else "Tidak ada jam yang benar-benar pas. Ini yang paling mending, tapi ${best.problems().joinToString(", ")}.",
-            style = MaterialTheme.typography.bodyLarge,
         )
-        ui.avoid?.let { avoid ->
-            Text(
-                "Hindari ${avoid.range()}, ${avoid.text(best)}.",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
+        ui.avoid?.let { StatusText(Nada.PERINGATAN, "Hindari ${it.range()}, ${it.text(best)}.", Modifier.padding(top = Jarak.xs)) }
     }
 }
 
@@ -144,34 +137,32 @@ private fun UseButton(picked: StartOption, current: LocalTime, onUse: (LocalTime
 
 @Composable
 private fun Options(ui: StartUi, picked: StartOption, onPick: (LocalTime) -> Unit) {
-    Column(Modifier.selectableGroup()) {
-        SectionTitle("Semua pilihan")
-        ui.options.forEach { option ->
+    SectionTitle("Semua pilihan")
+    GroupCard(Modifier.selectableGroup()) {
+        ui.options.forEachIndexed { i, option ->
+            if (i > 0) RowDivider()
             Row(
                 Modifier
                     .fillMaxWidth()
                     .selectable(option == picked, role = Role.RadioButton) { onPick(option.start) }
                     .heightIn(min = 72.dp)
-                    .padding(vertical = Jarak.s),
+                    .padding(horizontal = Jarak.m, vertical = Jarak.sm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Jarak.m),
             ) {
-                RadioButton(selected = option == picked, onClick = null)
+                KontrolNetral { RadioButton(selected = option == picked, onClick = null) }
                 Column(Modifier.weight(1f)) {
                     val range = "${formatClock(option.start)} sampai ${formatClock(option.finish)}"
                     Text(if (option == ui.best) "$range, paling pas" else range, style = MaterialTheme.typography.titleMedium)
                     BodyText(option.facts())
                     val problems = option.problems()
                     if (problems.isNotEmpty()) {
-                        Text(
-                            problems.joinToString(", ").replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
+                        StatusText(
+                            Nada.PERINGATAN, problems.joinToString(", ").replaceFirstChar { it.uppercase() }, Modifier.padding(top = Jarak.xs),
                         )
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }

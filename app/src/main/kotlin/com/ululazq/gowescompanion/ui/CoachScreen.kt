@@ -10,12 +10,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +37,7 @@ import com.ululazq.gowescompanion.domain.LongRide
 import com.ululazq.gowescompanion.domain.RideTime
 import com.ululazq.gowescompanion.domain.TimeTarget
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -158,9 +156,9 @@ private fun GoalFields(form: GoalForm, onEdit: (GoalForm) -> Unit) {
 @Composable
 private fun TimeResult(ui: CoachUi, time: RideTime, onUse: (RideTime) -> Unit, onPace: () -> Unit) {
     val start = ui.settings.startTime
-    Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
+    InfoCard {
         BodyText("COT yang disarankan")
-        Text(formatMinutes(time.targetMin), style = MaterialTheme.typography.displayMedium)
+        Text(formatMinutes(time.targetMin), style = MaterialTheme.typography.headlineSmall)
         Text("Perkiraan finis dalam ${formatMinutes(time.expectedMin)}.", style = MaterialTheme.typography.titleMedium)
         if (time.targetMin <= CarbCalculator.MAX_DURATION_MIN) {
             BodyText(
@@ -184,20 +182,13 @@ private fun TimeResult(ui: CoachUi, time: RideTime, onUse: (RideTime) -> Unit, o
 @Composable
 private fun LimitBlock(time: RideTime, limitMin: Int, title: String) {
     val limit = TimeTarget.check(time, limitMin)
-    val (background, foreground) = cotColors(limit.status)
-    Surface(Modifier.fillMaxWidth(), color = background, contentColor = foreground, shape = MaterialTheme.shapes.large) {
-        Column(Modifier.padding(Jarak.m)) {
-            Text(limit.status.label, style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "$title. Butuh rata-rata ${formatNumber((limit.neededKmh * 10).roundToInt() / 10.0)} km/jam, termasuk berhenti.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            if (limit.status == CotStatus.TIDAK_MUAT) {
-                Text(
-                    "Perkiraanmu lewat ${formatMinutes(time.expectedMin - limitMin)} dari batas.",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
+    StatusCard(
+        limit.status.nada,
+        limit.status.label,
+        detail = "$title. Butuh rata-rata ${formatNumber((limit.neededKmh * 10).roundToInt() / 10.0)} km/jam, termasuk berhenti.",
+    ) {
+        if (limit.status == CotStatus.TIDAK_MUAT) {
+            BodyText("Perkiraanmu lewat ${formatMinutes(time.expectedMin - limitMin)} dari batas.")
         }
     }
 }
@@ -208,9 +199,9 @@ private fun AdviceList(ui: CoachUi) {
     if (ui.advice.isEmpty()) BodyText("Dari data yang ada, tidak ada yang perlu dibenahi. Lanjutkan pola sekarang.")
     ui.advice.forEach { advice ->
         val text = advice.text(ui.settings)
-        Column(Modifier.semantics(mergeDescendants = true) {}) {
+        InfoCard(Modifier.semantics(mergeDescendants = true) {}) {
             Text(text.title, style = MaterialTheme.typography.titleMedium)
-            Text(text.detail, style = MaterialTheme.typography.bodyLarge)
+            BodyText(text.detail)
         }
     }
     if (ui.nextMaxKm != null && ui.advice.none { it is Advice.Comeback || it is Advice.Spike || it is Advice.NeedRides }) {
@@ -223,7 +214,7 @@ private fun GoalPlan(ui: CoachUi, onPickDate: () -> Unit) {
     val date = ui.settings.goalDate
     val km = ui.form.km
     SectionTitle("Menuju event")
-    LinkRow("Tanggal event", date?.let(::formatShortDate) ?: "Isi untuk melihat target ride tiap minggu", onPickDate)
+    GroupCard { LinkRow("Tanggal event", date?.let(::formatShortDate) ?: "Isi untuk melihat target ride tiap minggu", onPickDate) }
     if (date == null) return
     val plan = km?.let { LongRide.buildUp(it, date, ui.rides, ui.today) }
     when {
@@ -231,10 +222,11 @@ private fun GoalPlan(ui: CoachUi, onPickDate: () -> Unit) {
         km == null -> BodyText("Isi jaraknya dulu di atas.")
         plan == null -> BodyText("Belum ada ride berjarak dalam 90 hari terakhir sebagai titik awal. Mulai dari ride pendek, lalu isi jaraknya di Riwayat.")
         else -> {
-            Text(plan.summary(km), style = MaterialTheme.typography.bodyLarge)
-            Column(verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
-                plan.weeks.take(SHOWN_WEEKS).forEach { week ->
-                    Column(Modifier.semantics(mergeDescendants = true) {}) {
+            BodyText(plan.summary(km))
+            GroupCard {
+                plan.weeks.take(SHOWN_WEEKS).forEachIndexed { i, week ->
+                    if (i > 0) RowDivider()
+                    Column(Modifier.padding(horizontal = Jarak.m, vertical = Jarak.sm).semantics(mergeDescendants = true) {}) {
                         Text(week.label, style = MaterialTheme.typography.titleMedium)
                         BodyText("Mulai ${formatShortDate(week.monday)}")
                     }
@@ -250,16 +242,16 @@ private fun GoalPlan(ui: CoachUi, onPickDate: () -> Unit) {
 private fun Ladder(times: List<RideTime>) {
     SectionTitle("COT untuk jarak lain")
     BodyText("Untuk rute datar.")
-    Column {
-        times.forEach { time ->
-            Column(Modifier.padding(vertical = Jarak.s).semantics(mergeDescendants = true) {}) {
+    GroupCard {
+        times.forEachIndexed { i, time ->
+            if (i > 0) RowDivider()
+            Column(Modifier.padding(horizontal = Jarak.m, vertical = Jarak.sm).semantics(mergeDescendants = true) {}) {
                 Row(Modifier.fillMaxWidth()) {
                     Text("${formatNumber(time.km)} km", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     Text(formatMinutes(time.targetMin), style = MaterialTheme.typography.titleMedium)
                 }
                 BodyText("Perkiraan ${formatMinutes(time.expectedMin)}")
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
@@ -289,24 +281,26 @@ private fun DateDialog(initial: LocalDate?, today: LocalDate, onConfirm: (LocalD
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = { picked?.let { onConfirm(LocalDate.ofEpochDay(it / DAY_MS)) } }, enabled = picked != null) { Text("Simpan tanggal") }
+            TextAction("Simpan tanggal", { picked?.let { onConfirm(LocalDate.ofEpochDay(it / DAY_MS)) } }, enabled = picked != null)
         },
         dismissButton = {
-            if (initial != null) TextButton(onClick = { onConfirm(null) }) { Text("Hapus tanggal") }
-            else TextButton(onClick = onDismiss) { Text("Batal") }
+            if (initial != null) TextAction("Hapus tanggal", { onConfirm(null) })
+            else TextAction("Batal", onDismiss)
         },
     ) {
         // Judul bawaan terpotong di layar HP, jadi diganti yang lebih kecil
-        DatePicker(
-            picker,
-            Modifier.verticalScroll(rememberScrollState()),
-            headline = {
-                Text(
-                    picked?.let { formatShortDate(LocalDate.ofEpochDay(it / DAY_MS)) } ?: "Belum dipilih",
-                    Modifier.padding(start = Jarak.l, bottom = Jarak.m),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            },
-        )
+        KontrolNetral {
+            DatePicker(
+                picker,
+                Modifier.verticalScroll(rememberScrollState()),
+                headline = {
+                    Text(
+                        picked?.let { formatShortDate(LocalDate.ofEpochDay(it / DAY_MS)) } ?: "Belum dipilih",
+                        Modifier.padding(start = Jarak.l, bottom = Jarak.m),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+            )
+        }
     }
 }

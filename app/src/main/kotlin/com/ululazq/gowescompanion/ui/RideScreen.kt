@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.AppContainer
+import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.domain.Pacing
 import com.ululazq.gowescompanion.domain.PrayerCot
@@ -144,11 +144,7 @@ private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () ->
     }
 
     if (!rememberSystemStatus().notifications) {
-        Text(
-            "Notifikasi mati. Pengingat tidak sampai ke band.",
-            style = type.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
-        )
+        StatusText(Nada.PERINGATAN, "Notifikasi mati. Pengingat tidak sampai ke band.", style = type.titleMedium)
         SecondaryButton("Nyalakan notifikasi", onClick = context::openNotificationSettings)
     }
 
@@ -157,6 +153,7 @@ private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () ->
         "Sudah makan",
         onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onAte() },
         minHeight = 128.dp,
+        style = type.headlineMedium,
     )
 
     Row(
@@ -169,7 +166,7 @@ private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () ->
             if (drinkAt == null) {
                 Text("Pengingat minum mati", style = type.bodyLarge, color = muted)
             } else if (ride.drink.pendingSince != null) {
-                Text("Minum sekarang", style = type.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                StatusText(Nada.PERINGATAN, "Minum sekarang", style = type.titleLarge)
                 Text("Berikutnya ${formatCountdown(drinkAt - now)}", style = type.bodyLarge, color = muted)
             } else {
                 Text("Minum berikutnya", style = type.bodyLarge, color = muted)
@@ -196,7 +193,7 @@ private fun RideEnd(ride: Ride, gps: GpsUi, now: Long, onFinish: () -> Unit) {
         val start = remember(ride.startedAt) { Instant.ofEpochMilli(ride.startedAt).atZone(ZoneId.systemDefault()).toLocalTime() }
         Column {
             SectionTitle("Target per titik")
-            PaceRows(points, start, doneKm = gps.totals?.distanceKm?.takeIf { gps.on })
+            PaceRows(points, start, Modifier.padding(top = Jarak.s), doneKm = gps.totals?.distanceKm?.takeIf { gps.on })
         }
     }
 }
@@ -212,18 +209,12 @@ private fun EatBlock(eat: ReminderTimer, now: Long) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
         if (eat.pendingSince != null) {
-            Surface(
-                Modifier.fillMaxWidth().padding(bottom = Jarak.s),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Text(
-                    RideEngine.eatMessages[eat.turn % RideEngine.eatMessages.size],
-                    Modifier.padding(Jarak.m),
-                    style = type.headlineMedium,
-                )
-            }
+            StatusCard(
+                Nada.PERINGATAN,
+                RideEngine.eatMessages[eat.turn % RideEngine.eatMessages.size],
+                Modifier.padding(bottom = Jarak.s),
+                icon = R.drawable.ic_lunch_dining,
+            )
         }
         Text("Makan berikutnya", style = type.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
@@ -242,11 +233,12 @@ private fun EatBlock(eat: ReminderTimer, now: Long) {
 private fun CotLine(limitAt: Long, now: Long) {
     val turnBackAt = limitAt - PrayerCot.WARN_BEFORE_MIN * 60_000L
     val late = now >= turnBackAt
-    Text(
-        if (late) "Mulai arah pulang. Finis paling lambat ${formatClock(limitAt)}."
-        else "Arah pulang jam ${formatClock(turnBackAt)}, finis paling lambat ${formatClock(limitAt)}.",
-        style = MaterialTheme.typography.titleSmall,
-        color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    val style = MaterialTheme.typography.titleMedium
+    if (late) StatusText(Nada.PERINGATAN, "Mulai arah pulang. Finis paling lambat ${formatClock(limitAt)}.", style = style)
+    else Text(
+        "Arah pulang jam ${formatClock(turnBackAt)}, finis paling lambat ${formatClock(limitAt)}.",
+        style = style,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 

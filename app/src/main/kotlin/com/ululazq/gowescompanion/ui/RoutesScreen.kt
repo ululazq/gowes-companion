@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -97,10 +96,10 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
                 if (routes.isEmpty()) {
                     BodyText("Belum ada rute tersimpan.")
                 } else {
-                    Column {
-                        routes.forEach { route ->
+                    GroupCard {
+                        routes.forEachIndexed { i, route ->
+                            if (i > 0) RowDivider()
                             LinkRow(route.name, routeDetail(route), { onOpen(route.id) })
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }
@@ -116,12 +115,7 @@ const val CANNOT_OPEN_FILE = "File itu tidak bisa dibuka. Salin dulu ke penyimpa
 
 @Composable
 fun ErrorText(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.error,
-    )
+    StatusText(Nada.BAHAYA, text, modifier.semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.typography.titleMedium)
 }
 
 private fun routeDetail(route: SavedRoute) = listOfNotNull(
@@ -195,9 +189,9 @@ private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) ->
     val points = remember(route.points) { RouteMath.decode(route.points) }
     val km = formatNumber(route.distanceKm)
     val minutes = CarbCalculator.plannedMinutes(null, route.distanceKm, speedKmh)
-    Column {
-        Text(route.name, style = MaterialTheme.typography.titleLarge)
-        Text("$km km", style = MaterialTheme.typography.displayMedium)
+    InfoCard {
+        Text(route.name, style = MaterialTheme.typography.titleMedium)
+        Text("$km km", style = MaterialTheme.typography.headlineSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Jarak.xl), verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
             Stat("Total tanjakan", route.gainM?.let { "$it m" } ?: "Tidak ada data")
             Stat("Titik tertinggi", route.highestM?.let { "$it m" } ?: "Tidak ada data")
@@ -217,6 +211,6 @@ private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) ->
 private fun Stat(label: String, value: String) {
     Column {
         BodyText(label)
-        Text(value, style = MaterialTheme.typography.headlineSmall)
+        Text(value, style = MaterialTheme.typography.titleMedium)
     }
 }
