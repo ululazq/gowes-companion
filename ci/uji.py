@@ -284,7 +284,7 @@ elif PART == "ride":
     x, y = center(n[-1]); sh(f"input tap {x} {y}"); time.sleep(3)
     shot("19-ringkasan"); see("Makan 2 kali, minum 0 kali"); see("Pengingat diabaikan")
     check("notifikasi pengingat dibersihkan", not any(c in ("makan", "minum", "cot", "sesi") for c, _ in notifs())); print(notifs())
-    tap("Belum selesai, lanjutkan ride"); time.sleep(2); see("Makan lagi", "lanjutkan ride kembali ke layar ride"); check("sesi hidup lagi", wait_notif("sesi", "Ride berjalan"))
+    tap("Belum selesai, lanjutkan ride"); time.sleep(2); see("Durasi", "lanjutkan ride kembali ke layar ride", exact=True); check("sesi hidup lagi", wait_notif("sesi", "Ride berjalan"))
     tap("Selesai"); n = [n for n in nodes() if n.get("text") == "Selesai ride"]; x, y = center(n[-1]); sh(f"input tap {x} {y}"); time.sleep(3)
     tap("Jarak", scroll=True); sh("input text '58,29'"); hide_keyboard(); time.sleep(1); shot("20-isi-log"); tap("Simpan log", scroll=True); ke("Riwayat"); see("58,29 km"); shot("21-riwayat")
 elif PART == "pengaturan":
@@ -434,7 +434,7 @@ elif PART == "capek":
     grant(); restart(); push("latihan.csv", effort_csv()); ke("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("latihan.csv"); see("Impor 4 ride?"); tap("Impor"); time.sleep(1); see("4 ride ditambahkan", "hasil impor terlihat walau layar tergulir ke bawah"); shot("b0-hasil-impor"); back()
     shot("b1-riwayat"); last_button("80 km"); see("8 dari 10, berat", "nilai capek dari CSV tampil di ringkasan"); buka("Pelatih"); time.sleep(1)
     see("Ambil beberapa hari santai", "3 ride terakhir bernilai 7 ke atas", scroll=True); see("Kram berulang", scroll=True); see("Muncul di 2 dari 4 ride yang kamu nilai"); see("Semuanya di ride 4 jam ke atas"); shot("b2-saran")
-    see("Lemas mendadak berulang", scroll=True); see("kurang dari 1,5 item per jam", "lemas dihubungkan dengan makan yang kurang"); see("3 dari 4 ride dalam 4 minggu terakhir tergolong berat", "tanpa HR, nilai capek dipakai", scroll=True); shot("b3-saran"); back()
+    see("Lemas mendadak berulang", scroll=True); see("kurang dari 1,5 item per jam", "lemas dihubungkan dengan makan yang kurang", scroll=True); see("3 dari 4 ride dalam 4 minggu terakhir tergolong berat", "tanpa HR, nilai capek dipakai", scroll=True); shot("b3-saran"); back()
     ke("Hari Ini"); tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(3); forward(12); tap("Selesai"); last_button("Selesai ride"); time.sleep(2)
     see("Seberapa capek?"); see("1 sangat ringan"); shot("b4-kosong"); tap("8 dari 10, berat"); see("8 dari 10, berat", "keterangan nilai muncul"); tap("Kram", scroll=True); tap("Pusing", scroll=True); shot("b5-terisi")
     tap("Simpan log", scroll=True); ke("Riwayat"); time.sleep(1); shot("b6-riwayat"); see("Gowes pagi", "ride tanpa nama dinamai dari jamnya")
