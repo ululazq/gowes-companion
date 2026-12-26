@@ -1,11 +1,13 @@
 package com.ululazq.gowescompanion.data
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import btools.router.FormatJson
 import btools.router.RoutingContext
 import btools.router.RoutingEngine
 import btools.router.RoutingParamCollector
+import com.ululazq.gowescompanion.domain.Bearing
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.LoopDirection
 import com.ululazq.gowescompanion.domain.LoopSearch
@@ -31,6 +33,9 @@ sealed interface RouteResult {
 
     /** Salah satu titiknya tidak dekat jalan mana pun yang boleh dilewati sepeda. */
     data object FarFromRoad : RouteResult
+
+    /** Titik nomor [index] ada di area yang tidak tersambung ke jalan umum. */
+    data class Isolated(val index: Int) : RouteResult
     data object NoRoad : RouteResult
 }
 
@@ -46,15 +51,36 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
         return mutex.withLock {
             // Taman atau stasiun bisa hanya tersambung lewat tangga, jadi tangga boleh kalau tidak ada jalan lain
             calculate(points, quiet, heading, stairs = false).takeIf { it is RouteResult.Found }
-                ?: calculate(points, quiet, heading, stairs = true)
+                ?: calculate(points, quiet, heading, stairs = true).let { result ->
+                    // Di tengah ride titik awalnya posisi HP yang sebenarnya, jadi tidak digeser
+                    if (heading == null) result.orMoved(points) { calculate(it, quiet, null, stairs = false) } else result
+                }
         }
+    }
+
+    /** Menggeser titik yang terisolasi sampai 200 m, karena jalan umum terdekat biasanya di sebelahnya. */
+    private suspend fun RouteResult.orMoved(points: List<GeoPoint>, route: suspend (List<GeoPoint>) -> RouteResult): RouteResult {
+        var at = points
+        var last = this
+        repeat(points.size) {
+            val from = at[(last as? RouteResult.Isolated ?: return last).index]
+            val tries = MOVES_M.flatMap { meters -> MOVES_DEG.map { Bearing.move(from, meters, it) } }
+            // Rute memutar memakai titik yang sama untuk awal dan akhir
+            val (moved, result) = tries.firstNotNullOfOrNull { to ->
+                val moved = at.map { if (it == from) to else it }
+                route(moved).takeIf { it is RouteResult.Found || it is RouteResult.Isolated && moved[it.index] != to }?.let { moved to it }
+            } ?: return last
+            at = moved
+            last = result
+        }
+        return last
     }
 
     /** Berangkat lewat [points], lalu pulang ke titik pertama lewat jalan lain kalau ada. */
     suspend fun returnTrip(points: List<GeoPoint>, quiet: Boolean): RouteResult {
         val out = route(points, quiet)
         if (out !is RouteResult.Found) return out
-        val home = listOf(points.last(), points.first())
+        val home = listOf(out.path.points.last(), out.path.points.first())
         val back = mutex.withLock { calculate(home, quiet, null, stairs = false, other = true) }
         return if (back is RouteResult.Found) RouteResult.Found(out.path + back.path)
         else when (val same = route(home, quiet)) {
@@ -74,7 +100,7 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
                 if (needed.isEmpty()) needed = missing
                 return@run null
             }
-            val result = mutex.withLock { calculate(stops, quiet, null, stairs = false) }
+            val result = mutex.withLock { calculate(stops, quiet, null, stairs = false).orMoved(stops) { calculate(it, quiet, null, stairs = false) } }
             if (result is RouteResult.FarFromRoad) far = true
             (result as? RouteResult.Found)?.path
         }
@@ -104,6 +130,7 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
         }
         val stops = RoutingParamCollector().getWayPointList(points.joinToString("|", transform = ::text))
         val engine = withContext(Dispatchers.Default) { RoutingEngine(null, null, roads.dir, stops, rc, 0).apply { quite = true } }
+        val started = SystemClock.elapsedRealtime()
         val running = async(Dispatchers.Default) { engine.doRun(MAX_MS) }
         try {
             running.await()
@@ -111,6 +138,7 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
             engine.terminate()
             throw e
         }
+        val took = SystemClock.elapsedRealtime() - started
         val error = engine.errorMessage
         if (error != null) Log.w("RoadRouter", error)
         when {
@@ -119,7 +147,12 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
             } catch (_: JSONException) {
                 RouteResult.NoRoad
             }
-            "not mapped" in error || "island" in error -> RouteResult.FarFromRoad
+            "not mapped" in error -> RouteResult.FarFromRoad
+            // Area terisolasi cepat habis dijelajahi. Kalau lama, sebabnya lain dan menggeser titik percuma.
+            took > ISOLATED_MS -> RouteResult.NoRoad
+            // Ruas nomor n berakhir di titik n + 1
+            "target island" in error -> RouteResult.Isolated((error.substringAfterLast(' ').toIntOrNull() ?: 0) + 1)
+            "no track found" in error -> RouteResult.Isolated(0)
             else -> RouteResult.NoRoad
         }
     }
@@ -139,6 +172,9 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
 
     private companion object {
         const val ASSETS = "brouter"
+        const val ISOLATED_MS = 15_000L
+        val MOVES_M = listOf(100.0, 200.0)
+        val MOVES_DEG = listOf(0.0, 90.0, 180.0, 270.0)
         /** Rute ratusan km di HP lama bisa beberapa menit. User bisa membatalkannya kapan saja. */
         const val MAX_MS = 600_000L
     }

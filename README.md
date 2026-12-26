@@ -318,6 +318,7 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Kunci tanda tangan tetap di GitHub Secrets | Android hanya menerima pembaruan yang ditandatangani kunci yang sama. |
 | Tes tombol musik memutar suara hening | Android memberikan tombol musik ke app yang terakhir memutar suara. Hanya menyala selama halaman tesnya dipakai. |
 | Tangga hanya dipakai kalau tidak ada jalan lain | Di data peta, sebagian taman dan stasiun hanya tersambung lewat tangga. Kalau tangga dilarang sama sekali, rute dari sana tidak bisa dibuat. |
+| Titik di gang buntu atau kompleks tertutup digeser sampai 200 m | Dari 1.000 lebih titik acak di Jakarta, sekitar 1 dari 50 tidak tersambung ke jalan umum. Di luar kompleks tertutup, jalan umumnya biasanya cuma 50 sampai 100 m di sebelahnya. |
 | BRouter untuk menghitung rute | Dibuat untuk sepeda, menghitung di HP tanpa internet, dan lisensinya MIT. Tidak ada di Maven, jadi JAR rilis 1.7.11 disimpan di `app/libs`. |
 | MapLibre dan OpenFreeMap untuk peta | Gratis tanpa akun dan tanpa API key. |
 | Peta offline dibuat sendiri, lalu disimpan di Releases | OpenFreeMap hanya mengizinkan unduhan kecil. Releases gratis, dan unduhannya bisa disambung. |

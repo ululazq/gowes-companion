@@ -256,7 +256,7 @@ private fun FollowRoute(route: SavedRoute, chosen: Boolean, onFollow: () -> Unit
         PrimaryButton("Ikuti rute ini", { gps.set(true) })
         if (gps.denied) GpsDenied()
     }
-    MoreInfo("Ada $turns petunjuk belok") {
+    MoreInfo(if (turns == 0) "Tidak ada belokan" else "Ada $turns petunjuk belok") {
         BodyText(
             when {
                 route.rejoin -> "Belokannya dari data jalan OpenStreetMap. Kalau kamu keluar rute, app mencari jalan kembali ke rute ini."
