@@ -62,7 +62,7 @@ Mulai versi 0.4.1, cukup unduh APK baru lalu pasang di atas versi lama. Semua da
 
 Mulai versi 0.5.0 ada cadangan lengkap dalam satu file.
 
-1. Buka **Riwayat > Ekspor/impor**, tekan **Simpan cadangan**, lalu pindahkan file JSON-nya ke luar HP, misalnya ke laptop.
+1. Buka **Lainnya > Cadangan**, tekan **Simpan cadangan**, lalu pindahkan file JSON-nya ke luar HP, misalnya ke laptop.
 2. Pasang app di HP baru, buka layar yang sama, lalu tekan **Pulihkan dari cadangan**.
 
 Memulihkan berarti **mengganti semua data** yang ada di app, bukan menambahkan. Kalau hanya mau menambah ride, pakai CSV. File cadangan berisi jalur ride, termasuk titik start di dekat rumah, jadi jangan dibagikan. App tidak membuat cadangan sendiri.
@@ -95,15 +95,24 @@ App ini tidak terhubung langsung ke band. Huawei Health yang meneruskan notifika
 2. Masuk ke **Perangkat**, pilih **Band 11 Pro**.
 3. Buka **Notifikasi**, nyalakan sakelar utamanya.
 4. Cari **Gowes Companion**, lalu aktifkan. Kalau belum ada di daftar, kirim tes sekali dulu.
-5. Di Gowes Companion, buka **Pengaturan > Notifikasi ke Huawei Band**, tekan **Tes notifikasi ke band**, lalu kunci HP.
+5. Di Gowes Companion, buka **Lainnya > Huawei Band**, tekan **Tes notifikasi ke band**, lalu kunci HP.
 
 Tes makan muncul setelah 5 detik, lalu tes minum 5 detik kemudian. Lakukan ini sebelum ride pertama. Nama menu bisa sedikit berbeda tergantung versi Huawei Health.
+
+### Tes jawab dari band
+
+Halaman ini mencari tahu apakah "Sudah makan" dan "Sudah minum" bisa dijawab dari band. Hasilnya belum diketahui, karena belum dicoba di Band 11 Pro asli. Tes ini tidak mengubah data ride.
+
+1. Buka **Lainnya > Huawei Band > Tes jawab dari band**.
+2. Tekan **Mulai**, buka layar musik di band, lalu tekan lagu berikutnya dan sebelumnya. Halaman di HP dibiarkan terbuka.
+3. Tekan **Kirim**, kunci HP, lalu buka dua notifikasinya di band. Tekan tombol atau balasan cepat kalau ada.
+4. Lihat daftar **Yang diterima app**. Kalau tekanan dari band muncul di sana, cara itu bisa dipakai saat ride.
 
 ## Matikan hemat baterai
 
 HP bisa menghentikan app di tengah ride demi menghemat baterai.
 
-1. Di Gowes Companion, buka **Pengaturan**, gulir ke **Izin HP**.
+1. Di Gowes Companion, buka **Lainnya > Pengaturan**, cari bagian **Izin HP**. Selama masih ada yang kurang, bagian ini paling atas.
 2. Tekan **Matikan hemat baterai**, lalu pilih **Izinkan**.
 3. Kalau yang terbuka daftar aplikasi, cari Gowes Companion dan pilih **Jangan optimalkan** atau **Tidak dibatasi**.
 4. Di Xiaomi, Oppo, Vivo, Realme, dan Huawei, nyalakan juga **Mulai otomatis** untuk app ini di pengaturan aplikasi.
@@ -111,10 +120,10 @@ HP bisa menghentikan app di tengah ride demi menghemat baterai.
 ## Tes manual 5 menit
 
 1. Pasang APK, buka app dengan internet menyala, dan pastikan putusan AQI muncul di layar Hari Ini. Ganti lokasinya kalau bukan Jakarta.
-2. Di Pengaturan, izinkan notifikasi dan matikan hemat baterai.
-3. Setel interval minum ke 5 menit, tekan **Tes notifikasi ke band**, kunci HP, dan rasakan getar di band.
+2. Di Lainnya > Pengaturan, izinkan notifikasi dan matikan hemat baterai.
+3. Setel interval minum ke 5 menit, buka **Lainnya > Huawei Band**, tekan **Tes notifikasi ke band**, kunci HP, dan rasakan getar di band.
 4. Tekan **Mulai Ride**, geser app dari daftar aplikasi terakhir, lalu kunci HP. Tunggu sampai pengingat minum muncul di band.
-5. Tekan **Sudah minum** di notifikasi, buka app, tekan **Selesai ride**, dan cek ringkasannya.
+5. Tekan **Sudah minum** di notifikasi, buka app, tekan **Selesai** di kanan atas, dan cek ringkasannya.
 
 Kembalikan interval minum ke 15 menit setelah selesai.
 
@@ -132,20 +141,20 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 
 ### Ditambahkan setelah MVP
 
-- **Rute GPX.** Hari Ini > Rute. Menampilkan jarak, total tanjakan, titik tertinggi, dan bentuk rute. Jaraknya bisa langsung dipakai untuk hitungan bekal.
-- **Perawatan sepeda.** Hari Ini > Perawatan sepeda. Jadwal lumasi rantai, cek rem, servis, ganti rantai, dan ganti ban, dihitung dari km di log ride. Yang sudah waktunya muncul merah di layar Hari Ini.
+- **Rute GPX.** Tab Rute. Menampilkan jarak, total tanjakan, titik tertinggi, dan bentuk rute. Jaraknya bisa langsung dipakai untuk hitungan bekal.
+- **Perawatan sepeda.** Lainnya > Perawatan sepeda. Jadwal lumasi rantai, cek rem, servis, ganti rantai, dan ganti ban, dihitung dari km di log ride. Kalau ada yang sudah waktunya, tab Lainnya diberi tanda.
 - **Ekspor dan impor.** Riwayat > Ekspor/impor. Log ride keluar sebagai CSV dan bisa dimasukkan lagi.
 - **Impor riwayat Strava.** Lewat file arsip dari Strava, bukan lewat akun. Caranya tertulis di layar yang sama.
 - **Widget layar utama.** Putusan AQI hari ini dan tombol Mulai Ride. Tekan lama layar utama HP, pilih Widget, cari Gowes Companion.
 - **AQI dan cuaca otomatis.** Diambil dari Open-Meteo saat app dibuka dan tiap sekitar 3 jam. Putusannya memakai kondisi terburuk selama jam ride, dari jam start sampai perkiraan finis. Angka yang diisi manual selalu menang.
 - **Jam sholat otomatis.** Dihitung di HP dengan kriteria Kemenag, jadi tidak pernah butuh internet. COT memakai sholat pertama setelah jam start.
-- **Pelatih.** Hari Ini > Pelatih. Isi jarak, lalu app menghitung COT yang disarankan dari kecepatan ride-mu sendiri, membandingkannya dengan COT panitia atau batas audax, memberi saran latihan dari log ride, dan menyusun target ride mingguan menuju event. Semuanya aturan tetap di HP, tanpa AI dan tanpa internet. Aturan dan sumbernya ada di [docs/PELATIH.md](docs/PELATIH.md).
-- **Jam start terbaik.** Hari Ini > Jam start. Membandingkan start 04.30 sampai 08.00 dan 15.00 sampai 16.00 untuk hari ini dan besok, lalu menyebut jam yang paling pas dan jam yang sebaiknya dihindari beserta alasannya.
+- **Pelatih.** Lainnya > Pelatih. Isi jarak, lalu app menghitung COT yang disarankan dari kecepatan ride-mu sendiri, membandingkannya dengan COT panitia atau batas audax, memberi saran latihan dari log ride, dan menyusun target ride mingguan menuju event. Semuanya aturan tetap di HP, tanpa AI dan tanpa internet. Aturan dan sumbernya ada di [docs/PELATIH.md](docs/PELATIH.md).
+- **Jam start terbaik.** Hari Ini, ketuk Start. Membandingkan start 04.30 sampai 08.00 dan 15.00 sampai 16.00 untuk hari ini dan besok, lalu menyebut jam yang paling pas dan jam yang sebaiknya dihindari beserta alasannya.
 - **Target waktu per titik.** Di Pelatih atau di detail rute. Jaraknya dipotong tiap 5 sampai 50 km, dengan jam perkiraan, jam paling lambat, dan istirahat. Kalau rutenya dari GPX, ruas menanjak mendapat waktu lebih banyak. Tidak butuh GPS.
 - **GPS saat ride.** Bawaannya mati. Nyalakan dari layar ride atau Pengaturan. App mencatat jarak dan kecepatan, memperkirakan jam sampai di titik berikutnya dan di finis, lalu memberi notifikasi sekali kalau kamu bakal telat. Jaraknya masuk sendiri ke log kalau rekamannya utuh.
 - **Nilai capek.** Setelah ride, isi angka 1 sampai 10 dan keluhan seperti kram atau pusing. Pelatih memakainya untuk mencari pola.
-- **Cadangan lengkap.** Riwayat > Ekspor/impor. Ride, jalur GPS, checklist, rute, perawatan, dan pengaturan dalam satu file.
-- **Lokasi.** Pengaturan > Lokasi. Bawaannya Jakarta, bisa diganti ke kota atau kecamatan lain di Indonesia.
+- **Cadangan lengkap.** Lainnya > Cadangan. Ride, jalur GPS, checklist, rute, perawatan, dan pengaturan dalam satu file.
+- **Lokasi.** Lainnya > Pengaturan > Lokasi. Bawaannya Jakarta, bisa diganti ke kota atau kecamatan lain di Indonesia.
 
 ## Internet dan privasi
 
@@ -153,7 +162,7 @@ App hanya menghubungi Open-Meteo. Yang dikirim adalah koordinat kota yang dipili
 
 Izin lokasi baru diminta saat GPS dinyalakan pertama kali, dan hanya dipakai selama ride berjalan. Tanpa izin itu fitur lain tetap jalan.
 
-Untuk mematikannya: **Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
+Untuk mematikannya: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
 
 Data cuaca dari [Open-Meteo.com](https://open-meteo.com/), lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AQI dari model CAMS (Copernicus Atmosphere Monitoring Service). Paket gratisnya untuk pemakaian nonkomersial.
 
@@ -210,9 +219,10 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | `LocationManager` bawaan, bukan layanan Google | Tetap jalan di HP tanpa Google Play, dan tidak menambah library. |
 | Cadangan JSON menyalin tabel apa adanya | Kolom baru ikut sendiri. Saat dipulihkan, semua isinya dibaca dulu, dan kalau ada yang rusak tidak ada data yang berubah. |
 | Kunci tanda tangan tetap di GitHub Secrets | Android hanya menerima pembaruan yang ditandatangani kunci yang sama. |
+| Tes tombol musik memutar suara hening | Android memberikan tombol musik ke app yang terakhir memutar suara. Hanya menyala selama halaman tesnya dipakai. |
 | Tanpa Hilt | Satu modul dan sedikit objek. `AppContainer` cukup. |
 | AGP 9.5.3, Gradle 9.6.0, Kotlin 2.3.21, SDK 37 | Versi stabil yang kompatibel satu sama lain per Desember 2026. |
 
 Struktur kode: `domain/` berisi logika murni dan diuji unit test, `data/` berisi Room dan DataStore, `ride/` berisi service, alarm, dan notifikasi, `ui/` berisi layar Compose. Arah desain ada di `DESIGN.md`.
 
-Font Barlow memakai lisensi SIL OFL 1.1 (`licenses/Barlow-OFL.txt`). Ikon dari Material Icons, lisensi Apache 2.0.
+Font Barlow memakai lisensi SIL OFL 1.1 (`licenses/Barlow-OFL.txt`). Sebagian ikon dari Material Icons, lisensi Apache 2.0.

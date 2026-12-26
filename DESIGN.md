@@ -4,7 +4,14 @@ Design Read: aplikasi alat bantu untuk satu pesepeda endurance, dibaca sekilas s
 
 Dial: ENERGY 1 / RHYTHM 2 / MOTION 1
 
-Arah ini dari brief pemilik app: kalem dan menyatu, tapi tetap terbaca sekilas. Bukan jadi kecil-kecil seperti aplikasi kantoran.
+Arah ini dari brief pemilik app: kalem dan menyatu, tapi tetap terbaca sekilas. Bukan jadi kecil-kecil seperti aplikasi kantoran. Sesederhana Strava, Huawei Health, atau Komoot dalam cara menyajikan isi, bukan dalam rupa.
+
+## Isi layar
+
+- Satu layar menjawab satu pertanyaan. Hari Ini: boleh gowes atau tidak. Ride: kapan makan lagi.
+- Yang tampil lebih dulu angka besar dengan label kecil, bukan kalimat.
+- Penjelasan ada di layar berikutnya, atau di baris yang terbuka saat diketuk (`MoreInfo`).
+- Empat tab: Hari Ini, Rute, Riwayat, Lainnya. Tiap layar lain punya tombol kembali.
 
 ## Warna
 
@@ -45,7 +52,11 @@ Teks di tombol utama 9,9.
 | `outline` hanya untuk garis pemisah | Kontrasnya di bawah 1,6:1. Tepi tombol dan kotak isian memakai `onSurfaceVariant` supaya kelihatan di luar ruangan. |
 | Sakelar, centang, dan pilihan berwarna netral | Hijau disimpan untuk aksi utama, tab aktif, dan status aman. |
 | Baris dikelompokkan dalam kartu | Baris yang berhubungan terbaca sebagai satu kelompok, dan seluruh lebar kartu bisa ditekan. |
-| Garis putus-putus (MarkaBar) | Garis marka jalan yang habis dimakan waktu. Dipakai untuk hitung mundur makan, kemajuan checklist, jatah makan, dan umur komponen. |
+| Garis putus-putus (MarkaBar) | Garis marka jalan. Dipakai untuk kemajuan checklist, jatah makan, dan umur komponen. |
+| Cincin di layar ride | Sisa waktu makan terbaca dari ujung mata tanpa membaca angkanya. Saat waktunya makan, cincin penuh, warnanya kuning tua, dan tulisannya berganti. |
+| Tombol "Sudah makan" dan "Sudah minum" menempel di bawah | Selalu di tempat yang sama, jadi bisa ditekan tanpa mencari. "Selesai" dipindah ke atas supaya tidak tertekan. |
+| Bentuk jalur di kartu rute dan ride | Rute lebih cepat dikenali dari bentuknya daripada dari namanya. |
+| Batang km per hari berwarna netral | Datanya cukup dibaca dari tinggi batang. Hijau disimpan untuk aksi. |
 | Garis rute putih, start bulat, finis kotak | Bedanya start dan finis terbaca dari bentuk, bukan warna. |
 | Font Barlow, angka selebar sama | Bentuk hurufnya terinspirasi rambu jalan. Angka tidak bergeser saat berubah. |
 | Tanpa animasi hias | Layar dibaca sekilas sambil jalan. |
@@ -60,11 +71,13 @@ Skala Material 3 di `ui/theme/Type.kt`.
 | Judul layar | `headlineSmall` 24 sp, SemiBold |
 | Judul kartu dan baris | `titleMedium` 16 sp, SemiBold |
 | Penjelasan | `bodyMedium` 14 sp, tinggi baris 1,4 |
-| Angka penting | `headlineSmall` atau `titleMedium` |
+| Angka utama | `headlineMedium` 28 sp, Bold, satuannya 0,58 kali lebih kecil |
+| Angka di kartu daftar | `titleLarge` 22 sp, Bold |
+| Total minggu ini | `displayMedium` 45 sp, Bold |
 | Tombol utama | `titleMedium` 16 sp, Bold |
 | Navigasi bawah | `labelMedium` 12 sp |
 
-Pengecualian: hitung mundur makan di layar ride 96 sp dan tombol "Sudah makan" setinggi 128 dp dengan `headlineMedium`. Keduanya dibaca dan ditekan sambil bersepeda.
+Pengecualian: hitung mundur makan di layar ride sampai 96 sp, mengecil sendiri mengikuti cincinnya, dan tombol "Sudah makan" setinggi 112 dp (72 dp di layar pendek). Keduanya dibaca dan ditekan sambil bersepeda.
 
 ## Ukuran
 
@@ -72,6 +85,6 @@ Tepi layar 16 dp, jarak antarkartu 12 dp, isi kartu 16 dp, sudut kartu dan tombo
 
 ## Ikon
 
-Ikon dari Material Icons (Apache 2.0), 24 dp, dipilih karena maknanya: sepeda untuk hari ini, daftar centang untuk checklist, makanan untuk bekal, jam mundur untuk riwayat.
+Sebagian ikon dari Material Icons (Apache 2.0), sisanya digambar sendiri, semuanya 24 dp. Dipilih karena maknanya: sepeda untuk hari ini, jalur untuk rute, jam mundur untuk riwayat, daftar centang untuk checklist, makanan untuk bekal.
 
 Ikon app berisi inisial GC dan hanya **placeholder**, bukan logo final.
