@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -170,11 +171,16 @@ fun StreetMap(
 @Composable
 internal fun MapSource(text: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    // Di huruf HP terbesar, tulisan ini tidak boleh menutupi petanya
+    val style = MaterialTheme.typography.labelSmall.let { style ->
+        val scale = LocalDensity.current.fontScale
+        style.copy(fontSize = style.fontSize * (scale.coerceAtMost(1.2f) / scale))
+    }
     Surface(modifier, color = colors.background.copy(alpha = 0.8f)) {
         Text(
             text,
             Modifier.padding(horizontal = Jarak.s, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
+            style = style,
             color = colors.onSurfaceVariant,
         )
     }
