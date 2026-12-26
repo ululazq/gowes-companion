@@ -53,14 +53,17 @@ fun FuelScreen(viewModel: PlanViewModel) {
 @Composable
 private fun NeedSummary(plan: PlanUi, need: CarbNeed) {
     val status = need.statusOf(plan.totalGram)
-    Column(verticalArrangement = Arrangement.spacedBy(Jarak.s), modifier = Modifier.padding(top = Jarak.s)) {
-        Text("${need.minGram}-${need.maxGram} g karbo", style = MaterialTheme.typography.headlineSmall)
-        BodyText("Untuk ${formatMinutes(need.durationMin)}, 40-60 g per jam. Makan ${need.mealCount} kali, satu item tiap 30 menit.")
-        val enoughItems = plan.mealItems >= need.mealCount
-        MarkaBar(
-            plan.mealItems.coerceAtMost(need.mealCount), need.mealCount,
-            "Bekal cukup untuk ${plan.mealItems.coerceAtMost(need.mealCount)} dari ${need.mealCount} kali makan",
-        )
+    val enoughItems = plan.mealItems >= need.mealCount
+    Column(verticalArrangement = Arrangement.spacedBy(Jarak.sm)) {
+        InfoCard {
+            Text("${need.minGram}-${need.maxGram} g karbo", style = MaterialTheme.typography.headlineSmall)
+            BodyText("Untuk ${formatMinutes(need.durationMin)}, 40-60 g per jam. Makan ${need.mealCount} kali, satu item tiap 30 menit.")
+            MarkaBar(
+                plan.mealItems.coerceAtMost(need.mealCount), need.mealCount,
+                "Bekal cukup untuk ${plan.mealItems.coerceAtMost(need.mealCount)} dari ${need.mealCount} kali makan",
+                Modifier.padding(top = Jarak.xs),
+            )
+        }
         val good = status != CarbStatus.KURANG && enoughItems
         StatusCard(
             nada = if (good) Nada.AMAN else Nada.PERINGATAN,

@@ -220,8 +220,8 @@ fun TextAction(
  */
 @Composable
 fun MarkaBar(filled: Int, total: Int, description: String, modifier: Modifier = Modifier, height: Dp = 16.dp) {
-    val on = MaterialTheme.colorScheme.onSurface
-    val off = MaterialTheme.colorScheme.onSurfaceVariant
+    // Satu warna saja. Bedanya terisi dan kosong terbaca dari tebal garis.
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(
         modifier
             .fillMaxWidth()
@@ -235,7 +235,7 @@ fun MarkaBar(filled: Int, total: Int, description: String, modifier: Modifier = 
             val isOn = i < filled
             val h = if (isOn) size.height else size.height * 0.3f
             drawRect(
-                color = if (isOn) on else off,
+                color = color,
                 topLeft = Offset(i * slot, (size.height - h) / 2),
                 size = Size(dash, h),
             )
@@ -281,7 +281,7 @@ fun SwitchRow(
             .fillMaxWidth()
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 56.dp)
-            .padding(horizontal = sidePadding, vertical = Jarak.s),
+            .padding(horizontal = sidePadding, vertical = Jarak.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Jarak.m),
     ) {
@@ -311,7 +311,7 @@ fun StepperRow(
         modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Jarak.m, end = Jarak.xs, top = Jarak.xs, bottom = Jarak.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(vertical = Jarak.s)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (detail != null) BodyText(detail)
         }
