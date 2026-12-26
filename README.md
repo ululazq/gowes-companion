@@ -157,7 +157,7 @@ Di detail rute, tekan **Rencana lengkap**. Isinya:
 
 Rute yang terlalu jauh untuk sehari dibagi otomatis, dan tiap harinya berakhir di dekat penginapan. Tanggal, jam start, kecepatan, jarak sehari, dan jam berhenti bisa diatur di layar itu.
 
-Tempat istirahat dicari sampai 500 m dari rute dan penginapan sampai 2 km. Yang tidak persis di pinggir jalan ditulis jaraknya, dihitung garis lurus.
+Tempat istirahat dicari sampai 500 m dari rute dan penginapan sampai 5 km. Jarak tiap hari digeser sampai 25 km supaya berakhir di dekat penginapan. Yang tidak persis di pinggir jalan ditulis jaraknya, dihitung garis lurus.
 
 ### Peta offline
 

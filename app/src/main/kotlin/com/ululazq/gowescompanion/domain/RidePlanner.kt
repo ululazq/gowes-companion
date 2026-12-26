@@ -79,8 +79,9 @@ object RidePlanner {
     private const val MOSQUE_REACH_M = 10_000.0
     private const val FOOD_REACH_M = 1_500.0
     private const val NO_FOOD_M = 5_000.0
-    private const val SLEEP_BACK_M = 25_000.0
-    private const val SLEEP_AHEAD_M = 8_000.0
+
+    /** Penginapan biasanya hanya ada di kota, jadi harinya boleh lebih pendek atau lebih panjang supaya sampai di sana. */
+    private const val SLEEP_SHIFT_M = 25_000.0
     private const val TOWN_REACH_KM = 12.0
 
     /** Hari terakhir boleh sedikit lebih jauh, daripada menginap lagi untuk sisa beberapa km. */
@@ -138,9 +139,10 @@ object RidePlanner {
             var target = minOf(from + even, length)
             val limit = limit(start)
             while (target > from + STEP_M * 5 && ride(from, target, start).end.isAfter(limit)) target -= 1_000
-            val earliest = target - minOf(SLEEP_BACK_M, (target - from) / 3)
-            val sleep = spots.filter { it.spot.kind == SpotKind.PENGINAPAN && it.atM in earliest..target + SLEEP_AHEAD_M }
-                .minByOrNull { abs(it.atM - target) + 2 * it.offM }
+            val shift = minOf(SLEEP_SHIFT_M, (target - from) / 3)
+            val sleep = spots.filter { it.spot.kind == SpotKind.PENGINAPAN && it.atM in target - shift..target + shift && it.atM < length }
+                .sortedBy { abs(it.atM - target) + 2 * it.offM }
+                .firstOrNull { it.atM <= target || !ride(from, it.atM, start).end.isAfter(limit) }
             return ride(from, sleep?.atM ?: target, start).copy(sleep = sleep)
         }
 

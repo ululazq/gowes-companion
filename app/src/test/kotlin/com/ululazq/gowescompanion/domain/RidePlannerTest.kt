@@ -128,6 +128,16 @@ class RidePlannerTest {
     }
 
     @Test
+    fun `hari digeser ke kota yang ada penginapannya asal belum terlalu sore`() {
+        val town = listOf(at(SpotKind.PENGINAPAN, 130.0, "Kota", off = 3_000.0))
+        assertEquals("Kota", RidePlanner.plan(input(330, town))!!.days[0].sleep?.spot?.name)
+        // 110 km dari jam 9 sudah sampai sekitar jam 17, jadi 20 km lagi terlalu malam
+        val late = RidePlanner.plan(input(330, town, start = LocalTime.of(9, 0)))!!.days[0]
+        assertNull(late.sleep)
+        assertTrue("${late.end}", late.end.toLocalTime() <= LocalTime.of(17, 0))
+    }
+
+    @Test
     fun `sisa sedikit diselesaikan hari itu juga`() {
         assertEquals(1, RidePlanner.plan(input(124))!!.days.size)
         assertEquals(2, RidePlanner.plan(input(130))!!.days.size)
