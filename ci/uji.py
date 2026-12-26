@@ -276,7 +276,8 @@ elif PART == "pengaturan":
     tap("Notifikasi ke Huawei Band", scroll=True); shot("24-band"); tap("Tes notifikasi ke band"); sh("input keyevent 26"); time.sleep(12)
     got = notifs(); print(got); check("tes band: makan dan minum terkirim saat HP dikunci", any("Tes makan" in t for _, t in got) and any("Tes minum" in t for _, t in got))
     sh("input keyevent 224"); sh("wm dismiss-keyguard"); time.sleep(1); sh("input keyevent 4"); time.sleep(1); sh("input swipe 540 1700 540 500 250"); time.sleep(1); shot("25-izin")
-    sh("input swipe 540 700 540 1900 200"); sh("input swipe 540 700 540 1900 200"); time.sleep(1); tap("Bunyi"); time.sleep(1)
+    for _ in range(6): sh("input swipe 540 700 540 1900 200")
+    time.sleep(1); tap("Bunyi", scroll=True); time.sleep(1)
     ch = sh(f"cmd notification list_channels {PKG} 0 2>/dev/null; dumpsys notification | grep -A40 'AppSettings: {PKG}' | grep -oE \"mId='[a-z_]+'.*mDeleted=[a-z]+\" | head"); print(ch[:1500])
 elif PART == "data":
     grant(); restart(); see("Lumasi rantai 200 km lagi", "ringkasan perawatan di Hari Ini", scroll=True)
@@ -310,7 +311,9 @@ elif PART.startswith("mulai"):
         total = re.search(r"TotalTime: (\d+)", out); print("buka", i, total.group(1) if total else out.strip()[-200:], "ms, beban", sh("cat /proc/loadavg").split()[0], flush=True)
         if not total:
             slow.append(i); open(f"hasil/macet-{i}.txt", "w").write(sh(f"dumpsys activity processes {PKG}") + sh(f"kill -3 $(pidof {PKG}); sleep 2; ls /data/anr") + adb("logcat", "-d"))
-    check("25 kali buka pertama tanpa macet", not slow, str(slow)); time.sleep(3); see("AQI sekitar" if ONLINE else "Boleh gowes hari ini?")
+    check("25 kali buka pertama tanpa macet", not slow, str(slow)); time.sleep(3)
+    if ONLINE: find("AQI sekitar", exact=False, tries=20)  # sambungan pertama bisa kena batas waktu 10 detik
+    see("AQI sekitar" if ONLINE else "Boleh gowes hari ini?")
 elif PART == "rute":
     grant(); restart(); tap("Rute", scroll=True); see("Belum ada rute tersimpan"); shot("50-rute-kosong")
     push("rusak.gpx", b"<gpx><trk>"); push("sentul.gpx", gpx()); tap("Impor file GPX"); pick("rusak.gpx"); see("bukan GPX", "GPX rusak ditolak"); shot("51-rusak")
