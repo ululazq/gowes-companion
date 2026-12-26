@@ -228,22 +228,22 @@ private fun TabBar(currentRoute: String?, bikeDue: Boolean, onOpen: (String) -> 
     }
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         Tab.entries.forEach { tab ->
+            val due = bikeDue && tab == Tab.MORE
             NavigationBarItem(
                 selected = tab.route == currentRoute,
                 onClick = { onOpen(tab.route) },
                 icon = {
                     BadgedBox(
                         badge = {
-                            if (bikeDue && tab == Tab.MORE) {
-                                Badge(
-                                    Modifier.semantics { contentDescription = "Ada perawatan yang sudah waktunya" },
-                                    containerColor = MaterialTheme.colorScheme.tertiary,
-                                )
-                            }
+                            if (due) Badge(containerColor = MaterialTheme.colorScheme.tertiary)
                         },
                     ) { Icon(painterResource(tab.icon), contentDescription = null) }
                 },
-                label = { Text(tab.label, style = labelStyle, maxLines = 1) },
+                label = {
+                    // Ikon di sini tidak dibacakan TalkBack, jadi arti tandanya ikut labelnya
+                    val spoken = if (due) Modifier.semantics { contentDescription = "${tab.label}, ada perawatan yang sudah waktunya" } else Modifier
+                    Text(tab.label, spoken, style = labelStyle, maxLines = 1)
+                },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,
