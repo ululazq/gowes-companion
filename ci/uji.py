@@ -788,7 +788,7 @@ elif PART in ("memutar", "tampilan7"):
                 x = d(a, b); i = int((mulai + (jalan + x / 2) / 1000 / v * 3600 - w["time"][0]) // 3600); arah = math.degrees(math.atan2((b[1] - a[1]) * math.cos(math.radians(a[0])), b[0] - a[0])); jumlah[0 if jalan + x / 2 < total / 2 else 1] += x * w["wind_speed_10m"][i] * math.cos(math.radians(w["wind_direction_10m"][i] - arah)); jalan += x
             acuan = [round(j / (total / 2)) for j in jumlah]; got = [0 if "tidak terasa" in x else int(re.search(r"\d+", x).group()) * (-1 if "didorong" in x else 1) for x in teks_angin.split(", pulang")]; print("angin app", got, "acuan", acuan); check("angin sama dengan hitungan sendiri", all(abs(g - a) <= 1 or (g == 0 and abs(a) <= 5) for g, a in zip(got, acuan)), f"{got} {acuan}")
         # Tempat singgah dibandingkan dengan pencarian lurus tanpa kotak
-        tap("Cari tempat singgah di rute ini", scroll=True); n = find(" minimarket, ", exact=False, tries=30); singgah = n.get("text") if n is not None else ""; print(singgah); check("tempat singgah tampil setelah diunduh", bool(singgah)); shot("c4-singgah")
+        tap("Cari tempat singgah di rute ini", scroll=True); singgah = next((n.get("text") for _ in range(30) for n in nodes() if re.match(r"\d+ minimarket, ", n.get("text") or "")), ""); print(singgah); check("tempat singgah tampil setelah diunduh", bool(singgah)); shot("c4-singgah")
         adb("pull", f"/data/data/{PKG}/files/peta/singgah.csv.gz", "berkas/singgah.csv.gz"); rows = [r.split(",", 3) for r in gzip.open("berkas/singgah.csv.gz", "rt", encoding="utf8").read().splitlines()]; lat, lon = [p[0] for p in line], [p[1] for p in line]
         def jarak(p):
             best = 9e9
