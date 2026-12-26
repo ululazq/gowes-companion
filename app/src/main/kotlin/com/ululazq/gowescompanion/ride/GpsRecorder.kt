@@ -15,11 +15,13 @@ import com.ululazq.gowescompanion.data.RideDao
 import com.ululazq.gowescompanion.data.RideTrack
 import com.ululazq.gowescompanion.data.SettingsRepository
 import com.ululazq.gowescompanion.data.TrackDao
+import com.ululazq.gowescompanion.domain.Bearing
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.GpsFix
 import com.ululazq.gowescompanion.domain.GpsTrack
 import com.ululazq.gowescompanion.domain.PaceWarning
 import com.ululazq.gowescompanion.domain.Pacing
+import com.ululazq.gowescompanion.domain.RouteMath
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +31,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withTimeoutOrNull
 
 enum class GpsStatus { OFF, SEARCHING, RECORDING, LOCATION_OFF }
+
+/** [heading] null sebelum user bergerak. */
+data class RidePosition(val point: GeoPoint, val heading: Double?)
 
 private sealed interface GpsUpdate {
     data class Fix(val fix: GpsFix) : GpsUpdate
@@ -47,6 +52,11 @@ class GpsRecorder(
     private val manager = context.getSystemService(LocationManager::class.java)
     private val _status = MutableStateFlow(GpsStatus.OFF)
     val status = _status.asStateFlow()
+    private val _position = MutableStateFlow<RidePosition?>(null)
+
+    /** Hanya di memori, untuk menggambar posisi di peta. */
+    val position = _position.asStateFlow()
+    private var turnedAt: GeoPoint? = null
 
     fun exists(): Boolean = LocationManager.GPS_PROVIDER in manager.allProviders
 
@@ -65,6 +75,8 @@ class GpsRecorder(
                     // Izin dicabut di tengah ride. Notifikasi ride menampilkan bahwa GPS berhenti.
                 } finally {
                     _status.value = GpsStatus.OFF
+                    _position.value = null
+                    turnedAt = null
                 }
             }
     }
@@ -99,7 +111,10 @@ class GpsRecorder(
         while (true) {
             val update = withTimeoutOrNull(LOST_MS) { updates.receive() }
             if (update is GpsUpdate.Provider) _status.value = if (update.on) GpsStatus.SEARCHING else GpsStatus.LOCATION_OFF
-            if (update is GpsUpdate.Fix) navigator.onFix(rideId, update.fix)
+            if (update is GpsUpdate.Fix) {
+                move(update.fix)
+                navigator.onFix(rideId, update.fix)
+            }
             val before = track.totals
             val after = if (update is GpsUpdate.Fix) GpsTrack.add(before, update.fix) else before
             if (after == before) {
@@ -136,6 +151,16 @@ class GpsRecorder(
         }
     }
 
+    /** Arah dihitung dari perpindahan, karena arah dari GPS berputar-putar saat berhenti. */
+    private fun move(fix: GpsFix) {
+        if (fix.accuracyM > MAX_ACCURACY_M) return
+        val here = GeoPoint(fix.lat, fix.lon)
+        val from = turnedAt
+        val moved = from != null && RouteMath.distanceKm(from, here) * 1000 >= TURN_M
+        if (from == null || moved) turnedAt = here
+        _position.value = RidePosition(here, if (from != null && moved) Bearing.between(from, here) else _position.value?.heading)
+    }
+
     /** Jam satelit bisa beda dengan jam HP, sedangkan awal dan akhir ride memakai jam HP. */
     private fun Location.toFix() = GpsFix(
         at = System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / 1_000_000,
@@ -149,5 +174,7 @@ class GpsRecorder(
         const val LOST_MS = 20_000L
         const val SAVE_MS = 30_000L
         const val POINT_KM = 0.04
+        const val MAX_ACCURACY_M = 50f
+        const val TURN_M = 10
     }
 }

@@ -9,9 +9,9 @@ import com.ululazq.gowescompanion.data.BikeRepository
 import com.ululazq.gowescompanion.data.ChecklistRepository
 import com.ululazq.gowescompanion.data.ConditionsRepository
 import com.ululazq.gowescompanion.data.ForecastScheduler
+import com.ululazq.gowescompanion.data.OfflineData
 import com.ululazq.gowescompanion.data.OpenMeteo
 import com.ululazq.gowescompanion.data.RideFiles
-import com.ululazq.gowescompanion.data.RoadData
 import com.ululazq.gowescompanion.data.RoadRouter
 import com.ululazq.gowescompanion.data.RouteRepository
 import com.ululazq.gowescompanion.data.SettingsRepository
@@ -50,8 +50,8 @@ class AppContainer(context: Context) {
     val backups = Backups(context, database, settings)
     val notifier = RideNotifier(context)
     val bandProbe = BandProbe(context, notifier)
-    val roads = RoadData(context, receiverScope)
-    val router = RoadRouter(context, roads)
+    val offline = OfflineData(context, receiverScope)
+    val router = RoadRouter(context, offline)
     val spots = SpotSearch()
     val speaker = Speaker(context)
     val guides = database.guideDao()

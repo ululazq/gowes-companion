@@ -31,7 +31,7 @@ sealed interface RouteResult {
 }
 
 /** Menghitung rute sepeda di HP dengan BRouter. Tidak memakai internet. */
-class RoadRouter(private val context: Context, private val roads: RoadData) {
+class RoadRouter(private val context: Context, private val roads: OfflineData) {
     private val mutex = Mutex()
     private val profiles = File(roads.dir.parentFile, "profiles")
 

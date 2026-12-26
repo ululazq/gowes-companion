@@ -58,7 +58,7 @@ Teks di tombol utama 9,9.
 | Bentuk jalur di kartu rute dan ride | Rute lebih cepat dikenali dari bentuknya daripada dari namanya. |
 | Panah belok paling atas saat dipandu, cincin makan diganti angkanya saja | Salah belok terjadi dalam hitungan detik, sedangkan waktu makan bisa dibaca belakangan. |
 | Panah digambar dari sudut belok, bukan ikon | Belok, serong, dan tajam terbaca beda dari jauh. Bundaran memuat nomor pintu keluarnya. |
-| Peta jalan hanya di layar pilih tujuan | Sambil jalan, panah dan jarak lebih cepat dibaca daripada peta. Titik di peta putih supaya hijau tetap untuk tombol. |
+| Peta di layar ride tertutup sejak awal | Sambil jalan, panah dan jarak lebih cepat dibaca daripada peta, dan peta menghabiskan baterai. Titik, panah, dan garis rute di peta putih supaya hijau tetap untuk tombol. |
 | Batang km per hari berwarna netral | Datanya cukup dibaca dari tinggi batang. Hijau disimpan untuk aksi. |
 | Garis rute putih, start bulat, finis kotak | Bedanya start dan finis terbaca dari bentuk, bukan warna. |
 | Font Barlow, angka selebar sama | Bentuk hurufnya terinspirasi rambu jalan. Angka tidak bergeser saat berubah. |

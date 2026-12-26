@@ -18,8 +18,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -28,9 +30,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ululazq.gowescompanion.data.Http
+import com.ululazq.gowescompanion.data.OfflineMap
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import com.ululazq.gowescompanion.ui.theme.WarnaPeta
+import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -63,6 +67,7 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
+private const val LOAD_MS = 8_000L
 private const val START = "berangkat"
 private const val DESTINATION = "tujuan"
 
@@ -70,12 +75,13 @@ private const val DESTINATION = "tujuan"
 class MapCamera(var lat: Double, var lon: Double, var zoom: Double)
 
 /**
- * Peta jalan dari OpenFreeMap. Peta tidak pernah digeser ke posisi GPS, karena potongan peta yang diminta
- * memberi tahu servernya daerah mana yang sedang dibuka.
+ * Peta untuk memilih titik. Daerah yang sudah diunduh digambar dari HP, sisanya dari OpenFreeMap.
+ * Peta tidak pernah digeser ke posisi GPS, karena potongan yang diminta memberi tahu servernya daerah yang dibuka.
  */
 @Composable
 fun StreetMap(
     camera: MapCamera,
+    offline: OfflineMap?,
     start: GeoPoint?,
     destination: GeoPoint?,
     focus: GeoPoint?,
@@ -88,7 +94,9 @@ fun StreetMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var failed by remember { mutableStateOf(false) }
-    val view = remember { createMap(context, camera) }
+    var center by remember { mutableStateOf(GeoPoint(camera.lat, camera.lon)) }
+    val local = offline?.covers(center.lat, center.lon)
+    val view = remember { createMap(context, camera, colors.background) }
     MapLifecycle(view)
 
     LaunchedEffect(view) {
@@ -107,27 +115,37 @@ fun StreetMap(
                 now.target?.let {
                     camera.lat = it.latitude
                     camera.lon = it.longitude
+                    center = GeoPoint(it.latitude, it.longitude)
                 }
                 camera.zoom = now.zoom
             }
-            ready.setStyle(Style.Builder().fromUri(STYLE_URL)) { loaded ->
-                loaded.recolor(colors)
-                listOf(START, DESTINATION).forEach { loaded.addSource(GeoJsonSource(it)) }
-                loaded.addLayer(
-                    CircleLayer("$START-titik", START).withProperties(
-                        circleRadius(8f), circleColor(colors.background.toArgb()),
-                        circleStrokeWidth(4f), circleStrokeColor(colors.onSurface.toArgb()),
-                    ),
-                )
-                loaded.addLayer(
-                    CircleLayer("$DESTINATION-titik", DESTINATION).withProperties(
-                        circleRadius(11f), circleColor(colors.onSurface.toArgb()),
-                        circleStrokeWidth(5f), circleStrokeColor(colors.background.toArgb()),
-                    ),
-                )
-                style = loaded
-            }
         }
+    }
+    LaunchedEffect(map, offline, local) {
+        val ready = map ?: return@LaunchedEffect
+        if (offline == null || local == null) return@LaunchedEffect
+        style = null
+        failed = false
+        ready.setStyle(Style.Builder().run { if (local) fromJson(offline.style) else fromUri(STYLE_URL) }) { loaded ->
+            loaded.recolor(colors)
+            listOf(START, DESTINATION).forEach { loaded.addSource(GeoJsonSource(it)) }
+            loaded.addLayer(
+                CircleLayer("$START-titik", START).withProperties(
+                    circleRadius(8f), circleColor(colors.background.toArgb()),
+                    circleStrokeWidth(4f), circleStrokeColor(colors.onSurface.toArgb()),
+                ),
+            )
+            loaded.addLayer(
+                CircleLayer("$DESTINATION-titik", DESTINATION).withProperties(
+                    circleRadius(11f), circleColor(colors.onSurface.toArgb()),
+                    circleStrokeWidth(5f), circleStrokeColor(colors.background.toArgb()),
+                ),
+            )
+            style = loaded
+        }
+        // Tanpa internet, MapLibre menunggu terus dan tidak melapor gagal
+        delay(LOAD_MS)
+        if (style == null) failed = true
     }
     LaunchedEffect(style, start) { style?.show(START, start) }
     LaunchedEffect(style, destination) { style?.show(DESTINATION, destination) }
@@ -139,18 +157,32 @@ fun StreetMap(
         AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = "Peta. Ketuk untuk memilih titik." })
         if (failed) {
             Surface(Modifier.align(Alignment.Center).padding(Jarak.l), shape = MaterialTheme.shapes.large, color = colors.surface) {
-                BodyText("Peta tidak bisa dimuat. Cek internet, lalu buka layar ini lagi.", Modifier.padding(Jarak.m))
+                BodyText("Peta tidak bisa dimuat. Cek internet, atau unduh daerah ini di Lainnya, Peta offline.", Modifier.padding(Jarak.m))
             }
         }
-        // Lisensi data petanya mewajibkan sumbernya terlihat
-        Surface(Modifier.align(Alignment.BottomEnd), color = colors.background.copy(alpha = 0.8f)) {
-            Text(
-                "OpenFreeMap © OpenMapTiles, data OpenStreetMap",
-                Modifier.padding(horizontal = Jarak.s, vertical = 2.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
-            )
-        }
+        MapSource(
+            if (local == true) "© OpenMapTiles, data OpenStreetMap" else "OpenFreeMap © OpenMapTiles, data OpenStreetMap",
+            Modifier.align(Alignment.BottomEnd),
+        )
+    }
+}
+
+/** Lisensi data petanya mewajibkan sumbernya terlihat. */
+@Composable
+internal fun MapSource(text: String, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    // Di huruf HP terbesar, tulisan ini tidak boleh menutupi petanya
+    val style = MaterialTheme.typography.labelSmall.let { style ->
+        val scale = LocalDensity.current.fontScale
+        style.copy(fontSize = style.fontSize * (scale.coerceAtMost(1.2f) / scale))
+    }
+    Surface(modifier, color = colors.background.copy(alpha = 0.8f)) {
+        Text(
+            text,
+            Modifier.padding(horizontal = Jarak.s, vertical = 2.dp),
+            style = style,
+            color = colors.onSurfaceVariant,
+        )
     }
 }
 
@@ -160,7 +192,7 @@ private fun Style.show(source: String, point: GeoPoint?) {
 }
 
 /** Gaya gelap bawaan OpenFreeMap hampir hitam semua, jadi tidak terbaca di luar ruangan. */
-private fun Style.recolor(colors: ColorScheme) = layers.forEach { layer ->
+internal fun Style.recolor(colors: ColorScheme) = layers.forEach { layer ->
     val id = layer.id
     when (layer) {
         is BackgroundLayer -> layer.setProperties(backgroundColor(colors.background.toArgb()))
@@ -193,11 +225,12 @@ private fun Style.recolor(colors: ColorScheme) = layers.forEach { layer ->
     }
 }
 
-private fun createMap(context: Context, camera: MapCamera): MapView {
+internal fun createMap(context: Context, camera: MapCamera, background: Color): MapView {
     MapLibre.getInstance(context)
     HttpRequestUtil.setOkHttpClient(mapClient)
     val options = MapLibreMapOptions.createFromAttributes(context)
         .textureMode(true)
+        .foregroundLoadColor(background.toArgb())
         .logoEnabled(false)
         .compassEnabled(false)
         .attributionEnabled(false)
@@ -214,7 +247,7 @@ private val mapClient by lazy {
 
 /** MapView masih memakai siklus hidup lama yang harus diteruskan satu per satu dan dibongkar berurutan. */
 @Composable
-private fun MapLifecycle(view: MapView) {
+internal fun MapLifecycle(view: MapView) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, view) {
         var started = false

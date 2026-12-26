@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,13 +66,16 @@ import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.Ride
+import com.ululazq.gowescompanion.domain.OfflineRegion
 import com.ululazq.gowescompanion.domain.Pacing
 import com.ululazq.gowescompanion.domain.PrayerCot
 import com.ululazq.gowescompanion.domain.ReminderTimer
 import com.ululazq.gowescompanion.domain.RideEngine
+import com.ululazq.gowescompanion.domain.RouteMath
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,6 +83,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -85,7 +91,7 @@ import kotlinx.coroutines.launch
 internal val ShortWindow = 600.dp
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class RideViewModel(container: AppContainer) : ViewModel() {
+class RideViewModel(private val container: AppContainer) : ViewModel() {
     private val controller = container.rideController
     val ride = controller.active.loadableIn(this)
 
@@ -103,6 +109,17 @@ class RideViewModel(container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val guide = container.navigator.view
 
+    val offlineMap = container.offline.map.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val position = container.gps.position
+    val line = controller.active.map { it?.id }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else container.guides.observeLine(id) }
+        .distinctUntilChanged()
+        .map { it?.let(RouteMath::decode).orEmpty() }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun openMap() { viewModelScope.launch { container.offline.refresh() } }
+
     fun setGps(on: Boolean) { viewModelScope.launch { controller.setGps(on) } }
     fun stopGuide() { viewModelScope.launch { controller.stopGuide() } }
 
@@ -113,7 +130,7 @@ class RideViewModel(container: AppContainer) : ViewModel() {
 
 /** [onEnded] juga dipanggil kalau ride diselesaikan dari notifikasi saat layar ini terbuka. */
 @Composable
-fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
+fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit, onOffline: () -> Unit) {
     val viewModel = appViewModel { RideViewModel(it) }
     val state by viewModel.ride.collectAsStateWithLifecycle()
     val gps by viewModel.gps.collectAsStateWithLifecycle()
@@ -151,9 +168,12 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
                         AlertRow("Notifikasi mati, band tidak bergetar", context::openNotificationSettings)
                     }
                     if (routeName != null) GuideBlock(guide?.takeIf { it.rideId == ride.id }, gps, now)
+                    if (gps.on && routeName != null) MapBlock(viewModel, onOffline)
                     EatRing(ride.eat, now, small = routeName != null, Modifier.align(Alignment.CenterHorizontally))
                     RideStatsGrid(ride, gps, now)
                     GpsBlock(ride, gps, now, viewModel::setGps)
+                    // Tanpa rute, waktu sampai ke titik berikutnya lebih penting daripada peta
+                    if (gps.on && routeName == null) MapBlock(viewModel, onOffline)
                     RidePlan(ride, gps, now)
                     routeName?.let { name ->
                         Column {
@@ -186,6 +206,42 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
             onDismiss = { askStopGuide = false },
             dismiss = "Tetap ikuti",
         )
+    }
+}
+
+/** Tertutup sejak awal, karena peta yang terus bergerak menghabiskan baterai. */
+@Composable
+private fun MapBlock(viewModel: RideViewModel, onOffline: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    if (!open) {
+        SecondaryButton("Lihat peta", { open = true })
+        return
+    }
+    val offline by viewModel.offlineMap.collectAsStateWithLifecycle()
+    val position by viewModel.position.collectAsStateWithLifecycle()
+    val line by viewModel.line.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.openMap() }
+    val map = offline ?: return
+    val at = position?.point ?: line.firstOrNull()
+    val covered = at != null && map.covers(at.lat, at.lon)
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(covered) { view.bringIntoView() }
+    if (at != null && covered) {
+        val height = (windowSize().height * 0.38f).coerceIn(136.dp, 360.dp)
+        RideMap(map, position, at, line, { open = false }, Modifier.fillMaxWidth().height(height).bringIntoViewRequester(view))
+        return
+    }
+    val region = at?.let { OfflineRegion.of(it.lat, it.lon) }
+    Column(Modifier.bringIntoViewRequester(view), verticalArrangement = Arrangement.spacedBy(Jarak.m)) {
+        SecondaryButton("Tutup peta", { open = false })
+        BodyText(
+            when {
+                at == null -> "Peta muncul begitu posisi GPS ketemu."
+                region == null -> "Peta offline hanya ada untuk Indonesia."
+                else -> "Peta ${region.title} belum ada di HP. Peta saat ride hanya memakai yang sudah diunduh, supaya posisimu tidak terkirim ke server peta."
+            },
+        )
+        if (region != null) SecondaryButton("Unduh peta offline", onOffline)
     }
 }
 

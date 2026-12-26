@@ -53,7 +53,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onPlace: () -> Unit, onRoadData: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onPlace: () -> Unit) {
     val viewModel = appViewModel { SettingsViewModel(it) }
     val state by viewModel.settings.collectAsStateWithLifecycle()
     val voice by viewModel.voice.collectAsStateWithLifecycle()
@@ -101,8 +101,6 @@ fun SettingsScreen(onBack: () -> Unit, onPlace: () -> Unit, onRoadData: () -> Un
                         "Suara petunjuk arah", s.guideVoice, viewModel::setVoice,
                         detail = "Dibacakan lewat earphone atau speaker HP saat mengikuti rute",
                     )
-                    RowDivider()
-                    LinkRow("Data jalan", "Untuk membuat rute ke tujuan tanpa internet", onRoadData)
                 }
                 if (gps.denied && !located) GpsDenied()
                 if (s.guideVoice && voice == VoiceStatus.MISSING) VoiceMissing()
@@ -158,14 +156,14 @@ private fun Permissions(system: SystemStatus) {
     MoreInfo("Izin lain") {
         OtherPermission("Lokasi", "Untuk mencatat jarak dan memandu rute selama ride, dan sebagai titik berangkat saat membuat rute. " +
                 "Posisi dan jalurmu disimpan di HP dan tidak pernah dikirim.")
-        OtherPermission("Berjalan di latar depan", "Menjaga sesi tetap hidup saat HP dikunci atau app ditutup.")
-        OtherPermission("Menahan HP tetap bangun", "Hanya 10 detik tiap pengingat, supaya notifikasinya sempat terkirim ke band.")
+        OtherPermission("Berjalan di latar depan", "Menjaga sesi tetap hidup saat HP dikunci atau app ditutup, dan menyelesaikan unduhan peta.")
+        OtherPermission("Menahan HP tetap bangun", "10 detik tiap pengingat, supaya notifikasinya sempat terkirim ke band, dan selama peta sedang diunduh.")
         OtherPermission("Mulai setelah HP menyala", "Kalau HP restart di tengah ride, pengingat dijadwalkan lagi.")
         OtherPermission(
             "Internet",
             "Prakiraan dan cari kota dari Open-Meteo. Untuk membuat rute: gambar peta dari OpenFreeMap, cari tempat dari Photon, " +
-                "dan data jalan dari BRouter. Server itu melihat alamat internetmu, kota pilihanmu, nama yang kamu cari, " +
-                "dan daerah peta yang kamu buka. Posisi GPS, log ride, dan rutemu tetap di HP.",
+                "dan data jalan dari BRouter. Peta offline diunduh dari GitHub. Server itu melihat alamat internetmu, kota pilihanmu, " +
+                "nama yang kamu cari, serta daerah peta yang kamu buka atau unduh. Posisi GPS, log ride, dan rutemu tetap di HP.",
         )
     }
 }
