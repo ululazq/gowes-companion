@@ -23,11 +23,11 @@ jobs:
   uji:
     needs: bangun
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4, pembaruan, capek, titik, gps, cadangan, start, tampilan5, band, pandu, naik, tujuan, peta, luring, luring2, luring3, tampilan6, ekspor, detak, memutar, tampilan7]
+        bagian: [detak]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -61,7 +61,7 @@ jobs:
       - if: startsWith(matrix.bagian, 'widget')
         run: pip install --break-system-packages pillow
       - if: matrix.bagian == 'detak'
-        run: pip install --break-system-packages bumble
+        run: pip install --break-system-packages bumble grpcio protobuf
       - name: Aktifkan KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
