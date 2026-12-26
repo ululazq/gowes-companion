@@ -382,7 +382,7 @@ elif PART == "widget2":
     F = f"/data/data/{PKG}/files/datastore/forecast.preferences_pb"; print(sh(f"ls -l {F}")); sh(f"am kill {PKG}"); time.sleep(2)
     if sh(f"pidof {PKG}").strip(): sh(f"kill -9 $(pidof {PKG})"); time.sleep(2)
     sh(f"rm {F}"); check("app mati dan prakiraan dihapus", not sh(f"pidof {PKG}").strip() and "No such file" in sh(f"ls {F}"))
-    print(sh(f"cmd jobscheduler run -f {PKG} 1")); time.sleep(12); print(sh(f"ls -l {F}")); check("tugas berkala mengambil data tanpa app dibuka", "No such file" not in sh(f"ls {F}")); see(want + ".", "widget tetap benar setelahnya")
+    print(sh(f"cmd jobscheduler run -f {PKG} 1")); [time.sleep(4) for _ in range(12) if "No such file" in sh(f"ls {F}")]; print(sh(f"ls -l {F}")); check("tugas berkala mengambil data tanpa app dibuka", "No such file" not in sh(f"ls {F}")); see(want + ".", "widget tetap benar setelahnya")
 elif PART == "tampilan3":
     grant(); restart(); time.sleep(3); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
     def down(): sh("input swipe 360 1050 360 400 300"); time.sleep(1)
@@ -572,7 +572,8 @@ else:
         tap("Hari Ini"); tap("AQI", exact=False); shot(f"{tag}-4-aqi"); audit(f"{tag} aqi", w, density)
         sh("input swipe 360 1000 360 300 250"); time.sleep(1); shot(f"{tag}-5-aqi-bawah"); sh("input keyevent 4"); time.sleep(1)
         tap("COT sholat", scroll=True); shot(f"{tag}-6-cot"); sh("input swipe 360 1000 360 200 250"); time.sleep(1)
-        e = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
+        # Kolom yang baru muncul sedikit di bawah bisa tertutup tombol navigasi HP
+        e = [n for n in nodes() if n.get("class") == "android.widget.EditText" and center(n)[1] < H * 85 // 100]
         if e:
             x, y = center(e[-1]); sh(f"input tap {x} {y}"); time.sleep(2); shot(f"{tag}-7-keyboard")
             f = [n for n in nodes() if n.get("focused") == "true" and n.get("class") == "android.widget.EditText"]
