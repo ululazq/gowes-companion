@@ -190,6 +190,26 @@ def pilih(tab, t):
 def buka(t): pilih("Lainnya", t)
 def hari_ini(t): pilih("Hari Ini", t)
 
+def belok_gpx():
+    """1.500 m ke utara, belok kanan 1.000 m, belok kiri 800 m, menanjak di km kedua."""
+    pts = [(0, y) for y in range(0, 1500, 50)] + [(x, 1500) for x in range(0, 1000, 50)] + [(1000, y) for y in range(1500, 2301, 50)]
+    out = "".join('<trkpt lat="%.6f" lon="%.6f"><ele>%.1f</ele></trkpt>' % (*titik(*q), 100 + max(0, i - 24) * 3) for i, q in enumerate(pts))
+    return ('<?xml version="1.0"?><gpx version="1.1" creator="uji" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Rute uji belok</name><trkseg>' + out + "</trkseg></trk></gpx>").encode()
+def titik(x, y): return -6.2 + y / 111195, 106.8 + x / 110545
+def ke_posisi(lat, lon, detik=10, tunggu=3.6):
+    adb("emu", "geo", "fix", f"{lon:.6f}", f"{lat:.6f}"); set_clock(int(sh("date +%s")) + detik); time.sleep(tunggu)
+def jalan_ke(*pts):
+    for q in pts: ke_posisi(*titik(*q))
+def izin_lokasi():
+    for x in ("FINE", "COARSE"): sh(f"pm grant {PKG} android.permission.ACCESS_{x}_LOCATION")
+def teks(): return " | ".join(v for n in nodes() for v in (n.get("text"), n.get("content-desc")) if v)
+def rute_tersimpan():
+    """Membaca database langsung, supaya posisi buatan bisa berjalan di rute yang dihitung app."""
+    import sqlite3
+    for x in ("gowes.db", "gowes.db-wal"): adb("pull", f"/data/data/{PKG}/databases/{x}", "berkas/" + x)
+    row = sqlite3.connect("berkas/gowes.db").execute("SELECT name, distanceKm, line, turns FROM routes ORDER BY id DESC LIMIT 1").fetchone()
+    return row[0], row[1], [tuple(int(v) / 1e5 for v in q.split(",")) for q in row[2].split(";")], row[3]
+
 def last_button(text):
     n = [n for n in nodes() if n.get("text") == text]
     x, y = center(n[-1]); sh(f"input tap {x} {y}"); time.sleep(2)
@@ -229,11 +249,11 @@ for _ in range(40):
     time.sleep(3)
 print("beban:", sh("cat /proc/loadavg").strip())
 sh("settings put global auto_time 0"); sh("settings put global auto_time_zone 0"); time.sleep(2)
-ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5")
+ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "tampilan6")
 print(sh("cmd alarm set-timezone Asia/Jakarta"))
 if not ONLINE: internet(False); set_clock(1767911400)
 time.sleep(3); print("jam:", sh("date"))
-print(adb("install", "lama/app-debug.apk" if PART in ("migrasi", "pembaruan") else "apk/app-debug.apk"))
+print(adb("install", "lama/app-debug.apk" if PART in ("migrasi", "pembaruan", "naik") else "apk/app-debug.apk"))
 adb("logcat", "-c")
 sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
 if PART == "rencana":
@@ -332,12 +352,12 @@ elif PART.startswith("mulai"):
     if ONLINE: find("AQI sekitar", exact=False, tries=20)  # sambungan pertama bisa kena batas waktu 10 detik
     see("AQI sekitar" if ONLINE else "Boleh gowes hari ini?")
 elif PART == "rute":
-    grant(); restart(); ke("Rute"); see("Belum ada rute tersimpan"); shot("50-rute-kosong")
+    grant(); restart(); ke("Rute"); see("Belum ada rute."); shot("50-rute-kosong")
     push("rusak.gpx", b"<gpx><trk>"); push("sentul.gpx", gpx()); tap("Impor file GPX"); pick("rusak.gpx"); see("bukan GPX", "GPX rusak ditolak"); shot("51-rusak")
     tap("Impor file GPX"); pick("sentul.gpx"); see("Sentul KM 0 lewat Bojong Koneng"); see("Total tanjakan"); see("Titik bulat: start", scroll=True); shot("52-detail-rute")
     km = next((n.get("text") for n in nodes() if re.fullmatch(r"[\d,]+ km", n.get("text", ""))), "?"); print("jarak", km)
     tap("Pakai jarak ini untuk bekal", scroll=True); time.sleep(1); see("40-60 g per jam"); see(km.split(" ")[0], "jarak rute masuk ke rencana bekal"); shot("53-bekal-dari-rute")
-    ke("Hari Ini"); time.sleep(1); see("Batas sholat", "tab Hari Ini kembali ke Hari Ini", scroll=True); ke("Rute"); see("tanjakan"); shot("54-daftar-rute"); tap("Sentul KM 0", exact=False); tap("Hapus rute"); shot("55-hapus"); last_button("Hapus rute"); see("Belum ada rute tersimpan", "rute terhapus")
+    ke("Hari Ini"); time.sleep(1); see("Batas sholat", "tab Hari Ini kembali ke Hari Ini", scroll=True); ke("Rute"); see("tanjakan"); shot("54-daftar-rute"); tap("Sentul KM 0", exact=False); tap("Hapus rute"); shot("55-hapus"); last_button("Hapus rute"); see("Belum ada rute.", "rute terhapus")
 elif PART == "pelatih":
     grant(); restart(); buka("Pelatih"); shot("a0-kosong"); see("Isi jarak untuk melihat COT"); see("Datanya belum cukup", scroll=True); see("COT untuk jarak lain", scroll=True); top()
     fill(0, "57"); hide_keyboard(); see("3 jam 45 menit", "tanpa data: 57 km di 19 km/jam plus 20 persen", exact=True); see("Belum dari datamu", scroll=True); shot("a1-tanpa-data"); back()
@@ -579,6 +599,60 @@ elif PART == "tampilan5":
         time.sleep(5); top()
         for _ in range(5): lat += .006; adb("emu", "geo", "fix", "106.8", f"{lat:.6f}"); set_clock(int(sh("date +%s")) + 100); time.sleep(4.2)
         pages(f"{tag}-5-ride", 3 * k); top(); tap("Selesai"); last_button("Selesai ride"); time.sleep(2); tap("9 dari 10, habis-habisan", scroll=True, tries=14); tap("Punggung pegal", scroll=True, tries=14); top(); pages(f"{tag}-6-ringkasan", 3 * k); back(); top()
+elif PART == "pandu":
+    grant(); izin_lokasi(); restart(); os.makedirs("berkas", exist_ok=True)
+    buka("Pengaturan"); tap("Suara petunjuk arah", scroll=True); time.sleep(6); n = find("Suara Bahasa Indonesia belum terpasang", exact=False, scroll=True, tries=3); print("suara:", teks()[:600]); check("tanpa suara Indonesia: ada penjelasan", n is not None); shot("f0-suara")
+    push("belok.gpx", belok_gpx()); ke("Rute"); shot("f1-rute-kosong"); tap("Impor file GPX"); pick("belok.gpx"); see("Rute uji belok"); see("Ada 2 petunjuk belok", scroll=True); tap("Ada 2 petunjuk belok"); see("ditebak dari bentuk jalur GPX"); shot("f2-detail"); top()
+    tap("Ikuti rute ini", scroll=True); time.sleep(1); see("Ikuti rute", "Hari Ini menampilkan rute yang dipilih", exact=True, scroll=True); shot("f3-hari-ini"); tap("Ikuti rute"); see("Dipandu begitu kamu tekan Mulai Ride", scroll=True); shot("f4-dipilih"); back(); top()
+    ke_posisi(*titik(-300, 0)); tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(5); shot("f5-mulai"); jalan_ke((-300, 0), (-200, 0)); see("Panduan mulai begitu kamu sampai di rute"); see("lurus di depan"); shot("f6-menuju")
+    jalan_ke((-100, 0), (0, 0), (0, 60), (0, 240)); see("Belok kanan", "belokan berikutnya tampil", exact=False); see("Sisa rute"); shot("f7-di-rute"); print(teks()[:500])
+    jalan_ke((0, 480), (0, 720), (0, 960), (0, 1200)); check("belum ada peringatan 300 m sebelum belok", not any(c == "arah" for c, _ in notifs()), str(notifs()))
+    jalan_ke((0, 1320), (0, 1380)); check("bersiap: notifikasi belok kanan dengan jarak", any(c == "arah" and re.match(r"Belok kanan, \d+ m$", t) for c, t in notifs()), str(notifs())); shot("f8-siap")
+    jalan_ke((0, 1440), (0, 1480)); check("saat belok: notifikasi belok kanan", ("arah", "Belok kanan") in notifs(), str(notifs())); shot("f9-belok")
+    jalan_ke((60, 1500), (240, 1500), (420, 1500)); see("Belok kiri", "belokan berikutnya jadi kiri", exact=False); jalan_ke((480, 1550), (490, 1610), (500, 1670), (500, 1730)); check("keluar rute: ada notifikasi", wait_notif("keluar_rute", "Keluar dari rute", 5), str(notifs())); see("Kamu keluar dari rute"); see("di belakang", "arah kembali ke rute"); shot("fa-keluar"); print(teks()[:400])
+    jalan_ke((500, 1650), (500, 1560), (500, 1500), (560, 1500)); check("kembali ke rute: peringatan hilang", not any(c == "keluar_rute" for c, _ in notifs()), str(notifs())); see("Belok kiri", "panduan lanjut setelah kembali")
+    jalan_ke((500, 1500), (430, 1500), (380, 1500), (300, 1500)); see("Putar balik", "arah terbalik ketahuan"); shot("fb-terbalik"); jalan_ke((380, 1500), (450, 1500), (560, 1500), (640, 1500))
+    pid = sh(f"pidof {PKG}").strip(); sh("input keyevent 3"); time.sleep(1); sh(f"kill -9 {pid}"); time.sleep(3); launch(); time.sleep(5); jalan_ke((700, 1500), (760, 1500)); see("Belok kiri", "panduan lanjut setelah app dimatikan sistem"); shot("fc-lanjut")
+    sh("input keyevent 26"); time.sleep(1); jalan_ke((880, 1500), (960, 1500)); check("layar mati: notifikasi belok kiri", ("arah", "Belok kiri") in notifs(), str(notifs())); sh("input keyevent 224"); time.sleep(1); shot("fd-layar-kunci"); sh("wm dismiss-keyguard"); launch()
+    jalan_ke((1000, 1560), (1000, 1800)); see("Ikuti jalan sampai tujuan"); shot("fe-terakhir"); jalan_ke((1000, 2040), (1000, 2200), (1000, 2280)); check("sampai: notifikasi", wait_notif("arah", "Sampai tujuan", 5), str(notifs())); see("Rutenya selesai"); shot("ff-sampai")
+    tap("Berhenti ikuti rute", scroll=True, tries=10); see("Petunjuk arahnya berhenti"); last_button("Berhenti"); time.sleep(1); check("panduan hilang", find("Rutenya selesai", tries=1) is None); top(); shot("fg-berhenti")
+    tap("Selesai"); last_button("Selesai ride"); time.sleep(2); back(); time.sleep(1); top(); check("rute hanya berlaku untuk satu ride", find("Ikuti rute", tries=2) is None)
+elif PART == "naik":
+    grant(); restart(); print(sh(f"dumpsys package {PKG} | grep versionName")); push("belok.gpx", belok_gpx()); ke("Rute"); tap("Impor file GPX"); pick("belok.gpx"); see("Rute uji belok"); back()
+    out = adb("install", "-r", "apk/app-debug.apk"); check("APK baru terpasang di atas 0.6.0", "Success" in out, out.strip()[-120:]); print(sh(f"dumpsys package {PKG} | grep versionName")); launch(); ke("Rute"); tap("Rute uji belok", exact=False)
+    see("disimpan sebelum app bisa memandu", "rute lama: ada penjelasannya", scroll=True); shot("g0-rute-lama"); back(); tap("Impor file GPX"); pick("belok.gpx"); see("Ikuti rute ini", "rute yang diimpor ulang bisa diikuti", scroll=True)
+elif PART == "tujuan":
+    os.makedirs("berkas", exist_ok=True); grant(); restart(); adb("emu", "geo", "fix", "106.8272", "-6.1754"); ke("Rute"); tap("Buat rute ke tujuan"); time.sleep(12); shot("h0-peta"); see("Ketuk tujuanmu di peta, atau cari namanya"); check("peta termuat", find("Peta tidak bisa dimuat", exact=False, tries=1) is None)
+    fill(0, "Stasiun%sBogor"); sh("input keyevent 66"); time.sleep(5); shot("h1-hasil"); hit = [n.get("text") for n in nodes() if "Bogor" in n.get("text", "") and n.get("class") == "android.widget.TextView"]; print(hit); check("tempat ketemu", bool(hit)); last = find("Bogor", exact=False); tap(hit[0]) if hit else None; time.sleep(6); shot("h2-dipilih")
+    tap("Buat rute"); time.sleep(1); shot("h3-izin"); tap("While using the app"); n = find("Unduh", exact=False, tries=30); print(n is not None and n.get("text")); check("ukuran unduhan disebut dulu", n is not None and re.fullmatch(r"Unduh \d+ MB", n.get("text")) is not None); shot("h4-unduh"); t0 = time.time(); tap("Unduh", exact=False); shot("h5-mengunduh")
+    n = find("Total tanjakan", tries=60); print("unduh dan hitung", round(time.time() - t0), "detik"); check("rute jadi dan detailnya terbuka", n is not None); shot("h6-rute"); name, km, line, turns = rute_tersimpan(); print(name, km, len(line), turns[:200]); check("jarak masuk akal", 45 < km < 75, str(km)); check("belokan dari data jalan", len(turns.split(";")) > 10)
+    check("berangkat dari posisi HP", abs(line[0][0] + 6.1754) < .003 and abs(line[0][1] - 106.8272) < .003, str(line[0])); find("petunjuk belok", exact=False, scroll=True); tap("petunjuk belok", exact=False); see("app menghitung rute baru sendiri", scroll=True); shot("h7-detail"); top(); internet(False)
+    tap("Ikuti rute ini", scroll=True); time.sleep(1); tap("Mulai Ride"); tap("Tetap mulai") if find("Tetap mulai", tries=2) else None; time.sleep(4)
+    d = lambda a, b: math.hypot((a[0] - b[0]) * 111195, (a[1] - b[1]) * 110545)
+    pos, along = [line[0]], 0
+    for a, b in zip(line, line[1:]):
+        if d(pos[-1], b) >= 60: pos.append(b)
+        if len(pos) > 9: break
+    for q in pos: ke_posisi(*q)
+    shot("h8-ride"); print(teks()[:500]); see("Sisa rute", "dipandu di rute hasil hitungan"); a, b = pos[-2], pos[-1]; k = d(a, b); ux, uy = (b[1] - a[1]) / k, (b[0] - a[0]) / k
+    for i in range(1, 12):
+        q = (b[0] + (ux * 45 * i) , b[1] - (uy * 45 * i)); ke_posisi(*q)
+        if any("Rute baru" in t for _, t in notifs()): break
+    print(notifs()); check("keluar rute: rute baru dihitung sendiri tanpa internet", wait_notif("arah", "Rute baru", 40), str(notifs())); time.sleep(4); shot("h9-rute-baru"); print(teks()[:500])
+    tap("Selesai"); last_button("Selesai ride"); time.sleep(2); buka("Pengaturan"); tap("Data jalan", scroll=True); time.sleep(1); see("Banten, Jakarta, Jawa Barat"); shot("ha-data-jalan")
+    ke("Rute"); shot("hb-daftar-rute"); tap("Buat rute ke tujuan"); time.sleep(5); fill(0, "Bandung"); sh("input keyevent 66"); time.sleep(3); see("Tidak bisa mencari. Cek internet"); shot("hc-offline"); tap("Tutup"); sh(f"input tap {W//2} {H*45//100}"); time.sleep(2); see("Titik di peta", "tujuan dari ketukan di peta"); shot("hd-ketuk")
+    tap("Dari posisi HP", exact=False); time.sleep(1); shot("he-pilihan"); tap("Titik di peta") if False else last_button("Titik di peta"); see("Ketuk titik berangkatnya di peta", scroll=True); shot("hf-berangkat"); sh(f"input tap {W//3} {H*30//100}"); time.sleep(1); tap("Buat rute", scroll=True); n = find("Total tanjakan", tries=40); check("rute kedua dihitung tanpa internet", n is not None); shot("hg-rute-2"); print(rute_tersimpan()[:2])
+elif PART == "tampilan6":
+    os.makedirs("berkas", exist_ok=True); grant(); izin_lokasi(); push("belok.gpx", belok_gpx()); restart(); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
+    def down(): sh("input swipe 360 850 360 250 300"); time.sleep(1)
+    def miring(name):
+        sh("wm size 1440x720"); time.sleep(5); shot(name); sh("wm size 720x1440"); time.sleep(4)
+    ke("Rute"); tap("Impor file GPX", scroll=True); pick("belok.gpx"); back()
+    for tag, scale in (("a", "1.0"), ("b", "2.0")):
+        sh(f"settings put system font_scale {scale}"); time.sleep(4); ke("Rute"); shot(f"{tag}-0-rute"); tap("Buat rute ke tujuan"); time.sleep(8); shot(f"{tag}-1-peta"); sh(f"input tap 360 700"); time.sleep(2); shot(f"{tag}-2-tujuan"); tap("Dari posisi HP", exact=False); time.sleep(1); shot(f"{tag}-3-pilihan"); miring(f"{tag}-4-miring")
+        fill(0, "Monas"); sh("input keyevent 66"); time.sleep(5); shot(f"{tag}-5-cari"); tap("Tutup"); hide_keyboard(); tap("Buat rute", scroll=True); find("Unduh", exact=False, tries=15); shot(f"{tag}-6-unduh"); back()
+        ke("Rute"); tap("Rute uji belok", exact=False, scroll=True); shot(f"{tag}-7-detail"); down(); shot(f"{tag}-8-detail-bawah"); tap("Ikuti rute ini", scroll=True) if find("Ikuti rute ini", tries=2) else (top(), tap("Ikuti rute ini", scroll=True)); time.sleep(1); down(); shot(f"{tag}-9-hari-ini"); top()
+        ke_posisi(*titik(0, -200)); tap("Mulai Ride"); tap("Tetap mulai") if find("Tetap mulai", tries=2) else None; time.sleep(4); jalan_ke((0, 0), (0, 240), (0, 480), (0, 720)); shot(f"{tag}-a-ride"); miring(f"{tag}-b-ride-miring"); jalan_ke((0, 780)); down(); shot(f"{tag}-c-ride-bawah"); top(); jalan_ke((60, 800), (120, 800), (180, 800), (240, 800)); shot(f"{tag}-d-keluar"); forward(31); jalan_ke((250, 800)); shot(f"{tag}-e-makan"); tap("Selesai"); last_button("Selesai ride"); time.sleep(2); back(); ke("Hari Ini"); buka("Pengaturan"); find("Suara petunjuk arah", scroll=True, tries=12); down(); shot(f"{tag}-f-pengaturan"); ke("Hari Ini")
 elif PART == "tampilan2":
     grant(); restart(); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(3)
     import_strava(); see("Impor 3 ride?"); tap("Impor"); time.sleep(1); back()

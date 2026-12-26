@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4, pembaruan, capek, titik, gps, cadangan, start, tampilan5, band]
+        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4, pembaruan, capek, titik, gps, cadangan, start, tampilan5, band, pandu, naik, tujuan, tampilan6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -33,6 +33,14 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh run download 51803133727 -n gowes-companion-debug-apk -D lama
+          keytool -genkeypair -keystore uji.jks -storepass android -keypass android -alias uji -keyalg RSA -validity 30 -dname CN=uji
+          SIGN=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          for f in lama/app-debug.apk apk/app-debug.apk; do $SIGN sign --ks uji.jks --ks-pass pass:android $f; done
+      - name: Ambil APK 0.6.0 dan samakan tanda tangannya
+        if: matrix.bagian == 'naik'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh run download 51905334910 -n gowes-companion-debug-apk -D lama
           keytool -genkeypair -keystore uji.jks -storepass android -keypass android -alias uji -keyalg RSA -validity 30 -dname CN=uji
           SIGN=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | tail -1)
           for f in lama/app-debug.apk apk/app-debug.apk; do $SIGN sign --ks uji.jks --ks-pass pass:android $f; done
