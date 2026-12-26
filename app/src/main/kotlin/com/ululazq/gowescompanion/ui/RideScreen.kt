@@ -84,11 +84,11 @@ import kotlinx.coroutines.launch
 
 private val ShortWindow = 600.dp
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RideViewModel(container: AppContainer) : ViewModel() {
     private val controller = container.rideController
     val ride = controller.active.loadableIn(this)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private val track = controller.active.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
         if (id == null) flowOf(null) else container.tracks.observe(id)
     }
@@ -97,7 +97,14 @@ class RideViewModel(container: AppContainer) : ViewModel() {
         GpsUi(container.gps.exists(), s.gps, status, track?.totals)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GpsUi())
 
+    /** Terisi kalau ride ini mengikuti rute, juga sebelum posisi pertamanya ketemu. */
+    val routeName = controller.active.map { it?.id }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else container.guides.observeName(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val guide = container.navigator.view
+
     fun setGps(on: Boolean) { viewModelScope.launch { controller.setGps(on) } }
+    fun stopGuide() { viewModelScope.launch { controller.stopGuide() } }
 
     fun ate() { viewModelScope.launch { controller.ate() } }
     fun drank() { viewModelScope.launch { controller.drank() } }
@@ -111,7 +118,10 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
     val state by viewModel.ride.collectAsStateWithLifecycle()
     val gps by viewModel.gps.collectAsStateWithLifecycle()
     var lastId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val routeName by viewModel.routeName.collectAsStateWithLifecycle()
+    val guide by viewModel.guide.collectAsStateWithLifecycle()
     var askFinish by rememberSaveable { mutableStateOf(false) }
+    var askStopGuide by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     ShowOverLockScreen()
 
@@ -140,10 +150,18 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
                     if (!rememberSystemStatus().notifications) {
                         AlertRow("Notifikasi mati, band tidak bergetar", context::openNotificationSettings)
                     }
-                    EatRing(ride.eat, now, Modifier.align(Alignment.CenterHorizontally))
+                    if (routeName != null) GuideBlock(guide?.takeIf { it.rideId == ride.id }, gps, now)
+                    EatRing(ride.eat, now, small = routeName != null, Modifier.align(Alignment.CenterHorizontally))
                     RideStatsGrid(ride, gps, now)
                     GpsBlock(ride, gps, now, viewModel::setGps)
                     RidePlan(ride, gps, now)
+                    routeName?.let { name ->
+                        Column {
+                            SectionTitle("Mengikuti rute")
+                            Text(name, Modifier.padding(vertical = Jarak.s), style = MaterialTheme.typography.titleMedium)
+                            SecondaryButton("Berhenti ikuti rute", { askStopGuide = true })
+                        }
+                    }
                 }
             }
         }
@@ -157,6 +175,16 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
             onConfirm = { askFinish = false; viewModel.finish() },
             onDismiss = { askFinish = false },
             dismiss = "Lanjut gowes",
+        )
+    }
+    if (askStopGuide) {
+        ConfirmDialog(
+            title = "Berhenti ikuti rute?",
+            text = "Petunjuk arahnya berhenti. Ride dan pengingat makan tetap jalan.",
+            confirm = "Berhenti",
+            onConfirm = { askStopGuide = false; viewModel.stopGuide() },
+            onDismiss = { askStopGuide = false },
+            dismiss = "Tetap ikuti",
         )
     }
 }
@@ -207,9 +235,9 @@ private fun windowSize(): DpSize {
     return with(LocalDensity.current) { DpSize(size.width.toDp(), size.height.toDp()) }
 }
 
-/** Cincin yang berkurang sampai waktunya makan, lalu penuh dan amber sampai dijawab. */
+/** Cincin yang berkurang sampai waktunya makan, lalu penuh dan amber sampai dijawab. [small] menyisakan angkanya saja. */
 @Composable
-private fun EatRing(eat: ReminderTimer, now: Long, modifier: Modifier = Modifier) {
+private fun EatRing(eat: ReminderTimer, now: Long, small: Boolean, modifier: Modifier = Modifier) {
     val interval = eat.intervalMin
     val nextAt = eat.nextAt
     val type = MaterialTheme.typography
@@ -225,8 +253,8 @@ private fun EatRing(eat: ReminderTimer, now: Long, modifier: Modifier = Modifier
     val line = if (pending) Nada.PERINGATAN.color else MaterialTheme.colorScheme.onSurface
     val window = windowSize()
     val food = RideEngine.eatMessages[eat.turn % RideEngine.eatMessages.size].substringAfter(": ").replaceFirstChar(Char::uppercase)
-    // Saat HP dimiringkan tidak ada tempat untuk cincin, jadi angkanya saja
-    if (window.height < ShortWindow) {
+    // Saat HP dimiringkan tidak ada tempat untuk cincin. Saat dipandu, tempatnya untuk arah.
+    if (small || window.height < ShortWindow) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             RingText(if (pending) "Makan sekarang" else "Makan lagi", type.titleMedium, if (pending) line else muted)
             RingText(if (pending) food else formatCountdown(left), type.displayMedium)

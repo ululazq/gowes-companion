@@ -57,6 +57,7 @@ class Backups(private val context: Context, private val database: AppDatabase, p
                 if (database.rideDao().getActive() != null) return@withTransaction false
                 val db = database.openHelper.writableDatabase
                 db.execSQL("DELETE FROM track_points")
+                db.execSQL("DELETE FROM guides")
                 TABLES.keys.forEach { table ->
                     db.execSQL("DELETE FROM $table")
                     backup.tables[table]?.let { insertAll(db, table, it) }

@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.data.Settings
+import com.ululazq.gowescompanion.ride.VoiceStatus
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import kotlinx.coroutines.launch
 
@@ -31,6 +32,19 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    val voice = container.speaker.status
+
+    /** Langsung dicoba, supaya ketahuan sebelum di jalan kalau suaranya belum ada. */
+    fun setVoice(on: Boolean) {
+        update { it.copy(guideVoice = on) }
+        if (on) container.speaker.say("Suara petunjuk arah menyala") else container.speaker.release()
+    }
+
+    /** Selama ride dipandu, suaranya masih dipakai. */
+    override fun onCleared() {
+        if (container.navigator.view.value == null) container.speaker.release()
+    }
+
     fun setGps(on: Boolean) { viewModelScope.launch { container.rideController.setGps(on) } }
 
     fun setAutoConditions(on: Boolean) {
@@ -39,9 +53,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onPlace: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onPlace: () -> Unit, onRoadData: () -> Unit) {
     val viewModel = appViewModel { SettingsViewModel(it) }
     val state by viewModel.settings.collectAsStateWithLifecycle()
+    val voice by viewModel.voice.collectAsStateWithLifecycle()
     val gps = rememberGpsToggle(viewModel::setGps)
     val system = rememberSystemStatus()
     val located = system.location
@@ -75,18 +90,33 @@ fun SettingsScreen(onBack: () -> Unit, onPlace: () -> Unit) {
                     LinkRow("Lokasi", "${s.place.name}. Untuk AQI, cuaca, dan jam sholat", onPlace)
                 }
 
-                SectionTitle("GPS")
+                SectionTitle("GPS dan petunjuk arah")
                 GroupCard {
                     SwitchRow(
                         "Catat jarak dengan GPS", s.gps && located, gps.set,
                         detail = "Hanya selama ride. Baterai lebih cepat habis.",
                     )
+                    RowDivider()
+                    SwitchRow(
+                        "Suara petunjuk arah", s.guideVoice, viewModel::setVoice,
+                        detail = "Dibacakan lewat earphone atau speaker HP saat mengikuti rute",
+                    )
+                    RowDivider()
+                    LinkRow("Data jalan", "Untuk membuat rute ke tujuan tanpa internet", onRoadData)
                 }
                 if (gps.denied && !located) GpsDenied()
+                if (s.guideVoice && voice == VoiceStatus.MISSING) VoiceMissing()
                 if (system.allGood) Permissions(system)
             }
         }
     }
+}
+
+@Composable
+private fun VoiceMissing() {
+    val context = LocalContext.current
+    ErrorText("Suara Bahasa Indonesia belum terpasang di HP. Pasang lewat pengaturan suara, lalu nyalakan lagi di sini.")
+    SecondaryButton("Buka pengaturan suara", context::openVoiceSettings)
 }
 
 @Composable
@@ -126,14 +156,16 @@ private fun Permissions(system: SystemStatus) {
         )
     }
     MoreInfo("Izin lain") {
-        OtherPermission("Lokasi", "Hanya untuk mencatat jarak dengan GPS selama ride. Jalurnya disimpan di HP dan tidak pernah dikirim.")
+        OtherPermission("Lokasi", "Untuk mencatat jarak dan memandu rute selama ride, dan sebagai titik berangkat saat membuat rute. " +
+                "Posisi dan jalurmu disimpan di HP dan tidak pernah dikirim.")
         OtherPermission("Berjalan di latar depan", "Menjaga sesi tetap hidup saat HP dikunci atau app ditutup.")
         OtherPermission("Menahan HP tetap bangun", "Hanya 10 detik tiap pengingat, supaya notifikasinya sempat terkirim ke band.")
         OtherPermission("Mulai setelah HP menyala", "Kalau HP restart di tengah ride, pengingat dijadwalkan lagi.")
         OtherPermission(
             "Internet",
-            "Hanya untuk mengambil prakiraan dan mencari lokasi di Open-Meteo. Yang dikirim cuma koordinat kota pilihanmu " +
-                "dan nama yang kamu cari. Log ride, rute, dan data lain tetap di HP.",
+            "Prakiraan dan cari kota dari Open-Meteo. Untuk membuat rute: gambar peta dari OpenFreeMap, cari tempat dari Photon, " +
+                "dan data jalan dari BRouter. Server itu melihat alamat internetmu, kota pilihanmu, nama yang kamu cari, " +
+                "dan daerah peta yang kamu buka. Posisi GPS, log ride, dan rutemu tetap di HP.",
         )
     }
 }

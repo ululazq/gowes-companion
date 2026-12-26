@@ -45,8 +45,12 @@ class RouteFollower(private val route: GuideRoute, startM: Double? = null) {
     private var heading: Double? = null
     private var speed = DEFAULT_SPEED
 
+    /** Arah jalan terakhir, null kalau belum bergerak. */
+    val headingNow: Double? get() = heading
+
     private var missed = 0
     private var missedM = 0.0
+    private var missedFrom: GeoPoint? = null
     private var jumpTo: Double? = null
     private var jumps = 0
     private var phase = GuidePhase.MENUJU_RUTE
@@ -79,6 +83,7 @@ class RouteFollower(private val route: GuideRoute, startM: Double? = null) {
         } else {
             missed++
             missedM += moved
+            if (missedFrom == null) missedFrom = here
             rejoin(here, reach, known)?.let { settle(it, events) } ?: leave(here, fix.at, events)
         }
         return GuideStep(stateNow(here, events), events)
@@ -107,6 +112,7 @@ class RouteFollower(private val route: GuideRoute, startM: Double? = null) {
         expected = m
         missed = 0
         missedM = 0.0
+        missedFrom = null
         jumpTo = null
         jumps = 0
         if (phase == GuidePhase.KELUAR) events += GuideEvent.BackOnRoute
@@ -138,7 +144,8 @@ class RouteFollower(private val route: GuideRoute, startM: Double? = null) {
         if (along == null) return
         if (phase != GuidePhase.KELUAR) {
             // Sinyal yang bergoyang saat berhenti tidak boleh dianggap keluar rute
-            if (missed < 3 || missedM < 25) return
+            val away = missedFrom?.let { RouteMath.distanceKm(it, here) * 1000 } ?: 0.0
+            if (missed < 3 || away < 25) return
             phase = GuidePhase.KELUAR
         } else if (now < remindOffAt || missedM < 400) {
             return

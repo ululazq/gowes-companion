@@ -58,6 +58,8 @@ private object Route {
     const val DATA = "data"
     const val ROUTES = "routes"
     const val ROUTE = "route/{id}"
+    const val DESTINATION = "destination"
+    const val ROAD_DATA = "road-data"
     const val PLACE = "place"
     const val COACH = "coach"
     const val START = "start"
@@ -122,6 +124,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                         ride = { nav.open(Route.RIDE) },
                         start = { nav.open(Route.START) },
                         pace = { nav.open(Route.PACE) },
+                        route = { nav.open(Route.route(it)) },
                     ),
                     startRequested = startRequested,
                     onStartHandled = onStartHandled,
@@ -144,7 +147,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                 )
             }
             composable(Route.SETTINGS) {
-                SettingsScreen(onBack = nav::back, onPlace = { nav.open(Route.PLACE) })
+                SettingsScreen(onBack = nav::back, onPlace = { nav.open(Route.PLACE) }, onRoadData = { nav.open(Route.ROAD_DATA) })
             }
             composable(Route.MORE) {
                 MoreScreen(
@@ -173,11 +176,29 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
             composable(Route.PLACE) { PlaceScreen(onBack = nav::back) }
             composable(Route.MAINTENANCE) { MaintenanceScreen(onBack = nav::back) }
             composable(Route.DATA) { RideDataScreen(onBack = nav::back, onRestored = plan::reload) }
-            composable(Route.ROUTES) { RoutesScreen(onOpen = { nav.open(Route.route(it)) }) }
+            composable(Route.ROUTES) {
+                RoutesScreen(onOpen = { nav.open(Route.route(it)) }, onPlan = { nav.open(Route.DESTINATION) })
+            }
+            composable(Route.DESTINATION) {
+                DestinationScreen(
+                    onBack = nav::back,
+                    onRoute = { id ->
+                        nav.navigate(Route.route(id)) {
+                            popUpTo(Route.DESTINATION) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(Route.ROAD_DATA) { RoadDataScreen(onBack = nav::back) }
             composable(Route.ROUTE, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 RouteDetailScreen(
                     id = entry.arguments?.getLong("id") ?: 0L,
                     onBack = nav::back,
+                    onFollow = { riding ->
+                        nav.popBackStack(Route.TODAY, inclusive = false)
+                        if (riding) nav.open(Route.RIDE)
+                    },
                     onUse = { km ->
                         plan.useDistance(km)
                         nav.popBackStack(Route.TODAY, inclusive = false)

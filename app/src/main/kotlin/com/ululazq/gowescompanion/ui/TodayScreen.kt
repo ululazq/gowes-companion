@@ -44,6 +44,7 @@ import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.AutoState
 import com.ululazq.gowescompanion.data.DayConditions
 import com.ululazq.gowescompanion.data.FetchStatus
+import com.ululazq.gowescompanion.data.SavedRoute
 import com.ululazq.gowescompanion.data.Settings
 import com.ululazq.gowescompanion.data.isAuto
 import com.ululazq.gowescompanion.domain.CarbCalculator
@@ -57,7 +58,10 @@ import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class TodayUi(
@@ -67,6 +71,8 @@ data class TodayUi(
     val checklist: ChecklistUi,
     val settings: Settings,
     val rideRunning: Boolean,
+    /** Rute yang dipandu begitu ride dimulai. */
+    val route: SavedRoute?,
 ) {
     val prayer = settings.nextPrayer(date.atTime(settings.startTime))
     val cot = settings.cotResult(prayer)
@@ -95,8 +101,10 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
             container.checklist.items,
             container.settings.settings,
             container.rideController.active,
-        ) { (conditions, auto), items, settings, ride ->
-            TodayUi(day, conditions, auto, ChecklistUi(items, settings.showNotOwned), settings, ride != null)
+            container.settings.settings.map { it.rideRouteId }.distinctUntilChanged()
+                .flatMapLatest { id -> if (id == null) flowOf(null) else container.routes.observe(id) },
+        ) { (conditions, auto), items, settings, ride, route ->
+            TodayUi(day, conditions, auto, ChecklistUi(items, settings.showNotOwned), settings, ride != null, route)
         }
     }.loadableIn(this)
 
@@ -118,6 +126,7 @@ class TodayNav(
     val ride: () -> Unit,
     val start: () -> Unit,
     val pace: () -> Unit,
+    val route: (Long) -> Unit,
 )
 
 /** [startRequested] bernilai true saat tombol di widget ditekan. Alurnya sama dengan menekan tombol di layar ini. */
@@ -179,9 +188,7 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
                 VerdictBlock(ui.conditions, ui.auto, nav.conditions)
                 if (!system.allGood) AlertRow(warningText(system), nav.settings)
                 PlanCard(ui, nav)
-                ui.targets.lastOrNull()?.let { finish ->
-                    GroupCard { LinkRow("Target per titik", "${formatKm(finish.km)} km, ${ui.targets.size} titik", nav.pace) }
-                }
+                NextRide(ui, nav)
                 Row(horizontalArrangement = Arrangement.spacedBy(Jarak.sm)) {
                     val list = ui.checklist
                     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -221,6 +228,18 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
             },
             onDismiss = { askNotifications = false },
         )
+    }
+}
+
+/** Yang sudah dipilih khusus untuk ride berikutnya. */
+@Composable
+private fun NextRide(ui: TodayUi, nav: TodayNav) {
+    val finish = ui.targets.lastOrNull()
+    if (ui.route == null && finish == null) return
+    GroupCard {
+        ui.route?.let { route -> LinkRow("Ikuti rute", "${route.name}, ${formatKm(route.distanceKm)} km", { nav.route(route.id) }) }
+        if (ui.route != null && finish != null) RowDivider()
+        if (finish != null) LinkRow("Target per titik", "${formatKm(finish.km)} km, ${ui.targets.size} titik", nav.pace)
     }
 }
 

@@ -42,6 +42,7 @@ class GpsRecorder(
     private val tracks: TrackDao,
     private val settings: SettingsRepository,
     private val notifier: RideNotifier,
+    private val navigator: Navigator,
 ) {
     private val manager = context.getSystemService(LocationManager::class.java)
     private val _status = MutableStateFlow(GpsStatus.OFF)
@@ -98,6 +99,7 @@ class GpsRecorder(
         while (true) {
             val update = withTimeoutOrNull(LOST_MS) { updates.receive() }
             if (update is GpsUpdate.Provider) _status.value = if (update.on) GpsStatus.SEARCHING else GpsStatus.LOCATION_OFF
+            if (update is GpsUpdate.Fix) navigator.onFix(rideId, update.fix)
             val before = track.totals
             val after = if (update is GpsUpdate.Fix) GpsTrack.add(before, update.fix) else before
             if (after == before) {

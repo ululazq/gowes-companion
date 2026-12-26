@@ -60,4 +60,6 @@ object GuideText {
         GuideEvent.WrongWay -> "Arahmu terbalik dari rute"
         GuideEvent.Arrived -> "Sampai tujuan"
     }
+
+    fun spokenNewRoute(m: Double): String = "Rute baru, ${spokenDistance(m)} ke tujuan"
 }

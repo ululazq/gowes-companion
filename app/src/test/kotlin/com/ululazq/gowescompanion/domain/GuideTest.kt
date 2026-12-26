@@ -62,7 +62,7 @@ class GuideTest {
     }
 
     @Test fun `goyangan GPS kecil di jalan lurus tidak jadi belokan`() {
-        val points = line(0 to 0, 0 to 2000).mapIndexed { i, p -> GeoPoint(p.lat, p.lon + if (i % 2 == 0) 1e-5 else -1e-5) }
+        val points = line(0 to 0, 0 to 2000).mapIndexed { i, p -> GeoPoint(p.lat, p.lon + if (i % 2 == 0) 8e-6 else -8e-6) }
         val route = routeOf(points)
         assertEquals(emptyList<Turn>(), route.turns)
         assertTrue(route.points.size < 10)

@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Hanya untuk prakiraan AQI dan cuaca serta cari lokasi di Open-Meteo. Lihat OpenMeteo.kt. -->
+    <!-- Prakiraan dari Open-Meteo, serta peta, cari tempat, dan data jalan untuk membuat rute. Lihat data/Http.kt dan ui/StreetMap.kt. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Dibawa MapLibre, tidak dipakai. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- Hanya diminta kalau user menyalakan GPS. Lokasinya tidak pernah dikirim. Lihat GpsRecorder.kt. -->
+    <!-- Hanya diminta kalau user menyalakan GPS, mengikuti rute, atau berangkat dari posisi HP. Lokasinya tidak pernah dikirim. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
@@ -23,6 +26,13 @@
     <uses-feature
         android:name="android.hardware.location.gps"
         android:required="false" />
+
+    <!-- Tanpa ini pembaca teks bawaan HP tidak terlihat oleh app. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".GowesApp"
