@@ -48,14 +48,16 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
     suspend fun route(points: List<GeoPoint>, quiet: Boolean, heading: Double? = null): RouteResult {
         val missing = roads.missing(points)
         if (missing.isNotEmpty()) return RouteResult.NeedsData(missing)
-        return mutex.withLock {
-            // Taman atau stasiun bisa hanya tersambung lewat tangga, jadi tangga boleh kalau tidak ada jalan lain
-            calculate(points, quiet, heading, stairs = false).takeIf { it is RouteResult.Found }
-                ?: calculate(points, quiet, heading, stairs = true).let { result ->
-                    // Di tengah ride titik awalnya posisi HP yang sebenarnya, jadi tidak digeser
-                    if (heading == null) result.orMoved(points) { calculate(it, quiet, null, stairs = false) } else result
-                }
-        }
+        return connect(points, quiet, heading)
+    }
+
+    private suspend fun connect(points: List<GeoPoint>, quiet: Boolean, heading: Double? = null): RouteResult = mutex.withLock {
+        // Taman atau stasiun bisa hanya tersambung lewat tangga, jadi tangga boleh kalau tidak ada jalan lain
+        calculate(points, quiet, heading, stairs = false).takeIf { it is RouteResult.Found }
+            ?: calculate(points, quiet, heading, stairs = true).let { result ->
+                // Di tengah ride titik awalnya posisi HP yang sebenarnya, jadi tidak digeser
+                if (heading == null) result.orMoved(points) { calculate(it, quiet, null, stairs = false) } else result
+            }
     }
 
     /** Menggeser titik yang terisolasi sampai 200 m, karena jalan umum terdekat biasanya di sebelahnya. */
@@ -81,7 +83,10 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
         val out = route(points, quiet)
         if (out !is RouteResult.Found) return out
         val home = listOf(out.path.points.last(), out.path.points.first())
-        val back = mutex.withLock { calculate(home, quiet, null, stairs = false, other = true) }
+        val back = mutex.withLock {
+            calculate(home, quiet, null, stairs = false, other = true).takeIf { it is RouteResult.Found }
+                ?: calculate(home, quiet, null, stairs = true, other = true)
+        }
         return if (back is RouteResult.Found) RouteResult.Found(out.path + back.path)
         else when (val same = route(home, quiet)) {
             is RouteResult.Found -> RouteResult.Found(out.path + same.path)
@@ -93,6 +98,7 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
     suspend fun loop(start: GeoPoint, km: Double, direction: LoopDirection, quiet: Boolean): RouteResult {
         var needed: Set<String> = emptySet()
         var far = false
+        var isolated = false
         val bearings = LoopSearch.bearings(direction, Random.nextDouble(360.0))
         val path = LoopSearch(start, km, bearings).run { stops ->
             val missing = roads.missing(stops)
@@ -100,13 +106,15 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
                 if (needed.isEmpty()) needed = missing
                 return@run null
             }
-            val result = mutex.withLock { calculate(stops, quiet, null, stairs = false).orMoved(stops) { calculate(it, quiet, null, stairs = false) } }
+            val result = connect(stops, quiet)
             if (result is RouteResult.FarFromRoad) far = true
+            if (result is RouteResult.Isolated && stops[result.index] == start) isolated = true
             (result as? RouteResult.Found)?.path
         }
         return when {
             path != null -> RouteResult.Found(path)
             needed.isNotEmpty() -> RouteResult.NeedsData(needed)
+            isolated -> RouteResult.Isolated(0)
             far -> RouteResult.FarFromRoad
             else -> RouteResult.NoRoad
         }
