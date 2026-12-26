@@ -14,9 +14,11 @@ import com.ululazq.gowescompanion.domain.GuideLine
 import com.ululazq.gowescompanion.domain.GuidePhase
 import com.ululazq.gowescompanion.domain.GuideState
 import com.ululazq.gowescompanion.domain.GuideText
+import com.ululazq.gowescompanion.domain.Rejoin
 import com.ululazq.gowescompanion.domain.RouteFollower
 import com.ululazq.gowescompanion.domain.RouteMath
 import com.ululazq.gowescompanion.domain.RoutedPath
+import com.ululazq.gowescompanion.domain.lengthKm
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -42,7 +44,8 @@ class Navigator(
     private val scope: CoroutineScope,
 ) {
     private class Active(val guide: Guide) {
-        val follower = RouteFollower(guide.toRoute(), guide.alongM.takeIf { it > 0 })
+        val route = guide.toRoute()
+        val follower = RouteFollower(route, guide.alongM.takeIf { it > 0 })
         var savedM = guide.alongM
     }
 
@@ -94,7 +97,7 @@ class Navigator(
             guides.setAlong(rideId, state.alongM)
             current.savedM = state.alongM
         }
-        if (state.phase == GuidePhase.KELUAR) current.guide.destination?.let { reroute(current, fix, it) }
+        if (state.phase == GuidePhase.KELUAR) reroute(current, fix, state.alongM)
     }
 
     private suspend fun load(rideId: Long): Active? {
@@ -106,16 +109,20 @@ class Navigator(
         return loaded
     }
 
-    private fun reroute(from: Active, fix: GpsFix, destination: GeoPoint) {
+    /** Ke tujuan lewat jalan baru, atau untuk rute lewat beberapa titik, kembali ke garis rutenya di depan. */
+    private fun reroute(from: Active, fix: GpsFix, alongM: Double) {
+        val here = GeoPoint(fix.lat, fix.lon)
+        val back = if (from.guide.rejoin) Rejoin.target(from.route, here, alongM) else null
+        val target = back?.let(from.route.points::get) ?: from.guide.destination ?: return
         if (rerouting?.isActive == true || fix.at < retryAt) return
         retryAt = fix.at + RETRY_MS
         _view.update { it?.copy(rerouting = true) }
         rerouting = scope.launch {
-            val result = router.route(GeoPoint(fix.lat, fix.lon), destination, from.guide.quiet, from.follower.headingNow)
+            val result = router.route(listOf(here, target), from.guide.quiet, from.follower.headingNow)
             mutex.withLock {
                 // Selama dihitung, user bisa sudah kembali ke rute atau mengganti rute
                 if (result is RouteResult.Found && active === from && _view.value?.state?.phase == GuidePhase.KELUAR) {
-                    replace(from.guide, result.path)
+                    if (back == null) replace(from.guide, result.path) else rejoin(from, result.path, back)
                 }
                 _view.update { it?.copy(rerouting = false) }
             }
@@ -135,6 +142,24 @@ class Navigator(
         guides.save(guide)
         active = Active(guide)
         tell("Rute baru", "${GuideText.distance(km * 1000)} ke tujuan", GuideText.spokenNewRoute(km * 1000))
+    }
+
+    private suspend fun rejoin(from: Active, path: RoutedPath, index: Int) {
+        val old = from.guide
+        val line = Rejoin.splice(GuideBuilder.fromRouter(path.points, path.turns), GuideLine(from.route.points, GuideLine.decodeTurns(old.turns)), index)
+        val backKm = path.lengthKm
+        val oldKm = from.route.lengthM / 1000
+        val fromKm = from.route.at[index] / 1000
+        val guide = old.copy(
+            distanceKm = backKm + oldKm - fromKm,
+            line = RouteMath.encode(line.points),
+            turns = GuideLine.encodeTurns(line.turns),
+            profile = Rejoin.climbs(RouteMath.climbs(path.points), backKm, old.climbs, oldKm, fromKm).joinToString(","),
+            alongM = 0.0,
+        )
+        guides.save(guide)
+        active = Active(guide)
+        tell("Jalan kembali ke rute", "${GuideText.distance(backKm * 1000)} lagi", GuideText.spokenWayBack(backKm * 1000))
     }
 
     private suspend fun announce(event: GuideEvent) {

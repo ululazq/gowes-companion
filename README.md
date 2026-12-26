@@ -108,15 +108,26 @@ Halaman ini mencari tahu apakah "Sudah makan" dan "Sudah minum" bisa dijawab dar
 3. Tekan **Kirim**, kunci HP, lalu buka dua notifikasinya di band. Tekan tombol atau balasan cepat kalau ada.
 4. Lihat daftar **Yang diterima app**. Kalau tekanan dari band muncul di sana, cara itu bisa dipakai saat ride.
 
+### Detak jantung saat ride
+
+App bisa membaca detak jantung langsung dari band lewat Bluetooth, tanpa Huawei Health dan tanpa server.
+
+1. Di band, buka **Pengaturan > Siaran data detak jantung** (di bahasa Inggris **HR Data Broadcasts**), lalu tekan centang.
+2. Di app, buka **Lainnya > Huawei Band > Detak jantung**, tekan **Cari band**, lalu pilih band-mu.
+3. Selama ride, layar Ride menampilkan bpm dan apakah masih di Zona 2. Kalau tiga menit terus di atas batas Zona 2, HP mengingatkan.
+
+**Belum dicoba dengan Band 11 Pro asli.** Di sebagian perangkat Huawei, sambungan ke Huawei Health terputus selama siaran menyala. Kalau itu terjadi, pengingat makan dan minum tidak sampai ke band. Cek dulu dengan **Tes getar di band** di layar itu, sebelum dipakai ride jauh.
+
 ## Navigasi
 
 App bisa memandu ride tanpa Google Maps dan tanpa cyclocomp. Ada dua cara mendapat rutenya.
 
 **Dari file GPX.** Tab **Rute**, tekan **+**, lalu pilih file dari Strava, Komoot, atau Garmin Connect.
 
-**Tanpa GPX.** Tab **Rute**, tekan **Buat rute ke tujuan**.
+**Tanpa GPX.** Tab **Rute**, tekan **Buat rute baru**.
 
-1. Ketuk tujuan di peta, atau ketik namanya lalu tekan **Cari**.
+1. Pilih **Ke tujuan**, lalu ketuk tujuan di peta atau cari namanya. Di pilihannya bisa ditambah titik yang harus dilewati, dan pulang lewat jalan lain.
+   Atau pilih **Memutar**, lalu atur jarak dan arahnya. App membuat rute yang kembali ke titik berangkat.
 2. Tekan **Buat rute**. Berangkatnya dari posisi HP, atau dari titik lain di peta.
 3. Untuk daerah yang belum pernah dipakai, app meminta mengunduh data jalannya sekali. Jakarta sampai Pekalongan ada di satu file. Ukurannya disebut di tombolnya.
 
@@ -125,19 +136,22 @@ Setelah rutenya ada, tekan **Ikuti rute ini**, lalu **Mulai Ride**. Selama dipan
 - Layar ride menampilkan arah belok berikutnya dan jaraknya dengan huruf besar.
 - Tiap belokan diberi tahu dua kali lewat notifikasi, sebelum dan saat belok, supaya bisa diteruskan Huawei Health ke band. HP boleh disimpan di saku.
 - Suara bisa dinyalakan di **Lainnya > Pengaturan > Suara petunjuk arah**. HP perlu punya suara Bahasa Indonesia yang terpasang.
-- Kalau keluar rute, HP bergetar empat kali dan app menunjukkan arah kembali. Untuk rute buatan app sendiri, rute barunya langsung dihitung.
+- Kalau keluar rute, HP bergetar empat kali dan app menunjukkan arah kembali. Untuk rute buatan app sendiri, rute barunya langsung dihitung. Kalau rutenya memutar atau lewat beberapa titik, yang dicari jalan kembali ke rute itu, supaya titik berikutnya tetap dilewati.
+- **Di depan** menampilkan minimarket, masjid, SPBU, dan bengkel terdekat di sisa rute beserta sisi jalannya, dan angin untuk 10 km berikutnya.
+
+Detail rute juga menampilkan angin saat berangkat dan pulang untuk jam start rencanamu, serta jarak terjauh tanpa minimarket.
 
 Band 11 Pro tidak bisa menerima rute, jadi yang muncul di band hanya teks notifikasinya.
 
 ### Peta offline
 
-Buka **Lainnya > Peta offline**. Unduh satu pulau, atau tekan **Unduh semua** untuk seluruh Indonesia, sekitar 1 GB. Tiap daerah berisi peta jalan dan data untuk membuat rute. Kalau terputus, unduhannya dilanjutkan dari bagian terakhir.
+Buka **Lainnya > Peta offline**. Unduh satu pulau, atau tekan **Unduh semua** untuk seluruh Indonesia, sekitar 1 GB. Tiap daerah berisi peta jalan dan data untuk membuat rute. Data tempat singgah se-Indonesia ikut terunduh, dan bisa juga diunduh sendiri. Kalau terputus, unduhannya dilanjutkan dari bagian terakhir.
 
 - Layar **Ke mana?** memakai peta dari HP untuk daerah yang sudah diunduh. Mencari nama tempat tetap butuh internet.
 - Di layar ride, tekan **Lihat peta** untuk membuka peta yang mengikuti posisimu, dengan garis rute kalau kamu mengikuti rute. GPS harus menyala. Peta tertutup sejak awal supaya baterai hemat.
 - Isinya jalan, nama tempat, air, hutan, dan taman, tanpa gambar bangunan.
 
-File petanya dibuat oleh workflow `Peta offline` di repo ini dari data OpenStreetMap, lalu disimpan di Releases dengan tag `peta`. Untuk memperbaruinya, jalankan workflow itu dari tab **Actions**, lalu tekan **Perbarui** di app.
+File peta dan tempat singgah dibuat oleh workflow `Peta offline` di repo ini dari data OpenStreetMap, lalu disimpan di Releases dengan tag `peta`. Untuk memperbaruinya, jalankan workflow itu dari tab **Actions**, lalu tekan **Perbarui** di app. Pilihan `singgah` hanya memperbarui tempat singgah.
 
 ## Matikan hemat baterai
 
@@ -186,7 +200,11 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 - **Nilai capek.** Setelah ride, isi angka 1 sampai 10 dan keluhan seperti kram atau pusing. Pelatih memakainya untuk mencari pola.
 - **Cadangan lengkap.** Lainnya > Cadangan. Ride, jalur GPS, checklist, rute, perawatan, dan pengaturan dalam satu file.
 - **Ikuti rute.** Petunjuk belok, peringatan keluar rute, sisa jarak, dan tanjakan berikutnya selama ride. Lihat [Navigasi](#navigasi).
-- **Buat rute ke tujuan.** Tab Rute. Pilih tujuan di peta atau cari namanya, tanpa file GPX. Ada pilihan jalan yang lebih sepi.
+- **Buat rute sendiri.** Tab Rute. Ke tujuan, lewat beberapa titik, pulang lewat jalan lain, atau memutar sejauh jarak yang dipilih. Ada pilihan jalan yang lebih sepi.
+- **Tempat singgah.** Minimarket, masjid, SPBU, dan bengkel di pinggir rute, tanpa internet setelah datanya diunduh.
+- **Angin di rute.** Bagian mana yang lawan angin, dihitung dari prakiraan kota pilihan dan jam lewatnya.
+- **Detak jantung saat ride.** Dari siaran detak jantung band lewat Bluetooth. Lihat [Detak jantung saat ride](#detak-jantung-saat-ride).
+- **Ekspor ride ke GPX.** Detail ride > Ekspor ke GPX, untuk ride yang direkam GPS. File-nya bisa diunggah ke Strava atau Komoot, lengkap dengan detak jantung kalau ada.
 - **Peta offline.** Lainnya > Peta offline. Per pulau atau semua sekaligus, juga untuk peta di layar ride. Lihat [Peta offline](#peta-offline).
 - **Lokasi.** Lainnya > Pengaturan > Lokasi. Bawaannya Jakarta, bisa diganti ke kota atau kecamatan lain di Indonesia.
 
@@ -200,11 +218,13 @@ App hanya menghubungi lima server. Seperti situs lain, masing-masing melihat ala
 | OpenFreeMap | Saat layar **Ke mana?** terbuka di daerah yang petanya belum diunduh | Daerah peta yang sedang dibuka |
 | Photon (Komoot) | Saat menekan **Cari** di layar itu | Nama tempat yang diketik, dan koordinat kota yang dipilih |
 | brouter.de | Saat mengunduh data jalan | Daerah mana yang diunduh, per kotak 5 derajat |
-| GitHub | Saat mengunduh peta offline | Pulau mana yang diunduh |
+| GitHub | Saat mengunduh peta offline atau tempat singgah | Pulau mana yang diunduh |
 
 Rute dihitung di HP, jadi titik berangkat dan jalurnya tidak dikirim. Peta dibuka di kota pilihan dan tidak pernah bergeser sendiri ke posisi GPS. Peta di layar ride hanya memakai file yang sudah diunduh. Rekaman GPS, log ride, rute, dan pengaturan juga tidak pernah dikirim.
 
-Izin lokasi baru diminta saat GPS dinyalakan, saat mengikuti rute, atau saat berangkat dari posisi HP. Tanpa izin itu fitur lain tetap jalan.
+Izin lokasi baru diminta saat GPS dinyalakan, saat mengikuti rute, atau saat berangkat dari posisi HP. Izin **Perangkat di sekitar** baru diminta saat mencari band untuk detak jantung. Tanpa izin-izin itu fitur lain tetap jalan.
+
+File GPX hasil ekspor berisi jalur lengkap, termasuk titik start di dekat rumah. Atur privasinya di Strava atau Komoot sebelum mengunggahnya.
 
 Kalau layar **Ke mana?** dan **Peta offline** tidak dipakai, empat server terakhir tidak pernah dihubungi. Untuk mematikan Open-Meteo: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
 
@@ -216,7 +236,7 @@ Peta online dari [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https
 
 - Getar di band bergantung pada Huawei Health dan koneksi Bluetooth. App hanya bisa memastikan notifikasinya muncul di HP.
 - Pola getar makan, minum, dan COT berbeda di HP. Band bisa memakai pola getarnya sendiri, jadi bedakan dari teksnya.
-- App tidak membaca HR dari band. Huawei tidak membuka data HR live secara bebas ke app pihak ketiga.
+- Detak jantung hanya terbaca selama siarannya menyala di band. Pembacaannya belum dicoba dengan band asli, karena emulator tidak punya Bluetooth.
 - AQI otomatis berasal dari model global dengan petak sekitar 45 km, bukan sensor di dekatmu. Udara di jalan bisa lebih buruk, jadi cek IQAir kalau angkanya mendekati batas 100 atau 150.
 - Prakiraan yang umurnya lebih dari sehari tidak dipakai lagi.
 - Jam sholat dicocokkan dengan jadwal Kemenag 2026 di enam daerah. Selisihnya paling banyak 1 menit, kecuali Maghrib di Kota Bandung yang jadwal resminya sekitar 4 menit lebih lambat.
@@ -227,7 +247,10 @@ Peta online dari [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https
 - Peta di layar ride hanya muncul untuk daerah yang sudah diunduh. Peta itu memakai baterai lebih banyak, dan seberapa banyak belum diukur di HP asli.
 - Isi peta offline tidak berubah sendiri. Jalan baru terbaca setelah workflow petanya dijalankan lagi dan daerahnya diperbarui.
 - Rute dihitung dari data OpenStreetMap. Jalan yang ditutup, rusak, atau baru diubah arahnya bisa belum tercatat. Rambu di jalan selalu menang.
-- Rute buatan app dibatasi 250 km garis lurus.
+- Rute buatan app dibatasi 250 km garis lurus, dan rute memutar 200 km. Jarak rute memutar bisa meleset, karena menyesuaikan jalan yang ada.
+- Tempat singgah hanya yang sudah dicatat di OpenStreetMap, dan jam bukanya tidak diketahui.
+- Angin di rute memakai prakiraan satu kota untuk ketinggian 10 m. Untuk rute yang mulai lebih dari 50 km dari kota itu, anginnya tidak ditampilkan.
+- Ride yang direkam sebelum versi 0.9.0 tidak bisa diekspor ke GPX, karena jam tiap titiknya belum disimpan.
 - Rute yang disimpan sebelum versi 0.7.0 harus diimpor ulang supaya bisa diikuti.
 - Gambar bentuk rute tidak memuat nama jalan. Peta jalan ada di layar **Ke mana?** dan di layar ride.
 - Km perawatan hanya menghitung ride yang jaraknya sudah diisi.
@@ -275,6 +298,7 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Kunci tanda tangan tetap di GitHub Secrets | Android hanya menerima pembaruan yang ditandatangani kunci yang sama. |
 | Tes tombol musik memutar suara hening | Android memberikan tombol musik ke app yang terakhir memutar suara. Hanya menyala selama halaman tesnya dipakai. |
 | Tangga hanya dipakai kalau tidak ada jalan lain | Di data peta, sebagian taman dan stasiun hanya tersambung lewat tangga. Kalau tangga dilarang sama sekali, rute dari sana tidak bisa dibuat. |
+| Titik di gang buntu atau kompleks tertutup digeser sampai 200 m | Dari 1.000 lebih titik acak di Jakarta, sekitar 1 dari 50 tidak tersambung ke jalan umum. Di luar kompleks tertutup, jalan umumnya biasanya cuma 50 sampai 100 m di sebelahnya. |
 | BRouter untuk menghitung rute | Dibuat untuk sepeda, menghitung di HP tanpa internet, dan lisensinya MIT. Tidak ada di Maven, jadi JAR rilis 1.7.11 disimpan di `app/libs`. |
 | MapLibre dan OpenFreeMap untuk peta | Gratis tanpa akun dan tanpa API key. |
 | Peta offline dibuat sendiri, lalu disimpan di Releases | OpenFreeMap hanya mengizinkan unduhan kecil. Releases gratis, dan unduhannya bisa disambung. |
@@ -282,6 +306,9 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Unduhan peta memakai service `dataSync` | Unduhan besar tetap jalan saat layar mati. Batasnya 6 jam per hari. |
 | Photon untuk cari tempat | Tanpa key. Server Nominatim resmi membatasi pemakaian dari app. |
 | Kode mesin peta dipadatkan di dalam APK | Tanpa itu APK jauh lebih besar, karena berisi kode untuk tiga jenis prosesor. |
+| Rute memutar dari titik di lingkaran, bukan mode bawaan BRouter | Jaraknya bisa disesuaikan sampai pas, dan gang buntu yang ikut terpilih bisa dibuang. |
+| Detak jantung lewat siaran Bluetooth standar | Tidak butuh SDK, akun, atau persetujuan Huawei, dan jalan juga dengan sabuk dada. |
+| Tempat singgah satu file untuk se-Indonesia | Ukurannya hanya beberapa MB, jadi tidak perlu dibagi per pulau. |
 | Belokan dicocokkan dari jarak tempuh dan arah, bukan titik terdekat | Rute bolak-balik lewat jalan yang sama tidak tertukar. |
 | Tanpa Hilt | Satu modul dan sedikit objek. `AppContainer` cukup. |
 | AGP 9.5.3, Gradle 9.6.0, Kotlin 2.3.21, SDK 37 | Versi stabil yang kompatibel satu sama lain per Desember 2026. |

@@ -2,13 +2,17 @@ package com.ululazq.gowescompanion.data
 
 import android.content.Context
 import com.ululazq.gowescompanion.domain.GeoPoint
+import com.ululazq.gowescompanion.domain.GuideRoute
 import com.ululazq.gowescompanion.domain.OfflineRegion
 import com.ululazq.gowescompanion.domain.OfflineStyle
 import com.ululazq.gowescompanion.domain.RoadTiles
+import com.ululazq.gowescompanion.domain.RouteSpot
+import com.ululazq.gowescompanion.domain.RouteSpots
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,13 +31,15 @@ import kotlinx.coroutines.withContext
 
 data class RoadTile(val name: String, val bytes: Long, val savedAt: Long)
 data class SavedMap(val region: OfflineRegion, val file: File, val bytes: Long, val savedAt: Long)
+data class SavedSpots(val bytes: Long, val savedAt: Long)
 
-/** [seaOnly] kotak yang isinya laut saja, dan [partial] peta yang baru terunduh sebagian. */
+/** [seaOnly] kotak yang isinya laut saja, dan [partial] peta yang baru terunduh sebagian. [spots] tempat singgah se-Indonesia. */
 data class OfflineFiles(
     val roads: List<RoadTile>,
     val maps: List<SavedMap>,
     val seaOnly: Set<String>,
     val partial: Map<OfflineRegion, Long>,
+    val spots: SavedSpots? = null,
 ) {
     fun map(region: OfflineRegion) = maps.firstOrNull { it.region == region }
 
@@ -96,11 +102,13 @@ class OfflineData(private val context: Context, private val scope: CoroutineScop
             },
             seaOnly = roads.filter { it.name.endsWith(SEA) }.mapTo(mutableSetOf()) { it.name.removeSuffix(SEA) },
             partial = OfflineRegion.entries.associateWith { partOf(it).length() }.filterValues { it > 0 },
+            spots = spotFile.takeIf { it.exists() }?.let { SavedSpots(it.length(), it.lastModified()) },
         )
     }
 
-    suspend fun missing(from: GeoPoint, to: GeoPoint): Set<String> = withContext(Dispatchers.IO) {
-        RoadTiles.between(from, to).filterTo(linkedSetOf()) { !roadFile(it).exists() && !seaMark(it).exists() }
+    /** Kotak data jalan yang dilewati [points] berurutan dan belum ada di HP. */
+    suspend fun missing(points: List<GeoPoint>): Set<String> = withContext(Dispatchers.IO) {
+        points.zipWithNext(RoadTiles::between).flatten().filterTo(linkedSetOf()) { !roadFile(it).exists() && !seaMark(it).exists() }
     }
 
     /** Ukuran unduhan dalam byte. */
@@ -136,7 +144,24 @@ class OfflineData(private val context: Context, private val scope: CoroutineScop
         val state = _files.value ?: return
         val maps = regions.filter { again || state.map(it) == null }
         val roads = regions.flatMapTo(linkedSetOf()) { if (again) it.roads - state.seaOnly else state.missingRoads(it) }
-        start(maps.map(::mapItem) + roads.map(::roadItem))
+        start(maps.map(::mapItem) + roads.map(::roadItem) + if (state.spots == null) listOf(spotItem()) else emptyList())
+    }
+
+    fun downloadSpots() = start(listOf(spotItem()))
+
+    suspend fun deleteSpots() {
+        withContext(Dispatchers.IO) { spotFile.delete() }
+        refresh()
+    }
+
+    /** Null kalau datanya belum diunduh. */
+    suspend fun spotsAlong(route: GuideRoute): List<RouteSpot>? = withContext(Dispatchers.IO) {
+        if (!spotFile.exists()) return@withContext null
+        try {
+            RouteSpots.along(route, GZIPInputStream(spotFile.inputStream()).bufferedReader().use { RouteSpots.read(it, route.points) })
+        } catch (_: IOException) {
+            null
+        }
     }
 
     /** Yang terputus dilanjutkan dari byte terakhir. */
@@ -271,6 +296,9 @@ class OfflineData(private val context: Context, private val scope: CoroutineScop
     private fun mapItem(region: OfflineRegion) =
         Item("$MAPS_URL/${region.id}$MAP", partOf(region), { File(mapDir, "${region.id}.${System.currentTimeMillis()}$MAP") })
 
+    private val spotFile = File(mapDir, SPOTS)
+    private fun spotItem() = Item("$MAPS_URL/$SPOTS", File(mapDir, "singgah.part"), { spotFile })
+
     private fun File.isMapOf(region: OfflineRegion) = name.startsWith("${region.id}.") && name.endsWith(MAP)
     private fun partOf(region: OfflineRegion) = File(mapDir, "${region.id}.part")
     private fun tagOf(part: File) = File(part.path.removeSuffix(".part") + ".tag")
@@ -282,6 +310,7 @@ class OfflineData(private val context: Context, private val scope: CoroutineScop
         const val ROAD = ".rd5"
         const val SEA = ".kosong"
         const val MAP = ".pmtiles"
+        const val SPOTS = "singgah.csv.gz"
         const val SPARE_BYTES = 50_000_000L
         const val HTTP_RANGE_INVALID = 416
         val RETRY_MS = longArrayOf(0, 2_000, 5_000)

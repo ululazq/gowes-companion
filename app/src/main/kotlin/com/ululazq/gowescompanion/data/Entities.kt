@@ -10,6 +10,7 @@ import com.ululazq.gowescompanion.domain.Complaint
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.GuideLine
 import com.ululazq.gowescompanion.domain.GuideRoute
+import com.ululazq.gowescompanion.domain.HeartTotals
 import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.ReminderTimer
 import com.ululazq.gowescompanion.domain.RideLog
@@ -170,6 +171,8 @@ data class SavedRoute(
     val destLat: Double? = null,
     val destLon: Double? = null,
     @ColumnInfo(defaultValue = "0") val quiet: Boolean = false,
+    /** Rute lewat beberapa titik. Kalau user keluar rute, yang dicari jalan kembali ke garisnya, bukan langsung ke tujuan. */
+    @ColumnInfo(defaultValue = "0") val rejoin: Boolean = false,
 ) {
     val climbs: List<Int> get() = profile.split(',').mapNotNull { it.toIntOrNull() }
 }
@@ -189,18 +192,20 @@ data class Guide(
     val destLat: Double?,
     val destLon: Double?,
     val quiet: Boolean,
+    @ColumnInfo(defaultValue = "0") val rejoin: Boolean = false,
     /** Letak terakhir di rute, supaya jalan yang dilewati dua kali tidak tertukar setelah app hidup lagi. */
     val alongM: Double = 0.0,
 ) {
     val destination: GeoPoint? get() = if (destLat == null || destLon == null) null else GeoPoint(destLat, destLon)
 
-    fun toRoute() = GuideRoute(
-        RouteMath.decode(line), GuideLine.decodeTurns(turns), profile.split(',').mapNotNull { it.toIntOrNull() }, distanceKm,
-    )
+    val climbs: List<Int> get() = profile.split(',').mapNotNull { it.toIntOrNull() }
+
+    fun toRoute() = GuideRoute(RouteMath.decode(line), GuideLine.decodeTurns(turns), climbs, distanceKm)
 
     companion object {
         fun of(rideId: Long, route: SavedRoute) = Guide(
             rideId, route.name, route.distanceKm, route.line, route.turns, route.profile, route.destLat, route.destLon, route.quiet,
+            route.rejoin,
         )
     }
 }
@@ -221,6 +226,22 @@ data class RideTrack(
 /** Bentuk jalur satu ride, untuk gambar kecil di Riwayat. */
 data class RidePath(val rideId: Long, val path: String)
 
-/** Penampung jalur selama ride berjalan. Isinya dipindah ke [RideTrack.path] lalu dihapus. */
+/** Penampung jalur selama ride berjalan. Isinya dipindah ke [RideTrack.path] dan [RideTraceRow] lalu dihapus. */
 @Entity(tableName = "track_points", indices = [Index("rideId")])
-data class TrackPoint(@PrimaryKey(autoGenerate = true) val id: Long = 0, val rideId: Long, val lat: Double, val lon: Double)
+data class TrackPoint(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val rideId: Long,
+    val lat: Double,
+    val lon: Double,
+    /** 0 untuk titik yang direkam sebelum versi 0.9, yang belum menyimpan jam. */
+    @ColumnInfo(defaultValue = "0") val at: Long = 0,
+    val hr: Int? = null,
+)
+
+/** Jalur dengan jam dan detak jantung untuk ekspor GPX, dibaca lewat RideTrace.decode. */
+@Entity(tableName = "ride_traces")
+data class RideTraceRow(@PrimaryKey val rideId: Long, val points: String)
+
+/** Dari band yang menyiarkan detak jantung. Terpisah dari [Ride] karena berubah terus selama ride. */
+@Entity(tableName = "ride_hearts")
+data class RideHeart(@PrimaryKey val rideId: Long, @Embedded val totals: HeartTotals)

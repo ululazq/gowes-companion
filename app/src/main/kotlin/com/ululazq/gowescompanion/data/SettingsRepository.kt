@@ -66,6 +66,10 @@ data class Settings(
     /** Rute yang dipandu di ride berikutnya. Dikosongkan begitu ride dimulai. */
     val rideRouteId: Long? = null,
     val guideVoice: Boolean = false,
+    /** Band yang dibaca detak jantungnya selama ride. */
+    val heartAddress: String? = null,
+    val heartName: String? = null,
+    val heartAlert: Boolean = true,
 ) {
     val plannedMinutes: Int? get() = CarbCalculator.plannedMinutes(planDurationMin, planDistanceKm, speedKmh)
 
@@ -153,6 +157,9 @@ class SettingsRepository(context: Context) {
             gps = p[Keys.gps] ?: d.gps,
             rideRouteId = p[Keys.rideRoute],
             guideVoice = p[Keys.guideVoice] ?: d.guideVoice,
+            heartAddress = p[Keys.heartAddress],
+            heartName = p[Keys.heartName],
+            heartAlert = p[Keys.heartAlert] ?: d.heartAlert,
         )
     }
 
@@ -193,6 +200,9 @@ class SettingsRepository(context: Context) {
         p[Keys.gps] = s.gps
         s.rideRouteId?.let { p[Keys.rideRoute] = it } ?: p.remove(Keys.rideRoute)
         p[Keys.guideVoice] = s.guideVoice
+        s.heartAddress?.let { p[Keys.heartAddress] = it } ?: p.remove(Keys.heartAddress)
+        s.heartName?.let { p[Keys.heartName] = it } ?: p.remove(Keys.heartName)
+        p[Keys.heartAlert] = s.heartAlert
     }
 
     private fun minuteToTime(minute: Int) = LocalTime.of(minute / 60, minute % 60)
@@ -232,5 +242,8 @@ class SettingsRepository(context: Context) {
         val gps = booleanPreferencesKey("gps")
         val rideRoute = longPreferencesKey("ride_route")
         val guideVoice = booleanPreferencesKey("guide_voice")
+        val heartAddress = stringPreferencesKey("heart_address")
+        val heartName = stringPreferencesKey("heart_name")
+        val heartAlert = booleanPreferencesKey("heart_alert")
     }
 }

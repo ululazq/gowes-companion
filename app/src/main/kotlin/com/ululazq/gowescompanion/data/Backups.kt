@@ -92,6 +92,8 @@ class Backups(private val context: Context, private val database: AppDatabase, p
         database.serviceDao().getAll()
         database.routeDao().getAll()
         database.trackDao().getAll()
+        database.trackDao().getAllTraces()
+        database.heartDao().getAll()
     }
 
     private fun readAll(cursor: Cursor): BackupTable {
@@ -109,6 +111,8 @@ class Backups(private val context: Context, private val database: AppDatabase, p
     }
 
     private companion object {
+        const val OF_FINISHED = "rideId IN (SELECT id FROM rides WHERE endedAt IS NOT NULL)"
+
         /** Ride yang masih berjalan tidak ikut, karena pengingatnya tidak bisa dipindahkan. */
         val TABLES = mapOf(
             "checklist_items" to "SELECT * FROM checklist_items",
@@ -116,7 +120,9 @@ class Backups(private val context: Context, private val database: AppDatabase, p
             "rides" to "SELECT * FROM rides WHERE endedAt IS NOT NULL",
             "service_parts" to "SELECT * FROM service_parts",
             "routes" to "SELECT * FROM routes",
-            "ride_tracks" to "SELECT * FROM ride_tracks WHERE rideId IN (SELECT id FROM rides WHERE endedAt IS NOT NULL)",
+            "ride_tracks" to "SELECT * FROM ride_tracks WHERE $OF_FINISHED",
+            "ride_traces" to "SELECT * FROM ride_traces WHERE $OF_FINISHED",
+            "ride_hearts" to "SELECT * FROM ride_hearts WHERE $OF_FINISHED",
         )
         val REQUIRED = setOf("checklist_items", "rides", "routes", "service_parts")
     }

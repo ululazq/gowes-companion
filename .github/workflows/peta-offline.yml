@@ -3,6 +3,12 @@ name: Peta offline
 # Dijalankan manual kalau petanya mau diperbarui. Hasilnya diunduh app dari Releases, tag "peta".
 on:
   workflow_dispatch:
+    inputs:
+      isi:
+        description: Yang diperbarui
+        type: choice
+        options: [semua, peta, singgah]
+        default: semua
 
 permissions:
   contents: read
@@ -11,6 +17,7 @@ concurrency: peta-offline
 
 jobs:
   buat:
+    if: inputs.isi != 'singgah'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -53,8 +60,37 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  # Minimarket, masjid, SPBU, dan bengkel se-Indonesia dalam satu file kecil
+  singgah:
+    if: inputs.isi != 'peta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Unduh data OpenStreetMap
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -A GowesCompanion -o indonesia.osm.pbf https://download.geofabrik.de/asia/indonesia-latest.osm.pbf
+          test "$(stat -c %s indonesia.osm.pbf)" -gt 500000000
+      - name: Ambil titik singgah
+        run: |
+          osmium tags-filter indonesia.osm.pbf -o singgah.osm.pbf \
+            nwr/shop=convenience,supermarket,bicycle,tyres,motorcycle_repair \
+            nwr/amenity=place_of_worship,fuel,bicycle_repair_station
+          osmium export singgah.osm.pbf -f geojsonseq -o singgah.geojsonseq
+          python3 .github/scripts/singgah.py singgah.geojsonseq singgah.csv.gz
+          ls -l singgah.*
+          zcat singgah.csv.gz | shuf -n 20 --random-source=singgah.csv.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: peta-singgah
+          path: singgah.csv.gz
+          compression-level: 0
+          retention-days: 1
+
   terbitkan:
-    needs: buat
+    needs: [buat, singgah]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -69,12 +105,12 @@ jobs:
       - name: Terbitkan di Releases
         run: |
           cat > catatan.md <<EOF
-          File peta untuk Gowes Companion. Diunduh dari dalam app, tidak perlu diunduh sendiri.
+          File peta dan titik singgah untuk Gowes Companion. Diunduh dari dalam app, tidak perlu diunduh sendiri.
 
-          Dibuat $(date -u +%Y-%m-%d) dengan Planetiler. Data © OpenStreetMap contributors (ODbL 1.0), diambil dari Geofabrik. Skema © OpenMapTiles (CC BY 4.0).
+          Diperbarui $(date -u +%Y-%m-%d). Peta dibuat dengan Planetiler. Data © OpenStreetMap contributors (ODbL 1.0), diambil dari Geofabrik. Skema © OpenMapTiles (CC BY 4.0).
           EOF
           sed -i 's/^ *//' catatan.md
           gh release view peta > /dev/null 2>&1 || gh release create peta --title "Peta offline" --notes-file catatan.md --latest=false
-          gh release upload peta *.pmtiles --clobber
+          gh release upload peta $(ls *.pmtiles singgah.csv.gz 2> /dev/null) --clobber
           gh release edit peta --notes-file catatan.md
           gh release view peta --json assets --jq '.assets[]|"\(.name) \(.size)"'

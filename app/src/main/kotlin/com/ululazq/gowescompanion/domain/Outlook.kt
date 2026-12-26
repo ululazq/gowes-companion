@@ -11,6 +11,8 @@ data class HourForecast(
     val feelsLike: Double?,
     val windKmh: Double?,
     val pm25: Double? = null,
+    /** Arah datangnya angin dalam derajat, 0 berarti dari utara. */
+    val windFrom: Double? = null,
 )
 
 /** Kondisi terburuk selama ride, bukan rata-ratanya. */

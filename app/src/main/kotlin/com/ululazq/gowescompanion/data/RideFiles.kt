@@ -2,10 +2,12 @@ package com.ululazq.gowescompanion.data
 
 import android.content.Context
 import android.net.Uri
+import com.ululazq.gowescompanion.domain.Gpx
 import com.ululazq.gowescompanion.domain.ImportPlan
 import com.ululazq.gowescompanion.domain.LoggedRide
 import com.ululazq.gowescompanion.domain.RideCsv
 import com.ululazq.gowescompanion.domain.RideFile
+import com.ululazq.gowescompanion.domain.RideTrace
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
@@ -19,13 +21,19 @@ import kotlinx.coroutines.withContext
 /** Hasil baca file yang belum disimpan. User melihat ringkasannya dulu. */
 data class ImportPreview(val file: RideFile, val new: List<Ride>, val changed: List<Ride>, val alreadyLogged: Int)
 
-class RideFiles(private val context: Context, private val rides: RideDao) {
+class RideFiles(private val context: Context, private val rides: RideDao, private val tracks: TrackDao) {
 
     suspend fun export(uri: Uri): Int = withContext(Dispatchers.IO) {
         val logs = rides.getFinished().mapNotNull { ride -> ride.endedAt?.let(ride::toLog) }
         val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw FileNotFoundException(uri.toString())
         output.use { it.write(RideCsv.write(logs, ZoneId.systemDefault()).toByteArray()) }
         logs.size
+    }
+
+    suspend fun exportGpx(uri: Uri, rideId: Long, name: String) = withContext(Dispatchers.IO) {
+        val points = RideTrace.decode(tracks.trace(rideId)?.points.orEmpty())
+        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw FileNotFoundException(uri.toString())
+        output.use { it.write(Gpx.write(name, points).toByteArray()) }
     }
 
     /** Null berarti isinya bukan log ride yang dikenal. */
