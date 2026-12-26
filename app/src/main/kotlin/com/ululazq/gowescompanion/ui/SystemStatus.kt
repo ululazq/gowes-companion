@@ -64,6 +64,9 @@ fun Context.openAppDetails() = openFirstAvailable(appDetails())
 
 fun Context.openLocationSettings() = openFirstAvailable(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
 
+/** Layar ini ada di semua HP, tapi Android tidak menyediakan nama resminya. */
+fun Context.openVoiceSettings() = openFirstAvailable(Intent("com.android.settings.TTS_SETTINGS"), Intent(Settings.ACTION_SETTINGS))
+
 fun Context.openNotificationSettings() = openFirstAvailable(
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
     appDetails(),

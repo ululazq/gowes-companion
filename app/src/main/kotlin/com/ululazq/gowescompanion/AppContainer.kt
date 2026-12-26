@@ -11,13 +11,19 @@ import com.ululazq.gowescompanion.data.ConditionsRepository
 import com.ululazq.gowescompanion.data.ForecastScheduler
 import com.ululazq.gowescompanion.data.OpenMeteo
 import com.ululazq.gowescompanion.data.RideFiles
+import com.ululazq.gowescompanion.data.RoadData
+import com.ululazq.gowescompanion.data.RoadRouter
 import com.ululazq.gowescompanion.data.RouteRepository
 import com.ululazq.gowescompanion.data.SettingsRepository
+import com.ululazq.gowescompanion.data.SpotSearch
 import com.ululazq.gowescompanion.ride.BandProbe
+import com.ululazq.gowescompanion.ride.CurrentPosition
 import com.ululazq.gowescompanion.ride.GpsRecorder
+import com.ululazq.gowescompanion.ride.Navigator
 import com.ululazq.gowescompanion.ride.RideAlarm
 import com.ululazq.gowescompanion.ride.RideController
 import com.ululazq.gowescompanion.ride.RideNotifier
+import com.ululazq.gowescompanion.ride.Speaker
 import com.ululazq.gowescompanion.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,9 +50,17 @@ class AppContainer(context: Context) {
     val backups = Backups(context, database, settings)
     val notifier = RideNotifier(context)
     val bandProbe = BandProbe(context, notifier)
-    val gps = GpsRecorder(context, rides, tracks, settings, notifier)
-    val rideController =
-        RideController(context, rides, settings, conditions, notifier, RideAlarm(context), tracks, gps)
+    val roads = RoadData(context, receiverScope)
+    val router = RoadRouter(context, roads)
+    val spots = SpotSearch()
+    val speaker = Speaker(context)
+    val guides = database.guideDao()
+    val navigator = Navigator(context, guides, settings, notifier, speaker, router, receiverScope)
+    val gps = GpsRecorder(context, rides, tracks, settings, notifier, navigator)
+    val position = CurrentPosition(context, gps)
+    val rideController = RideController(
+        context, rides, settings, conditions, notifier, RideAlarm(context), tracks, gps, database.routeDao(), navigator,
+    )
     val widget = WidgetUpdater(context, conditions, rides)
 }
 

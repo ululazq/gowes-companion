@@ -8,7 +8,7 @@ Arah ini dari brief pemilik app: kalem dan menyatu, tapi tetap terbaca sekilas. 
 
 ## Isi layar
 
-- Satu layar menjawab satu pertanyaan. Hari Ini: boleh gowes atau tidak. Ride: kapan makan lagi.
+- Satu layar menjawab satu pertanyaan. Hari Ini: boleh gowes atau tidak. Ride: kapan makan lagi. Saat mengikuti rute: belok ke mana.
 - Yang tampil lebih dulu angka besar dengan label kecil, bukan kalimat.
 - Penjelasan ada di layar berikutnya, atau di baris yang terbuka saat diketuk (`MoreInfo`).
 - Empat tab: Hari Ini, Rute, Riwayat, Lainnya. Tiap layar lain punya tombol kembali.
@@ -56,6 +56,9 @@ Teks di tombol utama 9,9.
 | Cincin di layar ride | Sisa waktu makan terbaca dari ujung mata tanpa membaca angkanya. Saat waktunya makan, cincin penuh, warnanya kuning tua, dan tulisannya berganti. |
 | Tombol "Sudah makan" dan "Sudah minum" menempel di bawah | Selalu di tempat yang sama, jadi bisa ditekan tanpa mencari. "Selesai" dipindah ke atas supaya tidak tertekan. |
 | Bentuk jalur di kartu rute dan ride | Rute lebih cepat dikenali dari bentuknya daripada dari namanya. |
+| Panah belok paling atas saat dipandu, cincin makan diganti angkanya saja | Salah belok terjadi dalam hitungan detik, sedangkan waktu makan bisa dibaca belakangan. |
+| Panah digambar dari sudut belok, bukan ikon | Belok, serong, dan tajam terbaca beda dari jauh. Bundaran memuat nomor pintu keluarnya. |
+| Peta jalan hanya di layar pilih tujuan | Sambil jalan, panah dan jarak lebih cepat dibaca daripada peta. Titik di peta putih supaya hijau tetap untuk tombol. |
 | Batang km per hari berwarna netral | Datanya cukup dibaca dari tinggi batang. Hijau disimpan untuk aksi. |
 | Garis rute putih, start bulat, finis kotak | Bedanya start dan finis terbaca dari bentuk, bukan warna. |
 | Font Barlow, angka selebar sama | Bentuk hurufnya terinspirasi rambu jalan. Angka tidak bergeser saat berubah. |

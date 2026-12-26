@@ -63,6 +63,9 @@ data class Settings(
     /** Target waktu untuk ride berikutnya, dibaca lewat Pacing.decode. Dikosongkan begitu ride dimulai. */
     val rideTargets: String = "",
     val gps: Boolean = false,
+    /** Rute yang dipandu di ride berikutnya. Dikosongkan begitu ride dimulai. */
+    val rideRouteId: Long? = null,
+    val guideVoice: Boolean = false,
 ) {
     val plannedMinutes: Int? get() = CarbCalculator.plannedMinutes(planDurationMin, planDistanceKm, speedKmh)
 
@@ -148,6 +151,8 @@ class SettingsRepository(context: Context) {
             restMin = p[Keys.restMin] ?: d.restMin,
             rideTargets = p[Keys.rideTargets] ?: d.rideTargets,
             gps = p[Keys.gps] ?: d.gps,
+            rideRouteId = p[Keys.rideRoute],
+            guideVoice = p[Keys.guideVoice] ?: d.guideVoice,
         )
     }
 
@@ -186,6 +191,8 @@ class SettingsRepository(context: Context) {
         p[Keys.restMin] = s.restMin
         p[Keys.rideTargets] = s.rideTargets
         p[Keys.gps] = s.gps
+        s.rideRouteId?.let { p[Keys.rideRoute] = it } ?: p.remove(Keys.rideRoute)
+        p[Keys.guideVoice] = s.guideVoice
     }
 
     private fun minuteToTime(minute: Int) = LocalTime.of(minute / 60, minute % 60)
@@ -223,5 +230,7 @@ class SettingsRepository(context: Context) {
         val restMin = intPreferencesKey("rest_min")
         val rideTargets = stringPreferencesKey("ride_targets")
         val gps = booleanPreferencesKey("gps")
+        val rideRoute = longPreferencesKey("ride_route")
+        val guideVoice = booleanPreferencesKey("guide_voice")
     }
 }

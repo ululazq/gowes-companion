@@ -128,10 +128,14 @@ interface RideDao {
     @Query("DELETE FROM track_points WHERE rideId = :id")
     suspend fun deletePoints(id: Long)
 
+    @Query("DELETE FROM guides WHERE rideId = :id")
+    suspend fun deleteGuide(id: Long)
+
     @Transaction
     suspend fun deleteFinished(id: Long) {
         if (deleteRide(id) == 0) return
         deleteTrack(id)
+        deleteGuide(id)
         deletePoints(id)
     }
 }
@@ -207,6 +211,9 @@ interface RouteDao {
     @Query("SELECT * FROM routes WHERE id = :id")
     fun observe(id: Long): Flow<SavedRoute?>
 
+    @Query("SELECT * FROM routes WHERE id = :id")
+    suspend fun get(id: Long): SavedRoute?
+
     @Insert
     suspend fun insert(route: SavedRoute): Long
 
@@ -214,10 +221,34 @@ interface RouteDao {
     suspend fun delete(id: Long)
 }
 
+@Dao
+interface GuideDao {
+    @Query("SELECT * FROM guides WHERE rideId = :rideId")
+    suspend fun get(rideId: Long): Guide?
+
+    @Query("SELECT name FROM guides WHERE rideId = :rideId")
+    fun observeName(rideId: Long): Flow<String?>
+
+    @Query("SELECT * FROM guides")
+    suspend fun getAll(): List<Guide>
+
+    @Upsert
+    suspend fun save(guide: Guide)
+
+    @Query("UPDATE guides SET alongM = :alongM WHERE rideId = :rideId")
+    suspend fun setAlong(rideId: Long, alongM: Double)
+
+    @Query("DELETE FROM guides WHERE rideId = :rideId")
+    suspend fun delete(rideId: Long)
+
+    @Query("DELETE FROM guides")
+    suspend fun deleteAll()
+}
+
 @Database(
     entities = [
         ChecklistItem::class, DayConditions::class, Ride::class, ServicePart::class, SavedRoute::class, RideTrack::class,
-        TrackPoint::class,
+        TrackPoint::class, Guide::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = false,
@@ -229,14 +260,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun serviceDao(): ServiceDao
     abstract fun routeDao(): RouteDao
     abstract fun trackDao(): TrackDao
+    abstract fun guideDao(): GuideDao
 
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "gowes.db")
                 .addCallback(SeedDefaults)
-                .addMigrations(AddServiceAndRoutes, AddTracksAndEffort)
+                .addMigrations(AddServiceAndRoutes, AddTracksAndEffort, AddGuides)
                 .build()
     }
 
@@ -290,6 +322,21 @@ abstract class AppDatabase : RoomDatabase() {
                     "rideId INTEGER NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL)",
             )
             db.execSQL("CREATE INDEX IF NOT EXISTS index_track_points_rideId ON track_points (rideId)")
+        }
+    }
+
+    private object AddGuides : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE routes ADD COLUMN line TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE routes ADD COLUMN turns TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE routes ADD COLUMN destLat REAL")
+            db.execSQL("ALTER TABLE routes ADD COLUMN destLon REAL")
+            db.execSQL("ALTER TABLE routes ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS guides (rideId INTEGER NOT NULL, name TEXT NOT NULL, distanceKm REAL NOT NULL, " +
+                    "line TEXT NOT NULL, turns TEXT NOT NULL, profile TEXT NOT NULL, destLat REAL, destLon REAL, " +
+                    "quiet INTEGER NOT NULL, alongM REAL NOT NULL, PRIMARY KEY(rideId))",
+            )
         }
     }
 }

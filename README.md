@@ -1,8 +1,8 @@
 # Gowes Companion
 
-Teman ride untuk satu pesepeda endurance: checklist persiapan, pengingat makan dan minum yang sampai ke smartband, hitungan bekal karbo, putusan AQI dan hujan, batas waktu sholat, zona HR, log ride dengan rekaman GPS, dan pelatih yang menghitung COT serta saran latihan dari log itu.
+Teman ride untuk satu pesepeda endurance: checklist persiapan, pengingat makan dan minum yang sampai ke smartband, hitungan bekal karbo, putusan AQI dan hujan, batas waktu sholat, zona HR, petunjuk arah, log ride dengan rekaman GPS, dan pelatih yang menghitung COT serta saran latihan dari log itu.
 
-Semua data tersimpan di HP. Internet hanya dipakai untuk mengambil prakiraan AQI dan cuaca, tanpa akun dan tanpa API key. Tanpa internet pun app tetap jalan.
+Semua data tersimpan di HP. Internet hanya dipakai untuk prakiraan AQI dan cuaca, dan untuk memilih tujuan di peta. Tanpa akun dan tanpa API key. Tanpa internet pun app tetap jalan.
 
 **Android Studio tidak dibutuhkan.** Laptop juga tidak perlu JDK, Gradle, atau Android SDK. APK dibuat oleh GitHub Actions.
 
@@ -108,6 +108,27 @@ Halaman ini mencari tahu apakah "Sudah makan" dan "Sudah minum" bisa dijawab dar
 3. Tekan **Kirim**, kunci HP, lalu buka dua notifikasinya di band. Tekan tombol atau balasan cepat kalau ada.
 4. Lihat daftar **Yang diterima app**. Kalau tekanan dari band muncul di sana, cara itu bisa dipakai saat ride.
 
+## Navigasi
+
+App bisa memandu ride tanpa Google Maps dan tanpa cyclocomp. Ada dua cara mendapat rutenya.
+
+**Dari file GPX.** Tab **Rute**, tekan **+**, lalu pilih file dari Strava, Komoot, atau Garmin Connect.
+
+**Tanpa GPX.** Tab **Rute**, tekan **Buat rute ke tujuan**.
+
+1. Ketuk tujuan di peta, atau ketik namanya lalu tekan **Cari**.
+2. Tekan **Buat rute**. Berangkatnya dari posisi HP, atau dari titik lain di peta.
+3. Untuk daerah yang belum pernah dipakai, app meminta mengunduh data jalannya sekali. Jakarta sampai Pekalongan ada di satu file. Ukurannya disebut di tombolnya.
+
+Setelah rutenya ada, tekan **Ikuti rute ini**, lalu **Mulai Ride**. Selama dipandu, internet tidak dibutuhkan.
+
+- Layar ride menampilkan arah belok berikutnya dan jaraknya dengan huruf besar.
+- Tiap belokan diberi tahu dua kali lewat notifikasi, sebelum dan saat belok, supaya bisa diteruskan Huawei Health ke band. HP boleh disimpan di saku.
+- Suara bisa dinyalakan di **Lainnya > Pengaturan > Suara petunjuk arah**. HP perlu punya suara Bahasa Indonesia yang terpasang.
+- Kalau keluar rute, HP bergetar empat kali dan app menunjukkan arah kembali. Untuk rute buatan app sendiri, rute barunya langsung dihitung.
+
+Band 11 Pro tidak bisa menerima rute, jadi yang muncul di band hanya teks notifikasinya.
+
 ## Matikan hemat baterai
 
 HP bisa menghentikan app di tengah ride demi menghemat baterai.
@@ -154,17 +175,30 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 - **GPS saat ride.** Bawaannya mati. Nyalakan dari layar ride atau Pengaturan. App mencatat jarak dan kecepatan, memperkirakan jam sampai di titik berikutnya dan di finis, lalu memberi notifikasi sekali kalau kamu bakal telat. Jaraknya masuk sendiri ke log kalau rekamannya utuh.
 - **Nilai capek.** Setelah ride, isi angka 1 sampai 10 dan keluhan seperti kram atau pusing. Pelatih memakainya untuk mencari pola.
 - **Cadangan lengkap.** Lainnya > Cadangan. Ride, jalur GPS, checklist, rute, perawatan, dan pengaturan dalam satu file.
+- **Ikuti rute.** Petunjuk belok, peringatan keluar rute, sisa jarak, dan tanjakan berikutnya selama ride. Lihat [Navigasi](#navigasi).
+- **Buat rute ke tujuan.** Tab Rute. Pilih tujuan di peta atau cari namanya, tanpa file GPX. Ada pilihan jalan yang lebih sepi.
 - **Lokasi.** Lainnya > Pengaturan > Lokasi. Bawaannya Jakarta, bisa diganti ke kota atau kecamatan lain di Indonesia.
 
 ## Internet dan privasi
 
-App hanya menghubungi Open-Meteo. Yang dikirim adalah koordinat kota yang dipilih dan nama yang diketik di pencarian lokasi. Seperti situs lain, server mereka juga melihat alamat IP, dan menyimpan catatannya paling lama 90 hari. Rekaman GPS, log ride, rute, dan pengaturan tidak pernah dikirim.
+App hanya menghubungi empat server. Seperti situs lain, masing-masing melihat alamat IP.
 
-Izin lokasi baru diminta saat GPS dinyalakan pertama kali, dan hanya dipakai selama ride berjalan. Tanpa izin itu fitur lain tetap jalan.
+| Server | Kapan | Yang diketahui server |
+|---|---|---|
+| Open-Meteo | Saat app dibuka dan tiap sekitar 3 jam | Koordinat kota yang dipilih, dan nama yang diketik di pencarian lokasi |
+| OpenFreeMap | Saat layar **Ke mana?** terbuka | Daerah peta yang sedang dibuka |
+| Photon (Komoot) | Saat menekan **Cari** di layar itu | Nama tempat yang diketik, dan koordinat kota yang dipilih |
+| brouter.de | Saat mengunduh data jalan | Daerah mana yang diunduh, per kotak 5 derajat |
 
-Untuk mematikannya: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
+Rute dihitung di HP, jadi titik berangkat dan jalurnya tidak dikirim. Peta dibuka di kota pilihan dan tidak pernah bergeser sendiri ke posisi GPS. Rekaman GPS, log ride, rute, dan pengaturan juga tidak pernah dikirim.
+
+Izin lokasi baru diminta saat GPS dinyalakan, saat mengikuti rute, atau saat berangkat dari posisi HP. Tanpa izin itu fitur lain tetap jalan.
+
+Kalau layar **Ke mana?** tidak dibuka, tiga server terakhir tidak pernah dihubungi. Untuk mematikan Open-Meteo: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
 
 Data cuaca dari [Open-Meteo.com](https://open-meteo.com/), lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AQI dari model CAMS (Copernicus Atmosphere Monitoring Service). Paket gratisnya untuk pemakaian nonkomersial.
+
+Peta dari [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.openmaptiles.org/). Data peta dan jalan © kontributor [OpenStreetMap](https://www.openstreetmap.org/copyright), lisensi ODbL.
 
 ## Keterbatasan
 
@@ -175,7 +209,13 @@ Data cuaca dari [Open-Meteo.com](https://open-meteo.com/), lisensi [CC BY 4.0](h
 - Prakiraan yang umurnya lebih dari sehari tidak dipakai lagi.
 - Jam sholat dicocokkan dengan jadwal Kemenag 2026 di enam daerah. Selisihnya paling banyak 1 menit, kecuali Maghrib di Kota Bandung yang jadwal resminya sekitar 4 menit lebih lambat.
 - Kalau app dihentikan lewat **Paksa berhenti** di pengaturan HP, semua pengingat ikut berhenti. Beberapa merek HP melakukan hal serupa kalau hemat baterai masih aktif.
-- Peta rute hanya menggambar bentuk jalurnya, tanpa nama jalan. Gambar peta harus diunduh dari internet.
+- Petunjuk arah baru diuji dengan posisi buatan di emulator, belum di jalan sungguhan dan belum dengan band asli. Coba dulu di rute yang sudah kamu hafal.
+- Belokan rute GPX ditebak dari bentuk jalurnya, karena file GPX tidak menyebutkan belokan. Di jalan berkelok atau simpang yang rapat, tebakannya bisa salah atau terlewat.
+- Petunjuknya tidak menyebut nama jalan. Selama ride yang tampil panah dan jarak, bukan peta.
+- Rute dihitung dari data OpenStreetMap. Jalan yang ditutup, rusak, atau baru diubah arahnya bisa belum tercatat. Rambu di jalan selalu menang.
+- Rute buatan app dibatasi 250 km garis lurus.
+- Rute yang disimpan sebelum versi 0.7.0 harus diimpor ulang supaya bisa diikuti.
+- Gambar bentuk rute tidak memuat nama jalan. Peta jalan hanya ada di layar **Ke mana?**.
 - Km perawatan hanya menghitung ride yang jaraknya sudah diisi.
 - Interval perawatan bawaan adalah patokan umum, bukan angka dari pabrik sepeda atau komponenmu.
 - Impor Strava hanya mengenali arsip berbahasa Inggris. Formatnya diambil dari contoh yang beredar, belum dicoba dengan arsip asli. App menampilkan ringkasan dan jam ride terbaru dulu sebelum menyimpan.
@@ -220,9 +260,14 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Cadangan JSON menyalin tabel apa adanya | Kolom baru ikut sendiri. Saat dipulihkan, semua isinya dibaca dulu, dan kalau ada yang rusak tidak ada data yang berubah. |
 | Kunci tanda tangan tetap di GitHub Secrets | Android hanya menerima pembaruan yang ditandatangani kunci yang sama. |
 | Tes tombol musik memutar suara hening | Android memberikan tombol musik ke app yang terakhir memutar suara. Hanya menyala selama halaman tesnya dipakai. |
+| BRouter untuk menghitung rute | Dibuat untuk sepeda, menghitung di HP tanpa internet, dan lisensinya MIT. Tidak ada di Maven, jadi JAR rilis 1.7.11 disimpan di `app/libs`. |
+| MapLibre dan OpenFreeMap untuk peta | Gratis tanpa akun dan tanpa API key. Dipakai di satu layar saja. |
+| Photon untuk cari tempat | Tanpa key. Server Nominatim resmi membatasi pemakaian dari app. |
+| Kode mesin peta dipadatkan di dalam APK | Tanpa itu APK jauh lebih besar, karena berisi kode untuk tiga jenis prosesor. |
+| Belokan dicocokkan dari jarak tempuh dan arah, bukan titik terdekat | Rute bolak-balik lewat jalan yang sama tidak tertukar. |
 | Tanpa Hilt | Satu modul dan sedikit objek. `AppContainer` cukup. |
 | AGP 9.5.3, Gradle 9.6.0, Kotlin 2.3.21, SDK 37 | Versi stabil yang kompatibel satu sama lain per Desember 2026. |
 
 Struktur kode: `domain/` berisi logika murni dan diuji unit test, `data/` berisi Room dan DataStore, `ride/` berisi service, alarm, dan notifikasi, `ui/` berisi layar Compose. Arah desain ada di `DESIGN.md`.
 
-Font Barlow memakai lisensi SIL OFL 1.1 (`licenses/Barlow-OFL.txt`). Sebagian ikon dari Material Icons, lisensi Apache 2.0.
+Font Barlow memakai lisensi SIL OFL 1.1 (`licenses/Barlow-OFL.txt`). Sebagian ikon dari Material Icons, lisensi Apache 2.0. BRouter memakai lisensi MIT (`licenses/BRouter-MIT.txt`), dan MapLibre Native BSD 2-Clause (`licenses/MapLibre-BSD-2-Clause.txt`).

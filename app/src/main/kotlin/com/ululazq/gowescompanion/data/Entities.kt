@@ -7,11 +7,15 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.ululazq.gowescompanion.domain.CoachRide
 import com.ululazq.gowescompanion.domain.Complaint
+import com.ululazq.gowescompanion.domain.GeoPoint
+import com.ululazq.gowescompanion.domain.GuideLine
+import com.ululazq.gowescompanion.domain.GuideRoute
 import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.ReminderTimer
 import com.ululazq.gowescompanion.domain.RideLog
 import com.ululazq.gowescompanion.domain.RideSource
 import com.ululazq.gowescompanion.domain.RideState
+import com.ululazq.gowescompanion.domain.RouteMath
 import com.ululazq.gowescompanion.domain.TrackTotals
 import com.ululazq.gowescompanion.domain.Verdict
 import java.time.Instant
@@ -144,7 +148,10 @@ data class ServicePart(
     val lastDoneAt: Long? = null,
 )
 
-/** [points] adalah jalur yang sudah diringkas untuk gambar peta. Jarak dan tanjakan dihitung dari file aslinya. */
+/**
+ * [points] adalah jalur yang sudah diringkas untuk gambar peta. Jarak dan tanjakan dihitung dari file aslinya.
+ * [line] lebih rapat, dipakai untuk memandu ride. Kosong untuk rute yang diimpor sebelum versi 0.7.
+ */
 @Entity(tableName = "routes")
 data class SavedRoute(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -156,8 +163,46 @@ data class SavedRoute(
     val points: String,
     /** Tanjakan terkumpul tiap km, dipisah koma. Kosong untuk rute tanpa ketinggian atau yang diimpor versi lama. */
     @ColumnInfo(defaultValue = "") val profile: String = "",
+    @ColumnInfo(defaultValue = "") val line: String = "",
+    /** Letak belok di [line], dibaca lewat GuideLine.decodeTurns. */
+    @ColumnInfo(defaultValue = "") val turns: String = "",
+    /** Hanya diisi untuk rute yang dihitung app ini, supaya bisa dihitung ulang kalau user keluar rute. */
+    val destLat: Double? = null,
+    val destLon: Double? = null,
+    @ColumnInfo(defaultValue = "0") val quiet: Boolean = false,
 ) {
     val climbs: List<Int> get() = profile.split(',').mapNotNull { it.toIntOrNull() }
+}
+
+/**
+ * Salinan rute yang sedang diikuti satu ride. Rute aslinya boleh dihapus, dan jalan pengganti saat keluar rute
+ * tidak mengubah rute yang tersimpan.
+ */
+@Entity(tableName = "guides")
+data class Guide(
+    @PrimaryKey val rideId: Long,
+    val name: String,
+    val distanceKm: Double,
+    val line: String,
+    val turns: String,
+    val profile: String,
+    val destLat: Double?,
+    val destLon: Double?,
+    val quiet: Boolean,
+    /** Letak terakhir di rute, supaya jalan yang dilewati dua kali tidak tertukar setelah app hidup lagi. */
+    val alongM: Double = 0.0,
+) {
+    val destination: GeoPoint? get() = if (destLat == null || destLon == null) null else GeoPoint(destLat, destLon)
+
+    fun toRoute() = GuideRoute(
+        RouteMath.decode(line), GuideLine.decodeTurns(turns), profile.split(',').mapNotNull { it.toIntOrNull() }, distanceKm,
+    )
+
+    companion object {
+        fun of(rideId: Long, route: SavedRoute) = Guide(
+            rideId, route.name, route.distanceKm, route.line, route.turns, route.profile, route.destLat, route.destLon, route.quiet,
+        )
+    }
 }
 
 /** Terpisah dari [Ride] karena berubah tiap beberapa detik. Layar dan pengingat tidak perlu ikut dihitung ulang. */

@@ -27,7 +27,9 @@ import com.ululazq.gowescompanion.data.RouteRepository
 import com.ululazq.gowescompanion.data.SavedRoute
 import com.ululazq.gowescompanion.data.SettingsRepository
 import com.ululazq.gowescompanion.domain.CarbCalculator
+import com.ululazq.gowescompanion.domain.GuideLine
 import com.ululazq.gowescompanion.domain.RouteMath
+import com.ululazq.gowescompanion.ride.RideController
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,7 +68,7 @@ class RoutesViewModel(private val repository: RouteRepository) : ViewModel() {
 }
 
 @Composable
-fun RoutesScreen(onOpen: (Long) -> Unit) {
+fun RoutesScreen(onOpen: (Long) -> Unit, onPlan: () -> Unit) {
     val viewModel = appViewModel { RoutesViewModel(it.routes) }
     val state by viewModel.routes.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
@@ -96,10 +98,9 @@ fun RoutesScreen(onOpen: (Long) -> Unit) {
             ScreenColumn(padding) {
                 (importState as? RouteImport.Failed)?.let { ErrorText(it.message) }
                 if (reading) BodyText("Membaca file...")
-                if (routes.isEmpty()) {
-                    BodyText("Belum ada rute tersimpan. Ambil file GPX dari Strava, Komoot, atau Garmin Connect.")
-                    PrimaryButton("Impor file GPX", pick, enabled = !reading)
-                }
+                if (routes.isEmpty()) BodyText("Belum ada rute. Pilih tujuan di peta, atau ambil file GPX dari Strava, Komoot, atau Garmin Connect.")
+                PrimaryButton("Buat rute ke tujuan", onPlan)
+                if (routes.isEmpty()) SecondaryButton("Impor file GPX", pick, enabled = !reading)
                 routes.forEach { route ->
                     JourneyCard(route.name, route.points, { onOpen(route.id) }) {
                         CardStat("Jarak", formatNumber(route.distanceKm), "km")
@@ -121,14 +122,22 @@ fun ErrorText(text: String, modifier: Modifier = Modifier) {
     StatusText(Nada.BAHAYA, text, modifier.semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.typography.titleMedium)
 }
 
-data class RouteDetailUi(val route: SavedRoute?, val speedKmh: Double)
+/** [chosen] berarti rute ini dipandu di ride berikutnya. */
+data class RouteDetailUi(val route: SavedRoute?, val speedKmh: Double, val chosen: Boolean)
 
 class RouteDetailViewModel(
     private val id: Long,
     private val repository: RouteRepository,
     private val settings: SettingsRepository,
+    private val rides: RideController,
 ) : ViewModel() {
-    val ui = combine(repository.observe(id), settings.settings) { route, s -> RouteDetailUi(route, s.speedKmh) }.loadableIn(this)
+    val ui = combine(repository.observe(id), settings.settings) { route, s ->
+        RouteDetailUi(route, s.speedKmh, s.rideRouteId == id)
+    }.loadableIn(this)
+
+    fun follow(onDone: (Boolean) -> Unit) { viewModelScope.launch { onDone(rides.followRoute(id)) } }
+
+    fun unfollow() { viewModelScope.launch { settings.update { it.copy(rideRouteId = null) } } }
 
     fun setAsGoal(route: SavedRoute, onDone: () -> Unit) {
         viewModelScope.launch {
@@ -145,9 +154,12 @@ class RouteDetailViewModel(
     }
 }
 
+/** [onFollow] menerima true kalau ada ride berjalan yang langsung dipandu. */
 @Composable
-fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit, onCoach: () -> Unit, onPace: () -> Unit) {
-    val viewModel = appViewModel { RouteDetailViewModel(id, it.routes, it.settings) }
+fun RouteDetailScreen(
+    id: Long, onBack: () -> Unit, onFollow: (Boolean) -> Unit, onUse: (Double) -> Unit, onCoach: () -> Unit, onPace: () -> Unit,
+) {
+    val viewModel = appViewModel { RouteDetailViewModel(id, it.routes, it.settings, it.rideController) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     var askDelete by rememberSaveable { mutableStateOf(false) }
     AppScaffold(
@@ -165,6 +177,7 @@ fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit, onC
             else ScreenColumn(padding) {
                 RouteContent(
                     route, ui.speedKmh, onUse,
+                    follow = { FollowRoute(route, ui.chosen, { viewModel.follow(onFollow) }, viewModel::unfollow) },
                     onCoach = { viewModel.setAsGoal(route, onCoach) },
                     onPace = { viewModel.setAsGoal(route, onPace) },
                 )
@@ -174,7 +187,7 @@ fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit, onC
     if (askDelete) {
         ConfirmDialog(
             title = "Hapus rute ini?",
-            text = "Rute hilang dari app. File GPX aslinya tidak ikut terhapus.",
+            text = "Rute hilang dari app. Kalau asalnya file GPX, filenya tidak ikut terhapus.",
             confirm = "Hapus rute",
             onConfirm = { askDelete = false; viewModel.delete(onBack) },
             onDismiss = { askDelete = false },
@@ -183,7 +196,9 @@ fun RouteDetailScreen(id: Long, onBack: () -> Unit, onUse: (Double) -> Unit, onC
 }
 
 @Composable
-private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) -> Unit, onCoach: () -> Unit, onPace: () -> Unit) {
+private fun RouteContent(
+    route: SavedRoute, speedKmh: Double, onUse: (Double) -> Unit, follow: @Composable () -> Unit, onCoach: () -> Unit, onPace: () -> Unit,
+) {
     val points = remember(route.points) { RouteMath.decode(route.points) }
     val km = formatNumber(route.distanceKm)
     val minutes = CarbCalculator.plannedMinutes(null, route.distanceKm, speedKmh)
@@ -197,8 +212,36 @@ private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) ->
     if (minutes != null) {
         BodyText("Sekitar ${formatMinutes(minutes)} di ${formatNumber(speedKmh)} km/jam. Tanjakan dan istirahat belum dihitung.")
     }
-    PrimaryButton("Pakai jarak ini untuk bekal", { onUse(route.distanceKm) }, enabled = minutes != null)
+    follow()
+    SecondaryButton("Pakai jarak ini untuk bekal", { onUse(route.distanceKm) }, enabled = minutes != null)
     if (minutes == null) BodyText("Perkiraan durasinya lebih dari 12 jam, di luar batas kalkulator bekal.")
     SecondaryButton("Hitung COT rute ini", onCoach)
     SecondaryButton("Target waktu per titik", onPace)
+}
+
+@Composable
+private fun FollowRoute(route: SavedRoute, chosen: Boolean, onFollow: () -> Unit, onUnfollow: () -> Unit) {
+    if (route.line.isEmpty()) {
+        BodyText("Rute ini disimpan sebelum app bisa memandu. Impor lagi file GPX-nya supaya bisa diikuti.")
+        return
+    }
+    val gps = rememberGpsToggle { onFollow() }
+    val turns = remember(route.turns) { GuideLine.decodeTurns(route.turns).size }
+    if (chosen) {
+        StatusText(Nada.AMAN, "Dipandu begitu kamu tekan Mulai Ride", style = MaterialTheme.typography.titleMedium)
+        SecondaryButton("Batal ikuti rute", onUnfollow)
+    } else {
+        PrimaryButton("Ikuti rute ini", { gps.set(true) })
+        if (gps.denied) GpsDenied()
+    }
+    MoreInfo("Ada $turns petunjuk belok") {
+        BodyText(
+            if (route.destLat == null) {
+                "Belokannya ditebak dari bentuk jalur GPX, jadi bisa kurang pas di jalan berkelok dan simpang yang rapat."
+            } else {
+                "Belokannya dari data jalan OpenStreetMap. Kalau kamu keluar rute, app menghitung rute baru sendiri."
+            },
+        )
+        BodyText("Tetap ikuti rambu. App tidak tahu jalan yang sedang ditutup atau berubah arah.")
+    }
 }

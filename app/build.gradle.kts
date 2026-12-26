@@ -14,8 +14,11 @@ android {
         applicationId = "com.ululazq.gowescompanion"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.6.0"
+        versionCode = 8
+        versionName = "0.7.0"
+
+        // Peta jalan membawa kode mesin per jenis prosesor. HP 32-bit x86 sudah tidak ada.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     // Hanya GitHub Actions yang mengisi variabel ini. Build lokal tetap memakai kunci debug bawaan.
@@ -44,6 +47,9 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Kode mesin peta dipadatkan di dalam APK, supaya unduhannya tidak tiga kali lebih besar
+    packaging { jniLibs.useLegacyPackaging = true }
 }
 
 dependencies {
@@ -63,6 +69,12 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+
+    implementation(libs.maplibre)
+    // Dipakai MapLibre untuk mengunduh peta. Disebut di sini supaya nama pengirimnya bisa diganti.
+    implementation(libs.okhttp)
+    // BRouter tidak ada di Maven, jadi JAR rilisnya disimpan di repo. Lihat licenses/BRouter-MIT.txt.
+    implementation(files("libs/brouter-1.7.11-ro.jar"))
 
     testImplementation(libs.junit)
     // android.jar di unit test hanya berisi kerangka org.json, jadi butuh versi aslinya

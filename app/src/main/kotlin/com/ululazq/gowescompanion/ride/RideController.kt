@@ -5,8 +5,10 @@ import android.content.Intent
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.ululazq.gowescompanion.data.ConditionsRepository
+import com.ululazq.gowescompanion.data.Guide
 import com.ululazq.gowescompanion.data.Ride
 import com.ululazq.gowescompanion.data.RideDao
+import com.ululazq.gowescompanion.data.RouteDao
 import com.ululazq.gowescompanion.data.Settings
 import com.ululazq.gowescompanion.data.SettingsRepository
 import com.ululazq.gowescompanion.data.TrackDao
@@ -44,6 +46,8 @@ class RideController(
     private val alarm: RideAlarm,
     private val tracks: TrackDao,
     private val gps: GpsRecorder,
+    private val routes: RouteDao,
+    private val navigator: Navigator,
 ) {
     private val mutex = Mutex()
 
@@ -63,7 +67,7 @@ class RideController(
             )
             notifier.createChannels(config.sound)
             notifier.cancelFinished()
-            rides.insert(
+            val id = rides.insert(
                 Ride(
                     startedAt = now,
                     eat = state.eat,
@@ -73,7 +77,8 @@ class RideController(
                     targets = targetsFor(config),
                 ),
             )
-            settings.update { it.copy(rideTargets = "") }
+            config.rideRouteId?.let { routes.get(it) }?.let { navigator.follow(Guide.of(id, it)) }
+            settings.update { it.copy(rideTargets = "", rideRouteId = null) }
             alarm.schedule(RideEngine.nextWakeAt(state))
         }
         startService(withGps = true)
@@ -97,7 +102,7 @@ class RideController(
         if (result.state != ride.state()) rides.update(ride.with(result.state))
         alarm.schedule(RideEngine.nextWakeAt(result.state))
         if (result.events.isNotEmpty()) {
-            keepAwakeBriefly()
+            context.keepAwakeBriefly()
             result.events.forEach(notifier::show)
         }
     }
@@ -119,6 +124,24 @@ class RideController(
         if (rides.getActive() != null) startService(withGps = on)
     }
 
+    /** Mengembalikan true kalau ada ride berjalan yang langsung dipandu. Selain itu rutenya menunggu ride berikutnya. */
+    suspend fun followRoute(routeId: Long): Boolean {
+        settings.update { it.copy(gps = true) }
+        var riding = false
+        exclusive {
+            val ride = rides.getActive()
+            val route = routes.get(routeId)
+            if (ride != null && route != null) {
+                navigator.follow(Guide.of(ride.id, route))
+                riding = true
+            }
+        }
+        if (riding) startService(withGps = true) else settings.update { it.copy(rideRouteId = routeId) }
+        return riding
+    }
+
+    suspend fun stopGuide() = exclusive { rides.getActive()?.let { navigator.stop(it.id) } }
+
     suspend fun ate() = change { now -> notifier.cancelEat(); copy(eat = eat.done(now)) }
     suspend fun drank() = change { now -> notifier.cancelDrink(); copy(drink = drink.done(now)) }
     suspend fun snoozeEat() = change { now -> notifier.cancelEat(); copy(eat = eat.snoozed(now)) }
@@ -132,6 +155,7 @@ class RideController(
         rides.update(ride.copy(endedAt = now, distanceKm = ride.distanceKm ?: totals?.takeIf { complete }?.roundedKm))
         alarm.cancel()
         notifier.cancelReminders()
+        navigator.pause()
         if (notify) notifier.showFinished(ride, now, totals?.distanceKm)
     }
 
@@ -170,13 +194,13 @@ class RideController(
             // Sistem menolak start dari background. Alarm tetap terjadwal dan mencoba lagi di pengingat berikutnya.
         }
     }
+}
 
-    /** Memberi waktu notifikasi diteruskan ke band sebelum CPU tidur lagi. */
-    private fun keepAwakeBriefly() {
-        context.getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gowes:pengingat")
-            .acquire(10_000L)
-    }
+/** Memberi waktu notifikasi diteruskan ke band sebelum CPU tidur lagi. */
+internal fun Context.keepAwakeBriefly() {
+    getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gowes:pengingat")
+        .acquire(10_000L)
 }
 
 /** Dua angka di belakang koma, sama dengan yang tampil di log. */

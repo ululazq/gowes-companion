@@ -3,8 +3,12 @@ package com.ululazq.gowescompanion.data
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.Gpx
+import com.ululazq.gowescompanion.domain.GuideBuilder
+import com.ululazq.gowescompanion.domain.GuideLine
 import com.ululazq.gowescompanion.domain.RouteMath
+import com.ululazq.gowescompanion.domain.RoutedPath
 import java.io.FileNotFoundException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -20,17 +24,27 @@ class RouteRepository(private val context: Context, private val dao: RouteDao) {
     suspend fun import(uri: Uri): Long? = withContext(Dispatchers.IO) {
         val input = context.contentResolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
         val gpx = input.use { Gpx.read(it.buffered()) } ?: return@withContext null
-        val stats = RouteMath.stats(gpx.points)
-        dao.insert(
-            SavedRoute(
-                name = gpx.name ?: fileName(uri) ?: "Rute tanpa nama",
-                importedAt = System.currentTimeMillis(),
-                distanceKm = stats.distanceKm,
-                gainM = stats.gainM,
-                highestM = stats.highestM,
-                points = RouteMath.encode(RouteMath.thin(gpx.points)),
-                profile = RouteMath.climbs(gpx.points).joinToString(","),
-            ),
+        dao.insert(routeOf(gpx.name ?: fileName(uri) ?: "Rute tanpa nama", gpx.points, GuideBuilder.fromTrack(gpx.points)))
+    }
+
+    /** Menyimpan rute hasil hitungan app sendiri. */
+    suspend fun save(name: String, path: RoutedPath, destination: GeoPoint, quiet: Boolean): Long = withContext(Dispatchers.Default) {
+        val route = routeOf(name, path.points, GuideBuilder.fromRouter(path.points, path.turns))
+        dao.insert(route.copy(destLat = destination.lat, destLon = destination.lon, quiet = quiet))
+    }
+
+    private fun routeOf(name: String, points: List<GeoPoint>, guide: GuideLine): SavedRoute {
+        val stats = RouteMath.stats(points)
+        return SavedRoute(
+            name = name,
+            importedAt = System.currentTimeMillis(),
+            distanceKm = stats.distanceKm,
+            gainM = stats.gainM,
+            highestM = stats.highestM,
+            points = RouteMath.encode(RouteMath.thin(points)),
+            profile = RouteMath.climbs(points).joinToString(","),
+            line = RouteMath.encode(guide.points),
+            turns = GuideLine.encodeTurns(guide.turns),
         )
     }
 

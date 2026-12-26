@@ -19,6 +19,8 @@ import androidx.core.content.ContextCompat
 import com.ululazq.gowescompanion.MainActivity
 import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.Ride
+import com.ululazq.gowescompanion.domain.GuideEvent
+import com.ululazq.gowescompanion.domain.GuideText
 import com.ululazq.gowescompanion.domain.PaceWarning
 import com.ululazq.gowescompanion.domain.RideEngine
 import com.ululazq.gowescompanion.domain.RideEvent
@@ -34,6 +36,8 @@ class RideNotifier(private val context: Context) {
         EAT("makan", "Pengingat Makan", "Tiga getar panjang", longArrayOf(0, 600, 200, 600, 200, 600)),
         DRINK("minum", "Pengingat Minum", "Dua getar pendek", longArrayOf(0, 150, 120, 150)),
         COT("cot", "Peringatan COT", "Getar sangat panjang, lalu dua pendek", longArrayOf(0, 1200, 300, 200, 150, 200)),
+        TURN("arah", "Petunjuk Arah", "Satu getar panjang", longArrayOf(0, 500)),
+        OFF_ROUTE("keluar_rute", "Keluar Rute", "Empat getar cepat", longArrayOf(0, 120, 80, 120, 80, 120, 80, 120)),
         SESSION("sesi", "Sesi Ride", "Status ride yang sedang berjalan", longArrayOf(0, 80)),
     }
 
@@ -107,6 +111,26 @@ class RideNotifier(private val context: Context) {
             Channel.COT, ID_PACE_COT, "Finis bisa lewat batas sholat",
             "Kalau rutenya tetap penuh, finis sekitar ${formatClock(warning.etaAt)}. Batasnya ${formatClock(warning.limitAt)}.", emptyList(),
         )
+    }
+
+    fun show(event: GuideEvent) {
+        val off = event is GuideEvent.LeftRoute || event == GuideEvent.WrongWay
+        if (!off) manager.cancel(ID_OFF_ROUTE)
+        if (event == GuideEvent.BackOnRoute) return
+        alert(
+            if (off) Channel.OFF_ROUTE else Channel.TURN, if (off) ID_OFF_ROUTE else ID_TURN,
+            GuideText.title(event), GuideText.detail(event), emptyList(), guide = true,
+        )
+    }
+
+    fun showNewRoute(title: String, text: String) {
+        manager.cancel(ID_OFF_ROUTE)
+        alert(Channel.TURN, ID_TURN, title, text, emptyList(), guide = true)
+    }
+
+    fun cancelGuide() {
+        manager.cancel(ID_TURN)
+        manager.cancel(ID_OFF_ROUTE)
     }
 
     fun showTestEat() = alert(
@@ -212,15 +236,19 @@ class RideNotifier(private val context: Context) {
         manager.cancel(ID_PACE_COT)
     }
 
-    private fun alert(channel: Channel, id: Int, title: String, text: String, actions: List<NotificationCompat.Action>) {
+    private fun alert(
+        channel: Channel, id: Int, title: String, text: String, actions: List<NotificationCompat.Action>, guide: Boolean = false,
+    ) {
         // Notifikasi lama dihapus dulu supaya band menganggapnya baru, bukan pembaruan diam-diam
         manager.cancel(id)
         val builder = base(channel, title, text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setCategory(if (guide) NotificationCompat.CATEGORY_NAVIGATION else NotificationCompat.CATEGORY_REMINDER)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openApp(null))
             .setAutoCancel(true)
+        // Petunjuk belok yang sudah lewat hanya membingungkan
+        if (guide) builder.setTimeoutAfter(GUIDE_MS)
         actions.forEach(builder::addAction)
         notify(id, builder.build())
     }
@@ -274,5 +302,8 @@ class RideNotifier(private val context: Context) {
         private const val ID_TEST_MUSIC = 10
         private const val ID_TEST_BUTTON = 11
         private const val ID_TEST_REPLY = 12
+        private const val ID_TURN = 13
+        private const val ID_OFF_ROUTE = 14
+        private const val GUIDE_MS = 90_000L
     }
 }
