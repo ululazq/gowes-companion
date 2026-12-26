@@ -706,7 +706,7 @@ elif PART == "luring":
     a = find("Tutup peta"); down(); shot("n5-gulir"); check("layar tetap bisa digulir dari peta", find("Tutup peta", tries=1) is None or center(find("Tutup peta"))[1] < center(a)[1]); top()
     ke_posisi(-3.695, 128.18); ke_posisi(-3.696, 128.181); time.sleep(2); see("Peta Maluku belum ada di HP"); shot("n6-belum-ada"); see("Unduh peta offline"); tap("Tutup peta"); time.sleep(1); shot("n7-tutup")
 elif PART == "luring3":
-    print(sh("dumpsys SurfaceFlinger | grep GLES")); buka("Peta offline"); tombol("Jawa", "Unduh"); check("Jawa selesai", tunggu("Ada di HP", 180)); ke("Rute"); tap("Impor file GPX", scroll=True); pick("belok.gpx"); back(); ke("Rute"); tap("Buat rute baru"); time.sleep(12); shot("z0-peta"); back()
+    print(sh("dumpsys SurfaceFlinger | grep GLES")); buka("Peta offline"); tombol("Jawa", "Unduh"); t0 = time.time(); check("Jawa selesai", tunggu("Ada di HP", 480), teks()[:200]); print("unduh Jawa", round(time.time() - t0), "detik"); ke("Rute"); tap("Impor file GPX", scroll=True); pick("belok.gpx"); back(); ke("Rute"); tap("Buat rute baru"); time.sleep(12); shot("z0-peta"); back()
     ke("Rute"); tap("Rute uji belok", exact=False, scroll=True); tap("Ikuti rute ini", scroll=True, tries=12); time.sleep(1); top(); ke_posisi(*titik(0, -200)); tap("Mulai Ride", scroll=True); tap("Tetap mulai"); time.sleep(4); jalan_ke((0, 0), (0, 240)); tap("Lihat peta", scroll=True); time.sleep(5); shot("z1-ride"); jalan_ke((0, 480), (0, 900), (0, 1200), (0, 1480), (200, 1500), (400, 1500)); time.sleep(2); shot("z2-belok"); catatan()
     tap("Selesai"); last_button("Selesai ride"); time.sleep(2); back(); ke("Hari Ini"); top(); tap("Mulai Ride", scroll=True); tap("Tetap mulai"); time.sleep(3)
     if find("Catat jarak dengan GPS", tries=2, scroll=True): tap("Catat jarak dengan GPS")
@@ -714,7 +714,7 @@ elif PART == "luring3":
 elif PART == "luring2":
     sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
     def miring(name): sh("wm size 1440x720"); time.sleep(6); shot(name); sh("wm size 720x1440"); time.sleep(4)
-    buka("Peta offline"); tombol("Jawa", "Unduh"); check("Jawa selesai", tunggu("Ada di HP", 180)); lengkap() or sys.exit("unduhan pertama gagal"); ke("Rute"); tap("Impor file GPX", scroll=True); pick("belok.gpx"); back()
+    buka("Peta offline"); tombol("Jawa", "Unduh"); t0 = time.time(); check("Jawa selesai", tunggu("Ada di HP", 480), teks()[:200]); print("unduh Jawa", round(time.time() - t0), "detik"); lengkap() or sys.exit("unduhan pertama gagal"); ke("Rute"); tap("Impor file GPX", scroll=True); pick("belok.gpx"); back()
     for tag, scale in (("a", "1.0"), ("b", "2.0")):
         sh(f"settings put system font_scale {scale}"); time.sleep(4); ke("Lainnya"); shot(f"{tag}-0-lainnya"); buka("Peta offline"); time.sleep(1); shot(f"{tag}-1-peta-offline"); down(); shot(f"{tag}-2-bawah"); down(); shot(f"{tag}-3-bawah"); top(); tap("Unduh sisanya", exact=False, scroll=True); time.sleep(1); shot(f"{tag}-4-tanya"); tap("Batal"); miring(f"{tag}-5-miring")
         tombol("Maluku", "Unduh"); top(); shot(f"{tag}-6-unduh"); tunggu("Unduh sisanya", 60); ke("Rute"); tap("Rute uji belok", exact=False, scroll=True); tap("Ikuti rute ini", scroll=True, tries=12); time.sleep(1); top()
@@ -767,7 +767,7 @@ elif PART in ("memutar", "tampilan7"):
             time.sleep(1)
         shot("tidak-jadi"); print(teks()[:600]); return None
     def unduh():
-        n = find(" MB", exact=False, tries=30); print(n is not None and n.get("text")); tap("Unduh", exact=False, scroll=True)
+        n = find(" MB", exact=False, tries=30); print(n is not None and n.get("text")); tap(" MB", exact=False, scroll=True)
     def lintasan(line, jarak, sampai):
         pos = [line[0]]
         for a, b in zip(line, line[1:]):
@@ -842,7 +842,7 @@ elif PART in ("maps", "jauh"):
             time.sleep(1)
         shot("tidak-jadi"); print(teks()[:600]); return None
     def unduh():
-        n = find(" MB", exact=False, tries=30); print(n is not None and n.get("text")); tap("Unduh ", exact=False, scroll=True)
+        n = find(" MB", exact=False, tries=30); print(n is not None and n.get("text")); tap(" MB", exact=False, scroll=True)
     def pelan(): sh(f"input swipe {W//2} {H*70//100} {W//2} {H*30//100} 1200"); time.sleep(.6)
     def baca(maks=70):
         """Menggulir sampai bawah sambil mengumpulkan baris jadwal: jam, judul, keterangan."""
