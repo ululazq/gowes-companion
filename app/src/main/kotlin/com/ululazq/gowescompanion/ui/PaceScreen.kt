@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,8 +96,8 @@ fun PaceScreen(onBack: () -> Unit) {
 
 @Composable
 private fun PaceHeader(ui: PaceUi, km: Double, time: RideTime) {
-    Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
-        Text("${formatNumber(km)} km", style = MaterialTheme.typography.displayMedium)
+    InfoCard {
+        Text("${formatNumber(km)} km", style = MaterialTheme.typography.headlineSmall)
         ui.route?.let { Text(it.name, style = MaterialTheme.typography.titleMedium) }
         BodyText("Perkiraan ${formatMinutes(time.expectedMin)}. ${ui.limitLabel} ${formatMinutes(ui.limitMin)}.")
     }
@@ -106,8 +105,9 @@ private fun PaceHeader(ui: PaceUi, km: Double, time: RideTime) {
 
 @Composable
 private fun PaceControls(s: Settings, onUpdate: ((Settings) -> Settings) -> Unit, onStart: () -> Unit) {
-    Column {
+    GroupCard {
         LinkRow("Jam start", formatClock(s.startTime), onStart)
+        RowDivider()
         StepperRow(
             title = "Jarak antar titik",
             value = "${s.splitKm} km",
@@ -117,6 +117,7 @@ private fun PaceControls(s: Settings, onUpdate: ((Settings) -> Settings) -> Unit
             canMinus = s.splitKm > Pacing.STEP_KM.first,
             canPlus = s.splitKm < Pacing.STEP_KM.last,
         )
+        RowDivider()
         StepperRow(
             title = "Istirahat tiap titik",
             value = "${s.restMin}",
@@ -153,8 +154,9 @@ private fun paceMethod(ui: PaceUi): String {
 /** Dipakai layar rencana dan layar ride. [doneKm] menandai titik yang sudah lewat. */
 @Composable
 fun PaceRows(points: List<PacePoint>, start: LocalTime, modifier: Modifier = Modifier, onlyLatest: Boolean = false, doneKm: Double? = null) {
-    Column(modifier) {
+    GroupCard(modifier) {
         points.forEachIndexed { i, point ->
+            if (i > 0) RowDivider()
             val done = doneKm != null && point.km <= doneKm
             val name = if (i == points.lastIndex) "Finis km ${formatKm(point.km)}" else "Km ${formatKm(point.km)}"
             val latest = point.latestMin?.let { clockAfter(start, it) }
@@ -163,7 +165,7 @@ fun PaceRows(points: List<PacePoint>, start: LocalTime, modifier: Modifier = Mod
                 latest?.let { if (onlyLatest) "paling lambat" else "paling lambat $it" },
                 point.restMin.takeIf { it > 0 }?.let { "istirahat $it menit" },
             ).joinToString(", ").replaceFirstChar { it.uppercase() }
-            Column(Modifier.padding(vertical = Jarak.s).semantics(mergeDescendants = true) {}) {
+            Column(Modifier.padding(horizontal = Jarak.m, vertical = Jarak.sm).semantics(mergeDescendants = true) {}) {
                 val color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Jarak.m)) {
                     Text(if (done) "$name, sudah lewat" else name, Modifier.weight(1f), color, style = MaterialTheme.typography.titleMedium)
@@ -171,7 +173,6 @@ fun PaceRows(points: List<PacePoint>, start: LocalTime, modifier: Modifier = Mod
                 }
                 if (detail.isNotEmpty()) BodyText(detail)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }

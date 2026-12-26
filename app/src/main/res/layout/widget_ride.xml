@@ -15,20 +15,37 @@
         android:background="@drawable/widget_kosong"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:paddingHorizontal="12dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="12dp"
         android:paddingVertical="4dp">
 
-        <TextView
-            android:id="@+id/widget_verdict"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-condensed"
-            android:maxLines="1"
-            android:text="Boleh gowes?"
-            android:textColor="@color/putih"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/widget_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_directions_bike" />
+
+            <TextView
+                android:id="@+id/widget_verdict"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-condensed"
+                android:maxLines="1"
+                android:text="Boleh gowes?"
+                android:textColor="@color/teks"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/widget_detail"
@@ -37,7 +54,7 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:text="Ketuk untuk buka app"
-            android:textColor="@color/putih"
+            android:textColor="@color/teks_kedua"
             android:textSize="14sp" />
     </LinearLayout>
 
@@ -50,7 +67,7 @@
         android:gravity="center"
         android:maxLines="1"
         android:text="Mulai Ride"
-        android:textColor="@color/di_atas_marka"
-        android:textSize="18sp"
+        android:textColor="@color/di_atas_aksen"
+        android:textSize="16sp"
         android:textStyle="bold" />
 </LinearLayout>

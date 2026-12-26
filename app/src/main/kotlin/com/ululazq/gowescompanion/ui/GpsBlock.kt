@@ -105,7 +105,7 @@ private fun GpsNumbers(totals: TrackTotals?) {
         }
         Column(Modifier.weight(1f)) {
             Text("Rata-rata jalan", style = type.bodyLarge, color = muted)
-            Text(totals?.movingKmh?.let { "${formatKm(it)} km/jam" } ?: "Belum ada", style = type.headlineMedium)
+            Text(totals?.movingKmh?.let { "${formatKm(it)} km/jam" } ?: "Belum ada", style = type.headlineSmall)
         }
     }
 }
@@ -127,14 +127,13 @@ private fun EtaLines(ride: Ride, totals: TrackTotals?, now: Long) {
     val broken = limits.filter { finishAt > it.first }.minByOrNull { it.first }
     val nearest = limits.minByOrNull { it.first }
     val finish = "Finis km ${formatKm(progress.finishKm)} sekitar ${clock(progress.finishEtaMin)}"
-    Text(
+    RideLine(
         when {
             broken != null -> "$finish, lewat ${broken.second} ${formatClock(broken.first)}."
             nearest != null -> "$finish, masih sebelum ${nearest.second} ${formatClock(nearest.first)}."
             else -> "$finish."
         },
-        style = MaterialTheme.typography.titleSmall,
-        color = if (broken != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        late = broken != null,
     )
 }
 
@@ -149,11 +148,14 @@ private fun NextPoint(progress: PaceProgress, clock: (Int) -> String) {
         CotStatus.AMAN -> " Aman."
         else -> ""
     }
-    Text(
-        "$base$limit.$status",
-        style = MaterialTheme.typography.titleSmall,
-        color = if (progress.nextStatus == CotStatus.TIDAK_MUAT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-    )
+    RideLine("$base$limit.$status", late = progress.nextStatus == CotStatus.TIDAK_MUAT)
+}
+
+/** Dibaca sambil jalan, jadi lebih besar dari teks penjelasan biasa. */
+@Composable
+private fun RideLine(text: String, late: Boolean) {
+    val style = MaterialTheme.typography.titleMedium
+    if (late) StatusText(Nada.BAHAYA, text, style = style) else Text(text, style = style)
 }
 
 /** Tanpa GPS app tidak tahu posisinya, jadi yang ditampilkan titik pertama yang batas waktunya belum lewat. */
@@ -164,6 +166,6 @@ fun NextByTime(ride: Ride, points: List<PacePoint>, now: Long) {
     val latest = next.latestMin ?: return
     Text(
         "Km ${formatKm(next.km)} paling lambat ${formatClock(ride.startedAt + latest * MINUTE_MS)}.",
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleMedium,
     )
 }

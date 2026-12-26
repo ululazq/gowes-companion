@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Untuk widget, notifikasi, dan ikon app. Nilainya harus sama dengan ui/theme/Color.kt. -->
 <resources>
-    <color name="aspal">#14181A</color>
-    <color name="marka">#FFC629</color>
-    <color name="di_atas_marka">#1B1500</color>
-    <color name="putih">#F2F0E8</color>
-    <color name="permukaan">#242B2F</color>
-    <color name="hijau">#7BD88F</color>
-    <color name="di_atas_hijau">#0B2413</color>
-    <color name="kuning_tua">#3D3209</color>
-    <color name="kuning_muda">#FFE08A</color>
-    <color name="merah">#FF8A75</color>
-    <color name="di_atas_merah">#2E0A05</color>
+    <color name="latar">#0F1419</color>
+    <color name="permukaan">#171E26</color>
+    <color name="permukaan_kedua">#1F2933</color>
+    <color name="teks">#E8EEF2</color>
+    <color name="teks_kedua">#9FB0BC</color>
+    <color name="aksen">#7DD87D</color>
+    <color name="di_atas_aksen">#0B1F0B</color>
+    <color name="peringatan">#E8B34B</color>
+    <color name="bahaya">#E5736B</color>
+    <!-- Nama lama, masih dipakai RideNotifier -->
+    <color name="marka">@color/aksen</color>
 </resources>

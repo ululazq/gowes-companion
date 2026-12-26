@@ -78,7 +78,6 @@ class WidgetUpdater(
     private fun render(today: LocalDate, saved: DayConditions?, running: Boolean): RemoteViews {
         val look = Look.of(saved?.verdict)
         val day = formatShortDate(today)
-        val text = context.getColor(look.text)
         return RemoteViews(context.packageName, R.layout.widget_ride).apply {
             setInt(R.id.widget_verdict_block, "setBackgroundResource", look.background)
             setTextViewText(R.id.widget_verdict, saved?.verdict?.title ?: "Boleh gowes?")
@@ -86,8 +85,9 @@ class WidgetUpdater(
                 R.id.widget_detail,
                 if (saved == null) "AQI belum ada. $day" else "${saved.summary}. $day",
             )
-            setTextColor(R.id.widget_verdict, text)
-            setTextColor(R.id.widget_detail, text)
+            setTextColor(R.id.widget_verdict, context.getColor(look.text))
+            setImageViewResource(R.id.widget_icon, look.icon)
+            setInt(R.id.widget_icon, "setColorFilter", context.getColor(look.accent))
             setTextViewText(R.id.widget_start, if (running) "Buka ride" else "Mulai Ride")
             setOnClickPendingIntent(R.id.widget_verdict_block, openApp(start = false))
             setOnClickPendingIntent(R.id.widget_start, openApp(start = true))
@@ -122,11 +122,16 @@ class WidgetUpdater(
         const val MIDNIGHT_WINDOW_MS = 10 * 60_000L
     }
 
-    private enum class Look(@param:DrawableRes val background: Int, @param:ColorRes val text: Int) {
-        KOSONG(R.drawable.widget_kosong, R.color.putih),
-        BOLEH(R.drawable.widget_boleh, R.color.di_atas_hijau),
-        SANTAI(R.drawable.widget_santai, R.color.kuning_muda),
-        JANGAN(R.drawable.widget_jangan, R.color.di_atas_merah);
+    private enum class Look(
+        @param:DrawableRes val background: Int,
+        @param:DrawableRes val icon: Int,
+        @param:ColorRes val accent: Int,
+        @param:ColorRes val text: Int,
+    ) {
+        KOSONG(R.drawable.widget_kosong, R.drawable.ic_directions_bike, R.color.teks_kedua, R.color.teks),
+        BOLEH(R.drawable.widget_boleh, R.drawable.ic_directions_bike, R.color.aksen, R.color.teks),
+        SANTAI(R.drawable.widget_santai, R.drawable.ic_warning, R.color.peringatan, R.color.peringatan),
+        JANGAN(R.drawable.widget_jangan, R.drawable.ic_block, R.color.bahaya, R.color.bahaya);
 
         companion object {
             fun of(verdict: Verdict?) = when (verdict) {

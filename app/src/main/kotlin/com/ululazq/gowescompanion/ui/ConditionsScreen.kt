@@ -10,7 +10,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +32,7 @@ import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.RideGate
 import com.ululazq.gowescompanion.domain.Verdict
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -142,17 +142,20 @@ private fun AutoSection(ui: ConditionsUi, onFetch: () -> Unit, onUseAuto: () -> 
             "AQI ini hasil model dengan petak sekitar 45 km, bukan sensor di dekatmu. Udara di jalan bisa lebih buruk. " +
                 "Kalau ragu, cek IQAir lalu isi angkanya di bawah.",
         )
-        LinkRow("Lokasi", ui.place, onPlace)
-        LinkRow(
-            "Sumber data", "Open-Meteo.com, lisensi CC BY 4.0. AQI dari model CAMS.",
-            {
-                try {
-                    uri.openUri("https://open-meteo.com/")
-                } catch (_: IllegalArgumentException) {
-                    // HP tanpa browser. Alamatnya sudah tertulis di baris ini.
-                }
-            },
-        )
+        GroupCard {
+            LinkRow("Lokasi", ui.place, onPlace)
+            RowDivider()
+            LinkRow(
+                "Sumber data", "Open-Meteo.com, lisensi CC BY 4.0. AQI dari model CAMS.",
+                {
+                    try {
+                        uri.openUri("https://open-meteo.com/")
+                    } catch (_: IllegalArgumentException) {
+                        // HP tanpa browser. Alamatnya sudah tertulis di baris ini.
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -165,7 +168,7 @@ private fun fetchedText(auto: AutoState): String {
 @Composable
 private fun OutlookRows(outlook: Outlook) {
     BodyText("Kondisi terburuk jam ${formatClockRange(outlook.from, outlook.until)}, mengikuti jam start dan durasi rencanamu.")
-    Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
+    InfoCard {
         OutlookRow("AQI", "sekitar ${outlook.aqi}")
         OutlookRow("Hujan", outlook.rain.label)
         outlook.rainChance?.let { OutlookRow("Peluang hujan", "$it%") }
@@ -177,7 +180,7 @@ private fun OutlookRows(outlook: Outlook) {
 @Composable
 private fun OutlookRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Jarak.m)) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.titleMedium)
     }
 }
@@ -197,16 +200,18 @@ private fun ManualSection(ui: ConditionsUi, onEdit: ((ConditionsForm) -> Conditi
         error = error.takeIf { form.weatherComError },
     )
     SectionTitle("Hujan")
-    Column(Modifier.selectableGroup()) {
-        Rain.entries.forEach { rain ->
+    GroupCard(Modifier.selectableGroup()) {
+        Rain.entries.forEachIndexed { i, rain ->
+            if (i > 0) RowDivider()
             Row(
                 Modifier
                     .fillMaxWidth()
                     .selectable(ui.rain == rain, role = Role.RadioButton) { onEdit { it.copy(rain = rain) } }
-                    .heightIn(min = 52.dp),
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = Jarak.m),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RadioButton(selected = ui.rain == rain, onClick = null)
+                KontrolNetral { RadioButton(selected = ui.rain == rain, onClick = null) }
                 Text(rain.label, Modifier.padding(start = Jarak.m), style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -215,13 +220,7 @@ private fun ManualSection(ui: ConditionsUi, onEdit: ((ConditionsForm) -> Conditi
     if (verdict == null) {
         BodyText("Isi minimal satu angka AQI untuk melihat putusannya.")
     } else {
-        val (background, foreground) = verdictColors(verdict)
-        Surface(Modifier.fillMaxWidth(), color = background, contentColor = foreground, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(Jarak.m)) {
-                Text(verdict.title, style = MaterialTheme.typography.displaySmall)
-                Text("AQI ${form.aqi}. ${verdict.detail}", style = MaterialTheme.typography.bodyLarge)
-            }
-        }
+        StatusCard(verdict.nada, verdict.title, detail = "AQI ${form.aqi}. ${verdict.detail}", icon = verdict.icon)
     }
     PrimaryButton("Simpan untuk hari ini", onSave, enabled = form.canSave)
 }

@@ -1,8 +1,7 @@
 package com.ululazq.gowescompanion.ui
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.annotation.DrawableRes
+import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.DayConditions
 import com.ululazq.gowescompanion.data.isAuto
 import com.ululazq.gowescompanion.domain.Verdict
@@ -29,12 +28,12 @@ val Verdict.detail: String
 val DayConditions.summary: String
     get() = "AQI ${if (isAuto) "sekitar " else ""}$aqi, ${rain.label.lowercase()}"
 
-/** Pasangan warna latar dan teks. */
-@Composable
-fun verdictColors(verdict: Verdict): Pair<Color, Color> = with(MaterialTheme.colorScheme) {
-    when (verdict) {
-        Verdict.GAS, Verdict.GAS_HATI_HATI -> tertiary to onTertiary
-        Verdict.EASY_SPIN -> primaryContainer to onPrimaryContainer
-        Verdict.SKIP_AQI, Verdict.TUNDA_HUJAN -> error to onError
+val Verdict.nada: Nada
+    get() = when (this) {
+        Verdict.GAS, Verdict.GAS_HATI_HATI -> Nada.AMAN
+        Verdict.EASY_SPIN -> Nada.PERINGATAN
+        Verdict.SKIP_AQI, Verdict.TUNDA_HUJAN -> Nada.BAHAYA
     }
-}
+
+@get:DrawableRes
+val Verdict.icon: Int get() = if (nada == Nada.AMAN) R.drawable.ic_directions_bike else nada.icon

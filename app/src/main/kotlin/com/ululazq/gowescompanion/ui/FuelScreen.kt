@@ -2,11 +2,8 @@ package com.ululazq.gowescompanion.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,10 +41,9 @@ fun FuelScreen(viewModel: PlanViewModel) {
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     SectionTitle("Cara makannya")
-                    Text(
-                        "Sarapan ringan sebelum berangkat. Makan pertama di menit ke-30, lalu tiap 30 menit. Jangan tunggu lapar.",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                    InfoCard {
+                        BodyText("Sarapan ringan sebelum berangkat. Makan pertama di menit ke-30, lalu tiap 30 menit. Jangan tunggu lapar.")
+                    }
                 }
             }
         }
@@ -56,10 +52,9 @@ fun FuelScreen(viewModel: PlanViewModel) {
 
 @Composable
 private fun NeedSummary(plan: PlanUi, need: CarbNeed) {
-    val colors = MaterialTheme.colorScheme
     val status = need.statusOf(plan.totalGram)
     Column(verticalArrangement = Arrangement.spacedBy(Jarak.s), modifier = Modifier.padding(top = Jarak.s)) {
-        Text("${need.minGram}-${need.maxGram} g karbo", style = MaterialTheme.typography.displaySmall)
+        Text("${need.minGram}-${need.maxGram} g karbo", style = MaterialTheme.typography.headlineSmall)
         BodyText("Untuk ${formatMinutes(need.durationMin)}, 40-60 g per jam. Makan ${need.mealCount} kali, satu item tiap 30 menit.")
         val enoughItems = plan.mealItems >= need.mealCount
         MarkaBar(
@@ -67,31 +62,24 @@ private fun NeedSummary(plan: PlanUi, need: CarbNeed) {
             "Bekal cukup untuk ${plan.mealItems.coerceAtMost(need.mealCount)} dari ${need.mealCount} kali makan",
         )
         val good = status != CarbStatus.KURANG && enoughItems
-        Surface(
-            Modifier.fillMaxWidth(),
-            color = if (good) colors.tertiaryContainer else colors.errorContainer,
-            contentColor = if (good) colors.onTertiaryContainer else colors.onErrorContainer,
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text(
-                when {
-                    status == CarbStatus.KURANG -> "Bekal ${plan.totalGram} g. Kurang ${need.minGram - plan.totalGram} g."
-                    !enoughItems -> "Bekal ${plan.totalGram} g, tapi kurang ${need.mealCount - plan.mealItems} item makanan."
-                    status == CarbStatus.LEBIH -> "Bekal ${plan.totalGram} g. Cukup, ada cadangan."
-                    else -> "Bekal ${plan.totalGram} g. Cukup."
-                },
-                Modifier.padding(Jarak.m),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
+        StatusCard(
+            nada = if (good) Nada.AMAN else Nada.PERINGATAN,
+            title = when {
+                status == CarbStatus.KURANG -> "Bekal ${plan.totalGram} g. Kurang ${need.minGram - plan.totalGram} g."
+                !enoughItems -> "Bekal ${plan.totalGram} g, tapi kurang ${need.mealCount - plan.mealItems} item makanan."
+                status == CarbStatus.LEBIH -> "Bekal ${plan.totalGram} g. Cukup, ada cadangan."
+                else -> "Bekal ${plan.totalGram} g. Cukup."
+            },
+            titleStyle = MaterialTheme.typography.titleMedium,
+        )
     }
 }
 
 @Composable
 private fun ShoppingList(plan: PlanUi, onChange: (Food, Int) -> Unit) {
-    Column {
+    GroupCard {
         plan.shopping.entries.forEachIndexed { index, (food, qty) ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (index > 0) RowDivider()
             StepperRow(
                 title = food.label,
                 value = qty.toString(),
@@ -101,7 +89,6 @@ private fun ShoppingList(plan: PlanUi, onChange: (Food, Int) -> Unit) {
                 detail = if (food.carbGram > 0) "Sekitar ${food.carbGram} g per buah" else null,
                 canMinus = qty > 0,
                 canPlus = qty < 20,
-                modifier = Modifier.padding(vertical = Jarak.xs),
             )
         }
     }

@@ -1,5 +1,6 @@
 package com.ululazq.gowescompanion.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,12 +47,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.KontrolNetral
+import com.ululazq.gowescompanion.ui.theme.tombol
 
 private val MaxContentWidth = 640.dp
 
@@ -77,6 +82,11 @@ fun AppScaffold(
                     }
                 },
                 actions = actions,
+                expandedHeight = 72.dp,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
             )
         },
         bottomBar = bottomBar,
@@ -89,7 +99,7 @@ fun AppScaffold(
 fun ScreenColumn(
     padding: PaddingValues,
     modifier: Modifier = Modifier,
-    spacing: Dp = Jarak.m,
+    spacing: Dp = Jarak.sm,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
@@ -134,8 +144,9 @@ fun CenterMessage(text: String, padding: PaddingValues, modifier: Modifier = Mod
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        modifier = modifier.padding(top = Jarak.m).semantics { heading() },
-        style = MaterialTheme.typography.titleLarge,
+        modifier = modifier.padding(top = Jarak.sm).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -151,18 +162,15 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     minHeight: Dp = 56.dp,
+    style: TextStyle = MaterialTheme.typography.tombol,
 ) {
     Button(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().heightIn(min = minHeight),
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
     ) {
-        Text(
-            text,
-            style = if (minHeight >= 72.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
-        )
+        Text(text, style = style, textAlign = TextAlign.Center)
     }
 }
 
@@ -178,22 +186,42 @@ fun SecondaryButton(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().heightIn(min = minHeight),
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    }
+}
+
+/** Tombol teks. Netral, karena hijau hanya untuk aksi utama. */
+@Composable
+fun TextAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
+) {
+    TextButton(
+        onClick,
+        modifier.heightIn(min = 48.dp),
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    ) {
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, Modifier.padding(end = Jarak.s))
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 /**
- * Garis putus-putus seperti marka jalan, motif khas app ini. Ruas yang terisi lebih tebal dan kuning,
+ * Garis putus-putus seperti marka jalan, motif khas app ini. Ruas yang terisi lebih tebal dan terang,
  * jadi bedanya tetap terbaca tanpa mengandalkan warna.
  */
 @Composable
 fun MarkaBar(filled: Int, total: Int, description: String, modifier: Modifier = Modifier, height: Dp = 16.dp) {
-    val on = MaterialTheme.colorScheme.primary
-    val off = MaterialTheme.colorScheme.outline
+    val on = MaterialTheme.colorScheme.onSurface
+    val off = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(
         modifier
             .fillMaxWidth()
@@ -221,13 +249,14 @@ fun LinkRow(title: String, detail: String, onClick: () -> Unit, modifier: Modifi
         modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 72.dp)
-            .padding(vertical = Jarak.s),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = Jarak.m, vertical = Jarak.sm),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Jarak.s),
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            if (alert) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            if (alert) StatusText(Nada.PERINGATAN, detail, Modifier.padding(top = Jarak.xs))
             else BodyText(detail)
         }
         Icon(
@@ -239,21 +268,28 @@ fun LinkRow(title: String, detail: String, onClick: () -> Unit, modifier: Modifi
 }
 
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, detail: String? = null) {
+fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    sidePadding: Dp = Jarak.m,
+) {
     Row(
         modifier
             .fillMaxWidth()
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 56.dp)
-            .padding(vertical = Jarak.xs),
+            .padding(horizontal = sidePadding, vertical = Jarak.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Jarak.m),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             if (detail != null) BodyText(detail)
         }
-        Switch(checked = checked, onCheckedChange = null)
+        KontrolNetral { Switch(checked = checked, onCheckedChange = null) }
     }
 }
 
@@ -270,9 +306,13 @@ fun StepperRow(
     canMinus: Boolean = true,
     canPlus: Boolean = true,
 ) {
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        // Tombol ikon punya ruang kosong sendiri, jadi sisi kanannya cukup sedikit
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Jarak.m, end = Jarak.xs, top = Jarak.xs, bottom = Jarak.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             if (detail != null) BodyText(detail)
         }
         IconButton(onClick = onMinus, enabled = canMinus) {
@@ -302,19 +342,22 @@ fun NumberField(
     decimal: Boolean = false,
 ) {
     val support = error ?: hint
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = modifier.fillMaxWidth(),
-        label = { Text(label) },
-        suffix = unit?.let { { Text(it) } },
-        isError = error != null,
-        supportingText = support?.let { { Text(it, style = MaterialTheme.typography.bodySmall) } },
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        singleLine = true,
-        textStyle = MaterialTheme.typography.titleLarge,
-        shape = MaterialTheme.shapes.small,
-    )
+    KontrolNetral {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            modifier = modifier.fillMaxWidth(),
+            label = { Text(label) },
+            suffix = unit?.let { { Text(it) } },
+            trailingIcon = error?.let { { Icon(painterResource(R.drawable.ic_warning), contentDescription = null) } },
+            isError = error != null,
+            supportingText = support?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.titleMedium,
+            shape = MaterialTheme.shapes.small,
+        )
+    }
 }
 
 @Composable
@@ -330,7 +373,7 @@ fun ConfirmDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = { Text(text, style = MaterialTheme.typography.bodyLarge) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(dismiss) } },
+        confirmButton = { TextAction(confirm, onConfirm) },
+        dismissButton = { TextAction(dismiss, onDismiss) },
     )
 }

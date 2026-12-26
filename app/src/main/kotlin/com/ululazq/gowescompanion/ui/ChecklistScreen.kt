@@ -3,6 +3,7 @@ package com.ululazq.gowescompanion.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -20,9 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +42,7 @@ import com.ululazq.gowescompanion.data.ChecklistItem
 import com.ululazq.gowescompanion.data.ChecklistRepository
 import com.ululazq.gowescompanion.data.SettingsRepository
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -80,25 +80,36 @@ fun ChecklistScreen() {
 
     AppScaffold(
         "Checklist",
-        actions = { TextButton(onClick = { confirmReset = true }) { Text("Reset") } },
+        actions = { TextAction("Reset", { confirmReset = true }) },
     ) { padding ->
         LoadableContent(state, padding) { ui ->
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
                     ReadyHeader(ui)
-                    LazyColumn(Modifier.fillMaxSize().padding(horizontal = Jarak.m)) {
+                    LazyColumn(Modifier.fillMaxSize().padding(horizontal = Jarak.m), contentPadding = PaddingValues(bottom = Jarak.xl)) {
                         ChecklistGroup.entries.forEach { group ->
-                            item(key = group.name) { SectionTitle(group.label) }
-                            items(ui.visibleIn(group), key = { it.id }) { item ->
-                                ItemRow(item, onChange = viewModel::update, onDelete = { viewModel.delete(item) })
+                            val visible = ui.visibleIn(group)
+                            item(key = group.name) { SectionTitle(group.label, Modifier.padding(bottom = Jarak.s)) }
+                            itemsIndexed(visible, key = { _, item -> item.id }) { i, item ->
+                                GroupPart(first = i == 0, last = false) {
+                                    ItemRow(item, onChange = viewModel::update, onDelete = { viewModel.delete(item) })
+                                    RowDivider()
+                                }
                             }
                             item(key = "tambah-${group.name}") {
-                                TextButton(onClick = { addTo = group }) { Text("Tambah item ${group.label.lowercase()}") }
+                                GroupPart(first = visible.isEmpty(), last = true) {
+                                    TextAction(
+                                        "Tambah item ${group.label.lowercase()}", { addTo = group },
+                                        Modifier.padding(horizontal = Jarak.xs, vertical = Jarak.xs), icon = R.drawable.ic_add,
+                                    )
+                                }
                             }
                         }
                         if (ui.hasNotOwned) {
                             item(key = "belum-punya") {
-                                SwitchRow("Tampilkan barang yang belum punya", ui.showNotOwned, viewModel::showNotOwned)
+                                GroupCard(Modifier.padding(top = Jarak.sm)) {
+                                    SwitchRow("Tampilkan barang yang belum punya", ui.showNotOwned, viewModel::showNotOwned)
+                                }
                             }
                         }
                     }
@@ -127,25 +138,18 @@ fun ChecklistScreen() {
 
 @Composable
 private fun ReadyHeader(ui: ChecklistUi) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = Jarak.m),
-        color = if (ui.ready) colors.tertiary else colors.surfaceContainerHigh,
-        contentColor = if (ui.ready) colors.onTertiary else colors.onSurface,
-        shape = MaterialTheme.shapes.large,
+    StatusCard(
+        nada = if (ui.ready) Nada.AMAN else Nada.NETRAL,
+        title = when {
+            ui.ready -> "Siap berangkat"
+            ui.requiredTotal == 0 -> "Belum ada item wajib"
+            else -> "Kurang ${ui.missing} item wajib"
+        },
+        modifier = Modifier.padding(horizontal = Jarak.m),
+        icon = if (ui.ready) Nada.AMAN.icon else R.drawable.ic_fact_check,
     ) {
-        Column(Modifier.padding(Jarak.m), verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
-            Text(
-                when {
-                    ui.ready -> "Siap berangkat"
-                    ui.requiredTotal == 0 -> "Belum ada item wajib"
-                    else -> "Kurang ${ui.missing} item wajib"
-                },
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            if (!ui.ready && ui.requiredTotal > 0) {
-                MarkaBar(ui.requiredDone, ui.requiredTotal, "${ui.requiredDone} dari ${ui.requiredTotal} item wajib beres")
-            }
+        if (!ui.ready && ui.requiredTotal > 0) {
+            MarkaBar(ui.requiredDone, ui.requiredTotal, "${ui.requiredDone} dari ${ui.requiredTotal} item wajib beres")
         }
     }
 }
@@ -169,11 +173,11 @@ private fun ItemRow(item: ChecklistItem, onChange: (ChecklistItem) -> Unit, onDe
                 .weight(1f)
                 .toggleable(item.checked, enabled = !item.notOwned, role = Role.Checkbox) { onChange(item.copy(checked = it)) }
                 .heightIn(min = 60.dp)
-                .padding(vertical = Jarak.s),
+                .padding(start = Jarak.m, top = Jarak.s, bottom = Jarak.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Jarak.m),
         ) {
-            Checkbox(checked = item.checked, onCheckedChange = null, enabled = !item.notOwned)
+            KontrolNetral { Checkbox(checked = item.checked, onCheckedChange = null, enabled = !item.notOwned) }
             Column {
                 Text(item.name, style = MaterialTheme.typography.bodyLarge)
                 val status = listOfNotNull(
@@ -186,7 +190,10 @@ private fun ItemRow(item: ChecklistItem, onChange: (ChecklistItem) -> Unit, onDe
         }
         Box {
             IconButton(onClick = { menuOpen = true }) {
-                Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "Atur ${item.name}")
+                Icon(
+                    painterResource(R.drawable.ic_more_vert), contentDescription = "Atur ${item.name}",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 DropdownMenuItem(
@@ -212,17 +219,19 @@ private fun AddItemDialog(group: ChecklistGroup, onAdd: (String, Boolean) -> Uni
         title = { Text("Tambah item ${group.label.lowercase()}", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nama item") },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                )
-                SwitchRow("Wajib", required, { required = it }, detail = "Harus dicentang sebelum siap berangkat")
+                KontrolNetral {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Nama item") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.small,
+                    )
+                }
+                SwitchRow("Wajib", required, { required = it }, detail = "Harus dicentang sebelum siap berangkat", sidePadding = 0.dp)
             }
         },
-        confirmButton = { TextButton(onClick = { onAdd(name, required) }, enabled = name.isNotBlank()) { Text("Tambah") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        confirmButton = { TextAction("Tambah", { onAdd(name, required) }, enabled = name.isNotBlank()) },
+        dismissButton = { TextAction("Batal", onDismiss) },
     )
 }

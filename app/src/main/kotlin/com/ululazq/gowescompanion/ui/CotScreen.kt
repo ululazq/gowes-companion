@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -20,13 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ululazq.gowescompanion.domain.CotResult
 import com.ululazq.gowescompanion.domain.CotStatus
 import com.ululazq.gowescompanion.domain.PrayerTimes
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -40,15 +38,12 @@ val CotStatus.label: String
         CotStatus.CEK_JAM -> "Cek lagi jamnya"
     }
 
-@Composable
-fun cotColors(status: CotStatus): Pair<Color, Color> {
-    val colors = MaterialTheme.colorScheme
-    return when (status) {
-        CotStatus.AMAN -> colors.tertiaryContainer to colors.onTertiaryContainer
-        CotStatus.MEPET -> colors.primaryContainer to colors.onPrimaryContainer
-        CotStatus.TIDAK_MUAT, CotStatus.CEK_JAM -> colors.errorContainer to colors.onErrorContainer
+val CotStatus.nada: Nada
+    get() = when (this) {
+        CotStatus.AMAN -> Nada.AMAN
+        CotStatus.MEPET, CotStatus.CEK_JAM -> Nada.PERINGATAN
+        CotStatus.TIDAK_MUAT -> Nada.BAHAYA
     }
-}
 
 @Composable
 fun CotScreen(viewModel: PlanViewModel, onBack: () -> Unit, onPlace: () -> Unit) {
@@ -59,30 +54,37 @@ fun CotScreen(viewModel: PlanViewModel, onBack: () -> Unit, onPlace: () -> Unit)
         LoadableContent(state, padding) { plan ->
             val s = plan.settings
             ScreenColumn(padding) {
-                SwitchRow(
-                    "Jam sholat otomatis", s.autoPrayer, { on -> viewModel.updateSettings { it.copy(autoPrayer = on) } },
-                    detail = "Dihitung di HP, tanpa internet",
-                )
-                if (s.autoPrayer) {
-                    PrayerSchedule(plan)
-                    LinkRow("Lokasi", s.place.name, onPlace)
-                } else {
-                    LinkRow(
-                        "Jam sholat berikutnya", s.prayerTime?.let(::formatClock) ?: "Belum diisi. Ketuk untuk isi.",
-                        onClick = { editing = TimeTarget.PRAYER },
+                GroupCard {
+                    SwitchRow(
+                        "Jam sholat otomatis", s.autoPrayer, { on -> viewModel.updateSettings { it.copy(autoPrayer = on) } },
+                        detail = "Dihitung di HP, tanpa internet",
+                    )
+                    RowDivider()
+                    if (s.autoPrayer) {
+                        PrayerSchedule(plan)
+                        RowDivider()
+                        LinkRow("Lokasi", s.place.name, onPlace)
+                    } else {
+                        LinkRow(
+                            "Jam sholat berikutnya", s.prayerTime?.let(::formatClock) ?: "Belum diisi. Ketuk untuk isi.",
+                            onClick = { editing = TimeTarget.PRAYER },
+                        )
+                    }
+                }
+                GroupCard {
+                    LinkRow("Jam start", formatClock(s.startTime), onClick = { editing = TimeTarget.START })
+                    RowDivider()
+                    StepperRow(
+                        title = "Buffer sebelum sholat",
+                        value = "${s.bufferMin}",
+                        name = "buffer",
+                        detail = "Menit buat mandi dan siap-siap",
+                        onMinus = { viewModel.updateSettings { it.copy(bufferMin = (it.bufferMin - 5).coerceAtLeast(0)) } },
+                        onPlus = { viewModel.updateSettings { it.copy(bufferMin = (it.bufferMin + 5).coerceAtMost(180)) } },
+                        canMinus = s.bufferMin > 0,
+                        canPlus = s.bufferMin < 180,
                     )
                 }
-                LinkRow("Jam start", formatClock(s.startTime), onClick = { editing = TimeTarget.START })
-                StepperRow(
-                    title = "Buffer sebelum sholat",
-                    value = "${s.bufferMin}",
-                    name = "buffer",
-                    detail = "Menit buat mandi dan siap-siap",
-                    onMinus = { viewModel.updateSettings { it.copy(bufferMin = (it.bufferMin - 5).coerceAtLeast(0)) } },
-                    onPlus = { viewModel.updateSettings { it.copy(bufferMin = (it.bufferMin + 5).coerceAtMost(180)) } },
-                    canMinus = s.bufferMin > 0,
-                    canPlus = s.bufferMin < 180,
-                )
                 CotVerdict(plan, onUseDuration = viewModel::useDuration)
                 SectionTitle("Rencana ride")
                 PlanFields(plan.form, viewModel::edit)
@@ -113,7 +115,7 @@ private fun PrayerSchedule(plan: PlanUi) {
     val times = remember(plan.today, plan.settings.place) {
         PrayerTimes.of(plan.today, plan.settings.place, ZoneId.systemDefault())
     }
-    Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
+    Column(Modifier.padding(Jarak.m), verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
         times.forEach { (prayer, time) ->
             val next = prayer == plan.prayer?.prayer
             val color = if (next) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
@@ -136,23 +138,12 @@ private fun CotVerdict(plan: PlanUi, onUseDuration: (Int) -> Unit) {
         )
         return
     }
-    val (background, foreground) = cotColors(cot.status)
-    Surface(Modifier.fillMaxWidth(), color = background, contentColor = foreground, shape = MaterialTheme.shapes.large) {
-        Column(Modifier.padding(Jarak.m)) {
-            Text(cot.status.label, style = MaterialTheme.typography.displaySmall)
-            if (cot.status == CotStatus.CEK_JAM) {
-                Text(
-                    "Jam sholatnya sebelum jam start, atau lebih dari 12 jam lagi.",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            } else {
-                Text(
-                    "Finis paling lambat ${formatClock(cot.latestFinish)}. Perkiraan finis ${formatClock(cot.estimatedFinish)}.",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-        }
-    }
+    StatusCard(
+        cot.status.nada,
+        cot.status.label,
+        detail = if (cot.status == CotStatus.CEK_JAM) "Jam sholatnya sebelum jam start, atau lebih dari 12 jam lagi."
+        else "Finis paling lambat ${formatClock(cot.latestFinish)}. Perkiraan finis ${formatClock(cot.estimatedFinish)}.",
+    )
     if (cot.status == CotStatus.TIDAK_MUAT) Suggestion(cot, plan.settings.speedKmh, onUseDuration)
 }
 
@@ -174,8 +165,8 @@ fun TimeDialog(title: String, initial: LocalTime, onConfirm: (LocalTime) -> Unit
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = { TimeInput(picker) },
-        confirmButton = { TextButton(onClick = { onConfirm(LocalTime.of(picker.hour, picker.minute)) }) { Text("Simpan jam") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        text = { KontrolNetral { TimeInput(picker) } },
+        confirmButton = { TextAction("Simpan jam", { onConfirm(LocalTime.of(picker.hour, picker.minute)) }) },
+        dismissButton = { TextAction("Batal", onDismiss) },
     )
 }

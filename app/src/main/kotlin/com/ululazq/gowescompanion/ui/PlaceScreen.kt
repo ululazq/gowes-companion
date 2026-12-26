@@ -1,10 +1,8 @@
 package com.ululazq.gowescompanion.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -23,6 +21,7 @@ import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.domain.FoundPlace
 import com.ululazq.gowescompanion.domain.Place
+import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import java.io.IOException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,19 +80,21 @@ fun PlaceScreen(onBack: () -> Unit) {
     AppScaffold("Lokasi", onBack = onBack) { padding ->
         LoadableContent(current, padding) { place ->
             ScreenColumn(padding) {
-                Text("Sekarang: ${place.name}", style = MaterialTheme.typography.titleLarge)
+                Text("Sekarang: ${place.name}", style = MaterialTheme.typography.titleMedium)
                 BodyText("Dipakai untuk AQI, cuaca, dan jam sholat. Nama kecamatan juga bisa dicari. App tidak membaca GPS.")
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Nama kota") },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.titleLarge,
-                    shape = MaterialTheme.shapes.small,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { submit() }),
-                )
+                KontrolNetral {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Nama kota") },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.titleMedium,
+                        shape = MaterialTheme.shapes.small,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { submit() }),
+                    )
+                }
                 PrimaryButton("Cari lokasi", submit, enabled = canSearch && search != SearchState.Loading)
                 SearchResult(search) { found ->
                     viewModel.choose(found.place)
@@ -114,10 +115,10 @@ private fun SearchResult(search: SearchState, onChoose: (FoundPlace) -> Unit) {
             if (search.places.isEmpty()) {
                 BodyText("\"${search.query}\" tidak ketemu. Coba nama kota atau kecamatan terdekat.")
             } else {
-                Column {
-                    search.places.forEach { found ->
+                GroupCard {
+                    search.places.forEachIndexed { i, found ->
+                        if (i > 0) RowDivider()
                         LinkRow(found.place.name, found.region.ifEmpty { "Indonesia" }, { onChoose(found) })
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }

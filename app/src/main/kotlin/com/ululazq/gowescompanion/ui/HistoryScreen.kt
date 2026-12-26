@@ -3,21 +3,21 @@ package com.ululazq.gowescompanion.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,7 +48,7 @@ class HistoryViewModel(rides: RideDao, conditions: ConditionsRepository) : ViewM
 fun HistoryScreen(onOpenRide: (Long) -> Unit, onOpenData: () -> Unit) {
     val viewModel = appViewModel { HistoryViewModel(it.rides, it.conditions) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
-    AppScaffold("Riwayat", actions = { TextButton(onClick = onOpenData) { Text("Ekspor/impor") } }) { padding ->
+    AppScaffold("Riwayat", actions = { TextAction("Ekspor/impor", onOpenData) }) { padding ->
         LoadableContent(state, padding) { ui ->
             if (ui.rides.isEmpty() && ui.verdicts.isEmpty()) {
                 CenterMessage("Belum ada ride. Tekan Mulai Ride di tab Hari Ini, nanti ringkasannya muncul di sini. Riwayat Strava bisa diambil lewat Ekspor/impor.", padding)
@@ -62,21 +62,26 @@ fun HistoryScreen(onOpenRide: (Long) -> Unit, onOpenData: () -> Unit) {
 @Composable
 private fun HistoryList(ui: HistoryUi, onOpenRide: (Long) -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 640.dp).fillMaxSize().padding(horizontal = Jarak.m)) {
+        LazyColumn(
+            Modifier.widthIn(max = 640.dp).fillMaxSize().padding(horizontal = Jarak.m),
+            contentPadding = PaddingValues(top = Jarak.s, bottom = Jarak.xl),
+        ) {
             if (ui.rides.isNotEmpty()) {
                 item(key = "total") { Totals(ui.totals) }
-                item(key = "judul-ride") { SectionTitle("Semua ride") }
-                items(ui.rides, key = { it.id }) { ride ->
-                    LinkRow(rideTitle(ride), rideDetail(ride), { onOpenRide(ride.id) })
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                item(key = "judul-ride") { SectionTitle("Semua ride", Modifier.padding(bottom = Jarak.s)) }
+                itemsIndexed(ui.rides, key = { _, ride -> ride.id }) { i, ride ->
+                    GroupPart(first = i == 0, last = i == ui.rides.lastIndex) {
+                        LinkRow(rideTitle(ride), rideDetail(ride), { onOpenRide(ride.id) })
+                        if (i < ui.rides.lastIndex) RowDivider()
+                    }
                 }
             }
             if (ui.verdicts.isNotEmpty()) {
-                item(key = "judul-putusan") { SectionTitle("Putusan harian") }
-                items(ui.verdicts, key = { it.date }) { day ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = Jarak.s)) {
-                        Text(day.verdict.title, style = MaterialTheme.typography.titleMedium)
-                        BodyText("${formatShortDate(LocalDate.parse(day.date))}, ${day.summary}")
+                item(key = "judul-putusan") { SectionTitle("Putusan harian", Modifier.padding(bottom = Jarak.s)) }
+                itemsIndexed(ui.verdicts, key = { _, day -> day.date }) { i, day ->
+                    GroupPart(first = i == 0, last = i == ui.verdicts.lastIndex) {
+                        VerdictRow(day)
+                        if (i < ui.verdicts.lastIndex) RowDivider()
                     }
                 }
             }
@@ -85,19 +90,30 @@ private fun HistoryList(ui: HistoryUi, onOpenRide: (Long) -> Unit, modifier: Mod
 }
 
 @Composable
+private fun VerdictRow(day: DayConditions) {
+    Row(Modifier.padding(horizontal = Jarak.m, vertical = Jarak.sm), horizontalArrangement = Arrangement.spacedBy(Jarak.sm)) {
+        Icon(painterResource(day.verdict.icon), contentDescription = null, tint = day.verdict.nada.color)
+        Column {
+            Text(day.verdict.title, style = MaterialTheme.typography.titleMedium)
+            BodyText("${formatShortDate(LocalDate.parse(day.date))}, ${day.summary}")
+        }
+    }
+}
+
+@Composable
 private fun Totals(totals: RideTotals) {
     val type = MaterialTheme.typography
-    Column(Modifier.padding(top = Jarak.s)) {
+    InfoCard {
         BodyText("Minggu ini")
-        Text("${formatNumber(totals.weekKm)} km", style = type.displayMedium)
+        Text("${formatNumber(totals.weekKm)} km", style = type.headlineSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(Jarak.xl), modifier = Modifier.padding(top = Jarak.s)) {
             Column {
                 BodyText("Bulan ini")
-                Text("${formatNumber(totals.monthKm)} km", style = type.headlineSmall)
+                Text("${formatNumber(totals.monthKm)} km", style = type.titleMedium)
             }
             Column {
                 BodyText("Ride terpanjang")
-                Text(totals.longestKm?.let { "${formatNumber(it)} km" } ?: "Belum ada jarak", style = type.headlineSmall)
+                Text(totals.longestKm?.let { "${formatNumber(it)} km" } ?: "Belum ada jarak", style = type.titleMedium)
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.ululazq.gowescompanion.ui
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.data.SettingsRepository
 import com.ululazq.gowescompanion.ride.RideNotifier
+import com.ululazq.gowescompanion.ui.theme.Jarak
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,8 +64,10 @@ fun BandHelpScreen(onBack: () -> Unit) {
     AppScaffold("Notifikasi ke band", onBack = onBack) { padding ->
         ScreenColumn(padding) {
             BodyText("App ini tidak terhubung langsung ke band. Huawei Health yang meneruskan notifikasi HP ke band.")
-            steps.forEachIndexed { index, step ->
-                Text("${index + 1}. $step", style = MaterialTheme.typography.bodyLarge)
+            InfoCard {
+                steps.forEachIndexed { index, step ->
+                    Text("${index + 1}. $step", Modifier.padding(vertical = Jarak.xs), style = MaterialTheme.typography.bodyLarge)
+                }
             }
             BodyText("Kalau Gowes Companion belum ada di daftar, kirim tes sekali dulu lalu buka lagi daftarnya.")
 
@@ -80,10 +84,9 @@ fun BandHelpScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
             } else {
-                Text(
-                    "Notifikasi HP untuk app ini masih mati, jadi tesnya belum bisa dikirim.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
+                StatusText(
+                    Nada.PERINGATAN, "Notifikasi HP untuk app ini masih mati, jadi tesnya belum bisa dikirim.",
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 PrimaryButton("Buka izin notifikasi", context::openNotificationSettings)
             }

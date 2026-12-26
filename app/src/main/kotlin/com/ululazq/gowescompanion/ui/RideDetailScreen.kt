@@ -34,6 +34,7 @@ import com.ululazq.gowescompanion.domain.TrackTotals
 import com.ululazq.gowescompanion.ride.RideController
 import com.ululazq.gowescompanion.ride.roundedKm
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -184,21 +185,19 @@ private fun Summary(ride: Ride, endedAt: Long) {
     val type = MaterialTheme.typography
     val eatIgnored = ride.eat.ignoredAt(endedAt)
     val drinkIgnored = ride.drink.ignoredAt(endedAt)
-    Column {
+    InfoCard {
         BodyText("${formatShortDate(localDateOf(ride.startedAt))}, ${formatClock(ride.startedAt)} sampai ${formatClock(endedAt)}")
-        Text(formatDuration(endedAt - ride.startedAt), style = type.displayMedium)
+        Text(formatDuration(endedAt - ride.startedAt), style = type.headlineSmall)
         if (ride.source == RideSource.STRAVA) {
             Text("Diimpor dari Strava", style = type.titleMedium)
         } else {
             Text("Makan ${ride.eat.count} kali, minum ${ride.drink.count} kali", style = type.titleMedium)
-            Text(
-                when {
-                    eatIgnored + drinkIgnored == 0 -> "Tidak ada pengingat yang diabaikan."
-                    else -> "Pengingat diabaikan: makan $eatIgnored, minum $drinkIgnored."
-                },
-                style = type.bodyLarge,
-                color = if (eatIgnored > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val ignored = "Pengingat diabaikan: makan $eatIgnored, minum $drinkIgnored."
+            when {
+                eatIgnored > 0 -> StatusText(Nada.PERINGATAN, ignored)
+                drinkIgnored > 0 -> BodyText(ignored)
+                else -> BodyText("Tidak ada pengingat yang diabaikan.")
+            }
         }
         ride.verdict?.let { BodyText("Putusan pagi itu: ${it.title}") }
     }
@@ -255,13 +254,15 @@ private fun LogFields(form: LogForm, onEdit: (LogForm) -> Unit) {
     NumberField("HR rata-rata", form.hrAvg, { onEdit(form.copy(hrAvg = it)) }, unit = "bpm", error = form.hrAvgError)
     NumberField("HR maks", form.hrMax, { onEdit(form.copy(hrMax = it)) }, unit = "bpm", error = form.hrMaxError)
     NumberField("Total tanjakan", form.elevation, { onEdit(form.copy(elevation = it)) }, unit = "m", error = form.elevationError)
-    OutlinedTextField(
-        value = form.notes,
-        onValueChange = { onEdit(form.copy(notes = it)) },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text("Catatan") },
-        supportingText = { Text("Misalnya kondisi kaki, rute, atau apa yang dimakan", style = MaterialTheme.typography.bodySmall) },
-        minLines = 3,
-        shape = MaterialTheme.shapes.small,
-    )
+    KontrolNetral {
+        OutlinedTextField(
+            value = form.notes,
+            onValueChange = { onEdit(form.copy(notes = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Catatan") },
+            supportingText = { Text("Misalnya kondisi kaki, rute, atau apa yang dimakan", style = MaterialTheme.typography.bodyMedium) },
+            minLines = 3,
+            shape = MaterialTheme.shapes.small,
+        )
+    }
 }

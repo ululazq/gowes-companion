@@ -1,11 +1,9 @@
 package com.ululazq.gowescompanion.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,30 +72,25 @@ fun HrZonesScreen(onBack: () -> Unit) {
                 NumberField("HR maks", ui.form.max, { viewModel.edit(ui.form.copy(max = it)) }, unit = "bpm")
                 val zones = ui.zones
                 if (zones == null) {
-                    Text(
-                        "Cek angkanya. HR istirahat 30-120, HR maks 120-230, dan selisihnya minimal 40.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    ErrorText("Cek angkanya. HR istirahat 30-120, HR maks 120-230, dan selisihnya minimal 40.")
                 } else {
                     ZoneTable(zones)
                 }
 
                 SectionTitle("Zone 2 versi kamu")
-                StepperRow(
-                    title = "Batas atas",
-                    value = "${ui.zone2Upper}",
-                    name = "batas atas Zone 2",
-                    detail = "bpm",
-                    onMinus = { viewModel.setZone2Upper(ui.zone2Upper - 1) },
-                    onPlus = { viewModel.setZone2Upper(ui.zone2Upper + 1) },
-                    canMinus = ui.zone2Upper > 100,
-                    canPlus = ui.zone2Upper < 180,
-                )
-                Text(
-                    "Catatan rumus kamu menyebut Zone 2 di 100-133 bpm. Menurut rasa dan talk test, 136-140 masih Zone 2.",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                GroupCard {
+                    StepperRow(
+                        title = "Batas atas",
+                        value = "${ui.zone2Upper}",
+                        name = "batas atas Zone 2",
+                        detail = "bpm",
+                        onMinus = { viewModel.setZone2Upper(ui.zone2Upper - 1) },
+                        onPlus = { viewModel.setZone2Upper(ui.zone2Upper + 1) },
+                        canMinus = ui.zone2Upper > 100,
+                        canPlus = ui.zone2Upper < 180,
+                    )
+                }
+                BodyText("Catatan rumus kamu menyebut Zone 2 di 100-133 bpm. Menurut rasa dan talk test, 136-140 masih Zone 2.")
                 zones?.get(1)?.let { z2 ->
                     BodyText(
                         "Tabel di atas memakai Karvonen dengan Zone 2 di 60-70 persen, hasilnya ${z2.fromBpm}-${z2.toBpm} bpm. " +
@@ -112,17 +105,17 @@ fun HrZonesScreen(onBack: () -> Unit) {
 
 @Composable
 private fun ZoneTable(zones: List<HrZone>) {
-    Column {
-        zones.forEach { zone ->
+    GroupCard {
+        zones.forEachIndexed { i, zone ->
+            if (i > 0) RowDivider()
             Row(
-                Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(vertical = Jarak.s),
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(horizontal = Jarak.m, vertical = Jarak.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${zone.number}", Modifier.widthIn(min = 40.dp), style = MaterialTheme.typography.headlineMedium)
+                Text("${zone.number}", Modifier.widthIn(min = 40.dp), style = MaterialTheme.typography.titleMedium)
                 Text(zone.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text("${zone.fromBpm}-${zone.toBpm} bpm", style = MaterialTheme.typography.titleMedium)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
