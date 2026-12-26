@@ -8,6 +8,8 @@ import com.ululazq.gowescompanion.domain.OfflineStyle
 import com.ululazq.gowescompanion.domain.RoadTiles
 import com.ululazq.gowescompanion.domain.RouteSpot
 import com.ululazq.gowescompanion.domain.RouteSpots
+import com.ululazq.gowescompanion.domain.Town
+import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -21,8 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -155,10 +157,15 @@ class OfflineData(private val context: Context, private val scope: CoroutineScop
     }
 
     /** Null kalau datanya belum diunduh. */
-    suspend fun spotsAlong(route: GuideRoute): List<RouteSpot>? = withContext(Dispatchers.IO) {
+    suspend fun spotsAlong(route: GuideRoute): List<RouteSpot>? =
+        readSpots { RouteSpots.read(it, route.points) }?.let { RouteSpots.along(route, it) }
+
+    suspend fun townsNear(route: GuideRoute): List<Town> = readSpots { RouteSpots.towns(it, route.points) }.orEmpty()
+
+    private suspend fun <T> readSpots(read: (BufferedReader) -> T): T? = withContext(Dispatchers.IO) {
         if (!spotFile.exists()) return@withContext null
         try {
-            RouteSpots.along(route, GZIPInputStream(spotFile.inputStream()).bufferedReader().use { RouteSpots.read(it, route.points) })
+            GZIPInputStream(spotFile.inputStream()).bufferedReader().use(read)
         } catch (_: IOException) {
             null
         }

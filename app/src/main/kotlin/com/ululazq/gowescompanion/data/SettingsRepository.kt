@@ -19,6 +19,7 @@ import com.ululazq.gowescompanion.domain.NextPrayer
 import com.ululazq.gowescompanion.domain.Pacing
 import com.ululazq.gowescompanion.domain.Place
 import com.ululazq.gowescompanion.domain.PrayerTimes
+import com.ululazq.gowescompanion.domain.RidePlanner
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -70,6 +71,9 @@ data class Settings(
     val heartAddress: String? = null,
     val heartName: String? = null,
     val heartAlert: Boolean = true,
+    /** Jarak terjauh sehari untuk rencana beberapa hari. Null berarti mengikuti ride terpanjang di log. */
+    val dayKm: Int? = null,
+    val dayEndHour: Int = 17,
 ) {
     val plannedMinutes: Int? get() = CarbCalculator.plannedMinutes(planDurationMin, planDistanceKm, speedKmh)
 
@@ -102,6 +106,7 @@ class SettingsRepository(context: Context) {
         require(s.eatIntervalMin in 5..120 && s.drinkIntervalMin in 5..120 && s.bufferMin in 0..180)
         require(s.speedKmh in 5.0..50.0 && s.hrRest in 20..240 && s.hrMax in 20..240 && s.zone2Upper in 20..240)
         require(s.place.latitude in -90.0..90.0 && s.place.longitude in -180.0..180.0)
+        require(s.dayKm?.let { it in RidePlanner.DAY_KM } ?: true && s.dayEndHour in RidePlanner.DAY_END_HOUR)
         require(s.splitKm in Pacing.STEP_KM && s.restMin in Pacing.REST_MIN)
     }
 
@@ -160,6 +165,8 @@ class SettingsRepository(context: Context) {
             heartAddress = p[Keys.heartAddress],
             heartName = p[Keys.heartName],
             heartAlert = p[Keys.heartAlert] ?: d.heartAlert,
+            dayKm = p[Keys.dayKm],
+            dayEndHour = p[Keys.dayEndHour] ?: d.dayEndHour,
         )
     }
 
@@ -203,6 +210,8 @@ class SettingsRepository(context: Context) {
         s.heartAddress?.let { p[Keys.heartAddress] = it } ?: p.remove(Keys.heartAddress)
         s.heartName?.let { p[Keys.heartName] = it } ?: p.remove(Keys.heartName)
         p[Keys.heartAlert] = s.heartAlert
+        s.dayKm?.let { p[Keys.dayKm] = it } ?: p.remove(Keys.dayKm)
+        p[Keys.dayEndHour] = s.dayEndHour
     }
 
     private fun minuteToTime(minute: Int) = LocalTime.of(minute / 60, minute % 60)
@@ -245,5 +254,7 @@ class SettingsRepository(context: Context) {
         val heartAddress = stringPreferencesKey("heart_address")
         val heartName = stringPreferencesKey("heart_name")
         val heartAlert = booleanPreferencesKey("heart_alert")
+        val dayKm = intPreferencesKey("day_km")
+        val dayEndHour = intPreferencesKey("day_end_hour")
     }
 }

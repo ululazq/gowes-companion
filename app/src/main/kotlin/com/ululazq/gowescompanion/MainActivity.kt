@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private var openRideId by mutableStateOf<Long?>(null)
     private var startRequested by mutableStateOf(false)
+    private var shared by mutableStateOf<String?>(null)
 
     /** Teks bawaan Material, misalnya di pemilih jam, ikut berbahasa Indonesia walau HP memakai bahasa lain. */
     override fun attachBaseContext(newBase: Context) {
@@ -46,6 +47,8 @@ class MainActivity : ComponentActivity() {
                     onRideOpened = { openRideId = null },
                     startRequested = startRequested,
                     onStartHandled = { startRequested = false },
+                    shared = shared,
+                    onSharedHandled = { shared = null },
                 )
             }
         }
@@ -65,10 +68,12 @@ class MainActivity : ComponentActivity() {
         // Membuka app dari daftar aplikasi terakhir mengirim ulang intent lama. Ride tidak boleh mulai karena itu.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         if (intent.action == ACTION_START_RIDE) startRequested = true
+        if (intent.action == Intent.ACTION_SEND) shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(MAX_SHARED)?.takeIf { it.isNotBlank() }
         if (intent.hasExtra(EXTRA_RIDE_ID)) openRideId = intent.getLongExtra(EXTRA_RIDE_ID, 0)
     }
 
     companion object {
+        private const val MAX_SHARED = 4_000
         const val EXTRA_RIDE_ID = "ride_id"
         const val ACTION_START_RIDE = "com.ululazq.gowescompanion.MULAI_RIDE"
     }

@@ -47,7 +47,7 @@ object TimeTarget {
      * 100 m tanjakan memakan waktu setara 3 km datar. Hitungan fisika untuk pesepeda 20-26 km/jam
      * di tanjakan 4-6 persen memberi 2,4 sampai 5 km.
      */
-    private const val FLAT_KM_PER_100_M = 3.0
+    const val FLAT_KM_PER_100_M = 3.0
 
     /** Pangkat Riegel: makin jauh, rata-ratanya makin pelan. */
     private const val FATIGUE = 1.06

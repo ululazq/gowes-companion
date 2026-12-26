@@ -99,7 +99,7 @@ fun RoutesScreen(onOpen: (Long) -> Unit, onPlan: () -> Unit) {
             ScreenColumn(padding) {
                 (importState as? RouteImport.Failed)?.let { ErrorText(it.message) }
                 if (reading) BodyText("Membaca file...")
-                if (routes.isEmpty()) BodyText("Belum ada rute. Buat dari peta, atau ambil file GPX dari Strava, Komoot, atau Garmin Connect.")
+                if (routes.isEmpty()) BodyText("Belum ada rute. Buat dari peta atau link Google Maps, atau ambil file GPX dari Strava, Komoot, atau Garmin Connect.")
                 PrimaryButton("Buat rute baru", onPlan)
                 if (routes.isEmpty()) SecondaryButton("Impor file GPX", pick, enabled = !reading)
                 routes.forEach { route ->
@@ -170,6 +170,7 @@ class RouteDetailViewModel(
 @Composable
 fun RouteDetailScreen(
     id: Long, onBack: () -> Unit, onFollow: (Boolean) -> Unit, onUse: (Double) -> Unit, onCoach: () -> Unit, onPace: () -> Unit,
+    onPlan: () -> Unit,
 ) {
     val viewModel = appViewModel { RouteDetailViewModel(id, it) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -192,6 +193,7 @@ fun RouteDetailScreen(
                 RouteContent(
                     route, ui.speedKmh, onUse,
                     more = {
+                        GroupCard { LinkRow("Rencana lengkap", "Jam lewat, istirahat, sholat, makan, elevasi, dan bekal", onPlan) }
                         info?.wind?.let { RouteWindInfo(it) }
                         info?.let { RouteStopsInfo(it.stops, download, viewModel::downloadSpots) }
                     },

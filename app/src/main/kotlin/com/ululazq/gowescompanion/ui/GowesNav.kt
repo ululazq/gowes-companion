@@ -59,6 +59,7 @@ private object Route {
     const val DATA = "data"
     const val ROUTES = "routes"
     const val ROUTE = "route/{id}"
+    const val ROUTE_PLAN = "route-plan/{id}"
     const val DESTINATION = "destination"
     const val OFFLINE = "offline"
     const val PLACE = "place"
@@ -67,6 +68,7 @@ private object Route {
     const val PACE = "pace"
     const val DETAIL = "detail/{id}"
     fun route(id: Long) = "route/$id"
+    fun routePlan(id: Long) = "route-plan/$id"
     fun detail(id: Long) = "detail/$id"
 }
 
@@ -83,16 +85,19 @@ class NavViewModel(container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 }
 
-/** [openRideId] diisi saat app dibuka dari notifikasi "Ride selesai", [startRequested] dari tombol di widget. */
+/** [openRideId] diisi saat app dibuka dari notifikasi "Ride selesai", [startRequested] dari tombol di widget, [shared] dari tombol Bagikan app lain. */
 @Composable
-fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolean, onStartHandled: () -> Unit) {
+fun GowesNav(
+    openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolean, onStartHandled: () -> Unit, shared: String?, onSharedHandled: () -> Unit,
+) {
     val nav = rememberNavController()
     val plan = appViewModel { PlanViewModel(it.settings, it.checklist) }
-    val shared = appViewModel { NavViewModel(it) }
-    val bikeDue by shared.bikeDue.collectAsStateWithLifecycle()
+    val status = appViewModel { NavViewModel(it) }
+    val bikeDue by status.bikeDue.collectAsStateWithLifecycle()
     val currentRoute = nav.currentBackStackEntryAsState().value?.destination?.route
 
-    ShowActiveRide(nav, shared)
+    ShowActiveRide(nav, status)
+    LaunchedEffect(shared) { if (shared != null) nav.open(Route.DESTINATION) }
     LaunchedEffect(openRideId) {
         if (openRideId != null) {
             nav.navigate(Route.detail(openRideId)) { launchSingleTop = true }
@@ -184,6 +189,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
             }
             composable(Route.DESTINATION) {
                 DestinationScreen(
+                    shared, onSharedHandled,
                     onBack = nav::back,
                     // Kembali dari hasilnya membuka pilihan tadi, supaya bisa dibuat ulang dengan jarak atau arah lain
                     onRoute = { nav.open(Route.route(it)) },
@@ -205,7 +211,11 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                     },
                     onCoach = { nav.open(Route.COACH) },
                     onPace = { nav.open(Route.PACE) },
+                    onPlan = { entry.arguments?.getLong("id")?.let { nav.open(Route.routePlan(it)) } },
                 )
+            }
+            composable(Route.ROUTE_PLAN, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                RoutePlanScreen(entry.arguments?.getLong("id") ?: 0L, onBack = nav::back)
             }
             composable(Route.BAND) { BandHelpScreen(onBack = nav::back, onReplyTest = { nav.open(Route.BAND_REPLY) }, onHeart = { nav.open(Route.HEART) }) }
             composable(Route.BAND_REPLY) { BandReplyScreen(onBack = nav::back) }
