@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ululazq.gowescompanion.ui.theme.Jarak
 
@@ -50,6 +51,8 @@ fun <T> ChoiceRow(
                     .clip(MaterialTheme.shapes.medium)
                     .selectable(option == selected, role = Role.RadioButton) { onSelect(option) }
                     .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken(option) }),
+                // Lebarnya sudah dibagi rata, jadi ruangnya untuk teks supaya angka 10 tidak patah di huruf besar
+                sidePadding = Jarak.xs,
             )
         }
     }
@@ -78,7 +81,7 @@ fun <T> MultiChoice(options: List<T>, selected: Set<T>, text: (T) -> String, onC
 
 /** Yang terpilih warnanya dibalik, jadi tetap terbaca tanpa membedakan rona. */
 @Composable
-private fun ChoiceBox(text: String, selected: Boolean, modifier: Modifier) {
+private fun ChoiceBox(text: String, selected: Boolean, modifier: Modifier, sidePadding: Dp = Jarak.m) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier,
@@ -87,7 +90,7 @@ private fun ChoiceBox(text: String, selected: Boolean, modifier: Modifier) {
         contentColor = if (selected) colors.surface else colors.onSurface,
         border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.outline),
     ) {
-        Box(Modifier.heightIn(min = 52.dp).padding(horizontal = Jarak.m, vertical = Jarak.s), contentAlignment = Alignment.Center) {
+        Box(Modifier.heightIn(min = 52.dp).padding(horizontal = sidePadding, vertical = Jarak.s), contentAlignment = Alignment.Center) {
             Text(text, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
         }
     }
