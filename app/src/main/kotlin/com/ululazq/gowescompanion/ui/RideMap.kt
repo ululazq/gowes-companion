@@ -67,7 +67,14 @@ private const val AHEAD = 0.3f
  * Arah gowes selalu di atas, dan petanya mengikuti posisi sendiri.
  */
 @Composable
-fun RideMap(offline: OfflineMap, position: RidePosition?, start: GeoPoint, line: List<GeoPoint>, modifier: Modifier = Modifier) {
+fun RideMap(
+    offline: OfflineMap,
+    position: RidePosition?,
+    start: GeoPoint,
+    line: List<GeoPoint>,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -89,8 +96,12 @@ fun RideMap(offline: OfflineMap, position: RidePosition?, start: GeoPoint, line:
                     lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
                 )
             }
-            val names = loaded.layers.firstOrNull { it is SymbolLayer }?.id
-            route.forEach { if (names == null) loaded.addLayer(it) else loaded.addLayerBelow(it, names) }
+            // Di atas semua jalan, tapi di bawah nama tempat
+            var below = loaded.layers.last { it !is SymbolLayer }.id
+            route.forEach {
+                loaded.addLayerAbove(it, below)
+                below = it.id
+            }
             style = loaded
         }
     }
@@ -116,6 +127,9 @@ fun RideMap(offline: OfflineMap, position: RidePosition?, start: GeoPoint, line:
         Box(Modifier.fillMaxSize().pointerInput(Unit) {}.semantics { contentDescription = "Peta posisimu. Arah gowes di atas." })
         if (position != null) {
             Marker(position.heading != null, Modifier.align(BiasAlignment(0f, AHEAD)))
+        }
+        Surface(Modifier.align(Alignment.TopStart).padding(Jarak.sm), shape = MaterialTheme.shapes.medium, color = colors.surface) {
+            TextAction("Tutup peta", onClose)
         }
         Column(Modifier.align(Alignment.CenterEnd).padding(Jarak.s)) {
             ZoomButton(R.drawable.ic_add, "Perbesar peta", zoom < NEAR) { zoom++ }

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -209,23 +211,31 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit, onOffline: () -> Uni
 @Composable
 private fun MapBlock(viewModel: RideViewModel, onOffline: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    SecondaryButton(if (open) "Tutup peta" else "Lihat peta", { open = !open })
-    if (!open) return
+    if (!open) {
+        SecondaryButton("Lihat peta", { open = true })
+        return
+    }
     val offline by viewModel.offlineMap.collectAsStateWithLifecycle()
     val position by viewModel.position.collectAsStateWithLifecycle()
     val line by viewModel.line.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.openMap() }
     val map = offline ?: return
-    val at = position?.point ?: line.firstOrNull() ?: return BodyText("Peta muncul begitu posisi GPS ketemu.")
-    if (map.covers(at.lat, at.lon)) {
-        val window = windowSize()
-        RideMap(map, position, at, line, Modifier.fillMaxWidth().height((window.height * 0.45f).coerceIn(200.dp, 420.dp)))
+    val at = position?.point ?: line.firstOrNull()
+    if (at != null && map.covers(at.lat, at.lon)) {
+        val view = remember { BringIntoViewRequester() }
+        LaunchedEffect(view) { view.bringIntoView() }
+        val height = (windowSize().height * 0.38f).coerceIn(136.dp, 360.dp)
+        RideMap(map, position, at, line, { open = false }, Modifier.fillMaxWidth().height(height).bringIntoViewRequester(view))
         return
     }
-    val region = OfflineRegion.of(at.lat, at.lon)
+    val region = at?.let { OfflineRegion.of(it.lat, it.lon) }
+    SecondaryButton("Tutup peta", { open = false })
     BodyText(
-        if (region == null) "Peta offline hanya ada untuk Indonesia."
-        else "Peta ${region.title} belum ada di HP. Peta saat ride hanya memakai yang sudah diunduh, supaya posisimu tidak terkirim ke server peta.",
+        when {
+            at == null -> "Peta muncul begitu posisi GPS ketemu."
+            region == null -> "Peta offline hanya ada untuk Indonesia."
+            else -> "Peta ${region.title} belum ada di HP. Peta saat ride hanya memakai yang sudah diunduh, supaya posisimu tidak terkirim ke server peta."
+        },
     )
     if (region != null) SecondaryButton("Unduh peta offline", onOffline)
 }
