@@ -139,6 +139,7 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
 
     private companion object {
         const val ASSETS = "brouter"
-        const val MAX_MS = 120_000L
+        /** Rute ratusan km di HP lama bisa beberapa menit. User bisa membatalkannya kapan saja. */
+        const val MAX_MS = 600_000L
     }
 }

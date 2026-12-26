@@ -120,11 +120,14 @@ App bisa membaca detak jantung langsung dari band lewat Bluetooth, tanpa Huawei 
 
 ## Navigasi
 
-App bisa memandu ride tanpa Google Maps dan tanpa cyclocomp. Ada dua cara mendapat rutenya.
+App bisa memandu ride tanpa Google Maps dan tanpa cyclocomp. Ada tiga cara mendapat rutenya.
 
 **Dari file GPX.** Tab **Rute**, tekan **+**, lalu pilih file dari Strava, Komoot, atau Garmin Connect.
 
-**Tanpa GPX.** Tab **Rute**, tekan **Buat rute baru**.
+**Dari Google Maps.** Buka rute atau tempat di Google Maps, tekan **Bagikan**, lalu pilih **Gowes Companion**. Linknya juga bisa ditempel di kolom cari layar **Ke mana?**.
+Link itu hanya berisi titik berangkat, titik lewat, dan tujuan. Garis rutenya tidak ikut, jadi app menghitung sendiri rute untuk sepeda dan jalannya bisa berbeda dari Google Maps.
+
+**Dari nol.** Tab **Rute**, tekan **Buat rute baru**.
 
 1. Pilih **Ke tujuan**, lalu ketuk tujuan di peta atau cari namanya. Di pilihannya bisa ditambah titik yang harus dilewati, dan pulang lewat jalan lain.
    Atau pilih **Memutar**, lalu atur jarak dan arahnya. App membuat rute yang kembali ke titik berangkat.
@@ -140,6 +143,17 @@ Setelah rutenya ada, tekan **Ikuti rute ini**, lalu **Mulai Ride**. Selama dipan
 - **Di depan** menampilkan minimarket, masjid, SPBU, dan bengkel terdekat di sisa rute beserta sisi jalannya, dan angin untuk 10 km berikutnya.
 
 Detail rute juga menampilkan angin saat berangkat dan pulang untuk jam start rencanamu, serta jarak terjauh tanpa minimarket.
+
+### Rencana lengkap
+
+Di detail rute, tekan **Rencana lengkap**. Isinya:
+
+- Jam sampai dan lama di atas sepeda, sudah termasuk tanjakan, istirahat, sholat, dan makan.
+- Grafik ketinggian dan tanjakan terberat.
+- Jadwal tiap berhenti: jam berapa, di km berapa, dan di minimarket, masjid, atau tempat makan mana.
+- Karbo dan air per hari, ruas tanpa minimarket, dan barang yang perlu dibawa.
+
+Rute yang terlalu jauh untuk sehari dibagi otomatis, dan tiap harinya berakhir di dekat penginapan. Tanggal, jam start, kecepatan, jarak sehari, dan jam berhenti bisa diatur di layar itu.
 
 Band 11 Pro tidak bisa menerima rute, jadi yang muncul di band hanya teks notifikasinya.
 
@@ -201,7 +215,9 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 - **Cadangan lengkap.** Lainnya > Cadangan. Ride, jalur GPS, checklist, rute, perawatan, dan pengaturan dalam satu file.
 - **Ikuti rute.** Petunjuk belok, peringatan keluar rute, sisa jarak, dan tanjakan berikutnya selama ride. Lihat [Navigasi](#navigasi).
 - **Buat rute sendiri.** Tab Rute. Ke tujuan, lewat beberapa titik, pulang lewat jalan lain, atau memutar sejauh jarak yang dipilih. Ada pilihan jalan yang lebih sepi.
-- **Tempat singgah.** Minimarket, masjid, SPBU, dan bengkel di pinggir rute, tanpa internet setelah datanya diunduh.
+- **Rencana lengkap.** Jam sampai, elevasi, jadwal istirahat, sholat, makan, menginap, dan bekal untuk satu rute. Lihat [Rencana lengkap](#rencana-lengkap).
+- **Buka link Google Maps.** Lewat tombol Bagikan, atau ditempel di kolom cari.
+- **Tempat singgah.** Minimarket, masjid, SPBU, bengkel, tempat makan, dan penginapan di pinggir rute, tanpa internet setelah datanya diunduh.
 - **Angin di rute.** Bagian mana yang lawan angin, dihitung dari prakiraan kota pilihan dan jam lewatnya.
 - **Detak jantung saat ride.** Dari siaran detak jantung band lewat Bluetooth. Lihat [Detak jantung saat ride](#detak-jantung-saat-ride).
 - **Ekspor ride ke GPX.** Detail ride > Ekspor ke GPX, untuk ride yang direkam GPS. File-nya bisa diunggah ke Strava atau Komoot, lengkap dengan detak jantung kalau ada.
@@ -210,7 +226,7 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 
 ## Internet dan privasi
 
-App hanya menghubungi lima server. Seperti situs lain, masing-masing melihat alamat IP.
+App hanya menghubungi enam server. Seperti situs lain, masing-masing melihat alamat IP.
 
 | Server | Kapan | Yang diketahui server |
 |---|---|---|
@@ -218,6 +234,7 @@ App hanya menghubungi lima server. Seperti situs lain, masing-masing melihat ala
 | OpenFreeMap | Saat layar **Ke mana?** terbuka di daerah yang petanya belum diunduh | Daerah peta yang sedang dibuka |
 | Photon (Komoot) | Saat menekan **Cari** di layar itu | Nama tempat yang diketik, dan koordinat kota yang dipilih |
 | brouter.de | Saat mengunduh data jalan | Daerah mana yang diunduh, per kotak 5 derajat |
+| Google | Saat membuka link pendek Google Maps yang kamu bagikan atau tempel | Link mana yang dibuka. Halaman petanya tidak diunduh |
 | GitHub | Saat mengunduh peta offline atau tempat singgah | Pulau mana yang diunduh |
 
 Rute dihitung di HP, jadi titik berangkat dan jalurnya tidak dikirim. Peta dibuka di kota pilihan dan tidak pernah bergeser sendiri ke posisi GPS. Peta di layar ride hanya memakai file yang sudah diunduh. Rekaman GPS, log ride, rute, dan pengaturan juga tidak pernah dikirim.
@@ -226,7 +243,7 @@ Izin lokasi baru diminta saat GPS dinyalakan, saat mengikuti rute, atau saat ber
 
 File GPX hasil ekspor berisi jalur lengkap, termasuk titik start di dekat rumah. Atur privasinya di Strava atau Komoot sebelum mengunggahnya.
 
-Kalau layar **Ke mana?** dan **Peta offline** tidak dipakai, empat server terakhir tidak pernah dihubungi. Untuk mematikan Open-Meteo: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
+Kalau layar **Ke mana?** dan **Peta offline** tidak dipakai, lima server terakhir tidak pernah dihubungi. Untuk mematikan Open-Meteo: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
 
 Data cuaca dari [Open-Meteo.com](https://open-meteo.com/), lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AQI dari model CAMS (Copernicus Atmosphere Monitoring Service). Paket gratisnya untuk pemakaian nonkomersial.
 
@@ -247,7 +264,10 @@ Peta online dari [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https
 - Peta di layar ride hanya muncul untuk daerah yang sudah diunduh. Peta itu memakai baterai lebih banyak, dan seberapa banyak belum diukur di HP asli.
 - Isi peta offline tidak berubah sendiri. Jalan baru terbaca setelah workflow petanya dijalankan lagi dan daerahnya diperbarui.
 - Rute dihitung dari data OpenStreetMap. Jalan yang ditutup, rusak, atau baru diubah arahnya bisa belum tercatat. Rambu di jalan selalu menang.
-- Rute buatan app dibatasi 250 km garis lurus, dan rute memutar 200 km. Jarak rute memutar bisa meleset, karena menyesuaikan jalan yang ada.
+- Rute buatan app dibatasi 1.000 km garis lurus, dan rute memutar 200 km. Rute ratusan km bisa butuh beberapa menit untuk dihitung.
+- Untuk rute lebih dari 100 km, keluar rute berarti dicarikan jalan kembali ke garisnya, bukan rute baru ke tujuan.
+- Rencana lengkap memakai satu kecepatan dari pengaturan. Lampu merah, macet, angin, dan cuaca belum dihitung, dan kamar penginapan perlu dipastikan sendiri.
+- Jarak rute memutar bisa meleset, karena menyesuaikan jalan yang ada.
 - Tempat singgah hanya yang sudah dicatat di OpenStreetMap, dan jam bukanya tidak diketahui.
 - Angin di rute memakai prakiraan satu kota untuk ketinggian 10 m. Untuk rute yang mulai lebih dari 50 km dari kota itu, anginnya tidak ditampilkan.
 - Ride yang direkam sebelum versi 0.9.0 tidak bisa diekspor ke GPX, karena jam tiap titiknya belum disimpan.
@@ -303,6 +323,7 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Peta offline dibuat sendiri, lalu disimpan di Releases | OpenFreeMap hanya mengizinkan unduhan kecil. Releases gratis, dan unduhannya bisa disambung. |
 | Peta selama ride hanya dari HP | Peta online meminta potongan di sekitar posisi, jadi servernya tahu di mana kamu. |
 | Unduhan peta memakai service `dataSync` | Unduhan besar tetap jalan saat layar mati. Batasnya 6 jam per hari. |
+| Rute dari link Google Maps dihitung ulang dengan BRouter | Linknya tidak memuat garis rute, dan rute mobil atau motor belum tentu cocok untuk sepeda. |
 | Photon untuk cari tempat | Tanpa key. Server Nominatim resmi membatasi pemakaian dari app. |
 | Kode mesin peta dipadatkan di dalam APK | Tanpa itu APK jauh lebih besar, karena berisi kode untuk tiga jenis prosesor. |
 | Rute memutar dari titik di lingkaran, bukan mode bawaan BRouter | Jaraknya bisa disesuaikan sampai pas, dan gang buntu yang ikut terpilih bisa dibuang. |
