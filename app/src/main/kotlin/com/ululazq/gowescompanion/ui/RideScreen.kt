@@ -230,7 +230,7 @@ private fun ButtonLabel(text: String, style: TextStyle) = Text(
 )
 
 @Composable
-private fun windowSize(): DpSize {
+internal fun windowSize(): DpSize {
     val size = LocalWindowInfo.current.containerSize
     return with(LocalDensity.current) { DpSize(size.width.toDp(), size.height.toDp()) }
 }
