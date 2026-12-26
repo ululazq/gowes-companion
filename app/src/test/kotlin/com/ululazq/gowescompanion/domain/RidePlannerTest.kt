@@ -16,7 +16,8 @@ class RidePlannerTest {
     private val monday = LocalDate.of(2027, 1, 4)
 
     private fun line(km: Int) = GuideRoute((0..km).map { Bearing.move(home, it * 1000.0, 90.0) }, emptyList())
-    private fun at(kind: SpotKind, km: Double, name: String = kind.label) = RouteSpot(Spot(kind, name, Bearing.move(home, km * 1000, 90.0)), km * 1000, true)
+    private fun at(kind: SpotKind, km: Double, name: String = kind.label, off: Double = 0.0) =
+        RouteSpot(Spot(kind, name, Bearing.move(home, km * 1000, 90.0)), km * 1000, true, off)
 
     private fun input(
         km: Int, spots: List<RouteSpot>? = emptyList(), climbs: List<Int> = emptyList(), start: LocalTime = LocalTime.of(6, 0), dayKm: Int = 100,
@@ -42,6 +43,37 @@ class RidePlannerTest {
         assertEquals(31.0, stop.km, 0.3)
         assertEquals(SpotKind.MINIMARKET, stop.spot?.spot?.kind)
         assertEquals(15, stop.minutes)
+    }
+
+    @Test
+    fun `istirahat ditunda sedikit kalau tempatnya baru ada di depan`() {
+        val stops = RidePlanner.plan(input(80, listOf(at(SpotKind.SPBU, 40.0))))!!.days.single().stops
+        assertEquals(40.0, stops.first().km, 0.1)
+        assertEquals(SpotKind.SPBU, stops.first().spot?.spot?.kind)
+        val tooFar = RidePlanner.plan(input(80, listOf(at(SpotKind.SPBU, 45.0))))!!.days.single().stops
+        assertNull(tooFar.first().spot)
+    }
+
+    @Test
+    fun `yang di pinggir jalan menang dari yang harus mampir`() {
+        val spots = listOf(at(SpotKind.MINIMARKET, 30.0, "Mampir", off = 450.0), at(SpotKind.MINIMARKET, 30.5, "Pinggir"))
+        assertEquals("Pinggir", RidePlanner.plan(input(55, spots))!!.days.single().stops.first().spot?.spot?.name)
+        assertEquals("Mampir", RidePlanner.plan(input(55, spots.take(1)))!!.days.single().stops.first().spot?.spot?.name)
+    }
+
+    @Test
+    fun `makan siang memilih masjid yang dekat tempat makan`() {
+        fun noon(spots: List<RouteSpot>) =
+            RidePlanner.plan(input(100, spots, start = LocalTime.of(8, 0)))!!.days.single().stops.single { Prayer.DZUHUR in it.prayers }
+        val mosques = (1..99).map { at(SpotKind.MASJID, it.toDouble(), "Masjid $it") }
+        val plain = noon(mosques).km
+        val eat = at(SpotKind.MAKAN, plain + 3, "Warung")
+        val near = noon((mosques + eat).sortedBy { it.atM })
+        assertEquals("Warung", near.food?.spot?.name)
+        assertTrue("${near.km}", near.km > plain)
+        val alone = noon(listOf(eat))
+        assertEquals("Tanpa masjid, berhentinya di tempat makan", "Warung", alone.spot?.spot?.name)
+        assertNull(alone.food)
     }
 
     @Test

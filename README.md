@@ -144,6 +144,8 @@ Setelah rutenya ada, tekan **Ikuti rute ini**, lalu **Mulai Ride**. Selama dipan
 
 Detail rute juga menampilkan angin saat berangkat dan pulang untuk jam start rencanamu, serta jarak terjauh tanpa minimarket.
 
+Band 11 Pro tidak bisa menerima rute, jadi yang muncul di band hanya teks notifikasinya.
+
 ### Rencana lengkap
 
 Di detail rute, tekan **Rencana lengkap**. Isinya:
@@ -155,7 +157,7 @@ Di detail rute, tekan **Rencana lengkap**. Isinya:
 
 Rute yang terlalu jauh untuk sehari dibagi otomatis, dan tiap harinya berakhir di dekat penginapan. Tanggal, jam start, kecepatan, jarak sehari, dan jam berhenti bisa diatur di layar itu.
 
-Band 11 Pro tidak bisa menerima rute, jadi yang muncul di band hanya teks notifikasinya.
+Tempat istirahat dicari sampai 500 m dari rute dan penginapan sampai 2 km. Yang tidak persis di pinggir jalan ditulis jaraknya, dihitung garis lurus.
 
 ### Peta offline
 

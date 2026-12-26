@@ -26,11 +26,12 @@ import kotlin.math.roundToInt
 /** Beda tinggi yang lebih kecil dari ini digambar landai, supaya rute datar tidak terlihat bergunung-gunung. */
 private const val MIN_SPAN_M = 100
 
+/** [highestM] puncak yang sebenarnya, karena titik di [heights] bisa melewatkannya beberapa meter. */
 @Composable
-fun ElevationChart(heights: List<Int>, distanceKm: Double, modifier: Modifier = Modifier) {
+fun ElevationChart(heights: List<Int>, distanceKm: Double, highestM: Int?, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val low = heights.min()
-    val high = heights.max()
+    val high = maxOf(heights.max(), highestM ?: Int.MIN_VALUE)
     Column(
         modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(colors.surface).padding(Jarak.m)
             .clearAndSetSemantics { contentDescription = "Grafik ketinggian, terendah $low m dan tertinggi $high m" },

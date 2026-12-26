@@ -8,6 +8,7 @@ import com.ululazq.gowescompanion.domain.OfflineStyle
 import com.ululazq.gowescompanion.domain.RoadTiles
 import com.ululazq.gowescompanion.domain.RouteSpot
 import com.ululazq.gowescompanion.domain.RouteSpots
+import com.ululazq.gowescompanion.domain.SpotKind
 import com.ululazq.gowescompanion.domain.Town
 import java.io.BufferedReader
 import java.io.File
@@ -157,8 +158,8 @@ class OfflineData(private val context: Context, private val scope: CoroutineScop
     }
 
     /** Null kalau datanya belum diunduh. */
-    suspend fun spotsAlong(route: GuideRoute): List<RouteSpot>? =
-        readSpots { RouteSpots.read(it, route.points) }?.let { RouteSpots.along(route, it) }
+    suspend fun spotsAlong(route: GuideRoute, reach: (SpotKind) -> Double = RouteSpots::roadside): List<RouteSpot>? =
+        readSpots { RouteSpots.read(it, route.points, reach) }?.let { RouteSpots.along(route, it, reach) }
 
     suspend fun townsNear(route: GuideRoute): List<Town> = readSpots { RouteSpots.towns(it, route.points) }.orEmpty()
 
