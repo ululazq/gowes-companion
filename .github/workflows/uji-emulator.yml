@@ -43,7 +43,7 @@ jobs:
         run: |
           gh run download 51831263958 -n gowes-companion-debug-apk -D acak
           gh run download 51855334351 -n gowes-companion-debug-apk -D lama
-          gh run download 51866064873 -n gowes-companion-debug-apk -D resmi
+          gh run download 51868690906 -n gowes-companion-debug-apk -D resmi
           SIGN=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
           for f in acak lama resmi; do echo $f; $SIGN verify --print-certs $f/app-debug.apk | grep SHA-256; done
       - if: startsWith(matrix.bagian, 'widget')
