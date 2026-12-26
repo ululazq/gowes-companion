@@ -216,6 +216,7 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
                     val destination = asked.destination.takeIf { asked.direct }
                     step(PlanStep.Done(container.routes.save(asked.title(result.path.lengthKm), result.path, destination, asked.quiet)))
                 }
+                is RouteResult.Isolated -> step(PlanStep.Failed(asked.isolated(result.index)))
                 is RouteResult.NeedsData, RouteResult.NoRoad -> step(
                     PlanStep.Failed(
                         if (asked.loop) "Rute memutar sejauh itu tidak ketemu dari sini. Coba arah atau jarak lain."
@@ -231,6 +232,15 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
         if (plan.loop) return container.router.loop(from, plan.loopKm.toDouble(), plan.direction, plan.quiet)
         val points = plan.through(from)
         return if (plan.goBack) container.router.returnTrip(points, plan.quiet) else container.router.route(points, plan.quiet)
+    }
+
+    private fun TripPlan.isolated(index: Int): String {
+        val which = when (index) {
+            0 -> "Titik berangkatnya"
+            in 1..stops.size -> "Titik lewat nomor $index"
+            else -> "Tujuannya"
+        }
+        return "$which ada di area yang tidak tersambung ke jalan umum, misalnya kompleks tertutup. Pilih titik lain di dekatnya."
     }
 
     private fun TripPlan.through(from: GeoPoint) = listOf(from) + stops.map { it.point } + listOfNotNull(destination)
