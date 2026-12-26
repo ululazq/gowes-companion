@@ -26,9 +26,12 @@ class RideReceiver : BroadcastReceiver() {
                     ACTION_SNOOZE_DRINK -> controller.snoozeDrink()
                     ACTION_FINISH -> controller.finish(notify = true)
                     ACTION_RESUME -> controller.resume(intent.getLongExtra(EXTRA_RIDE_ID, -1))
-                    ACTION_TEST_ATE -> container.answerTest("Tombol Sudah makan")
-                    ACTION_TEST_DRANK -> container.answerTest("Tombol Sudah minum")
-                    ACTION_TEST_REPLY -> container.answerTest("Balasan: ${replyText(intent)}")
+                    ACTION_TEST_ATE -> container.buttonTest("Tombol Sudah makan")
+                    ACTION_TEST_DRANK -> container.buttonTest("Tombol Sudah minum")
+                    ACTION_TEST_REPLY -> {
+                        container.bandProbe.record("Balasan: ${replyText(intent)}")
+                        container.notifier.cancelReplyTest()
+                    }
                 }
             } finally {
                 pending.finish()
@@ -36,9 +39,9 @@ class RideReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun AppContainer.answerTest(what: String) {
+    private fun AppContainer.buttonTest(what: String) {
         bandProbe.record(what)
-        notifier.cancelAnswerTests()
+        notifier.cancelButtonTest()
     }
 
     private fun replyText(intent: Intent): CharSequence =

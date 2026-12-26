@@ -162,10 +162,8 @@ class RideNotifier(private val context: Context) {
         notify(ID_TEST_REPLY, notification)
     }
 
-    fun cancelAnswerTests() {
-        manager.cancel(ID_TEST_BUTTON)
-        manager.cancel(ID_TEST_REPLY)
-    }
+    fun cancelButtonTest() = manager.cancel(ID_TEST_BUTTON)
+    fun cancelReplyTest() = manager.cancel(ID_TEST_REPLY)
 
     fun showFinished(ride: Ride, endedAt: Long, gpsKm: Double?) {
         val distance = gpsKm?.let { "${formatKm(it)} km, " }.orEmpty()
