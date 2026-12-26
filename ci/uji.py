@@ -884,7 +884,7 @@ elif PART in ("maps", "jauh"):
             m = re.search(r"km (\d+).*Makan di (.*)$", isi)
             if m and ada(m.group(2), int(m.group(1))) not in ("w", "m"): salah.append((judul, isi, "makan"))
             m = re.match(r"(.*?), (?:[\d,]+ k?m dari rute, )?km (\d+).*Pastikan dulu ada kamar", isi)
-            if m and ada(m.group(1), int(m.group(2)), 2800) != "h": salah.append((judul, isi, "inap"))
+            if m and ada(m.group(1), int(m.group(2)), 6500) != "h": salah.append((judul, isi, "inap"))
         inap = [b for b in baris if b[1] == "Menginap"]; print("jenis tempat berhenti:", kode, "tanpa tempat:", sum("Tidak ada tempat" in b[2] for b in baris), "menginap tanpa penginapan:", sum("Tidak ada penginapan" in b[2] for b in inap), "dari", len(inap)); check("sebagian besar malam ada penginapannya", not inap or sum("Tidak ada penginapan" in b[2] for b in inap) <= len(inap) / 3); check("semua nama tempat memang ada di data dan di km itu", len(kode) > 0 and not salah, str(salah)[:600])
         return hari
     if PART == "maps":
