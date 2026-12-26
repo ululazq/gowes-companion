@@ -265,19 +265,20 @@ private fun VerdictBlock(conditions: DayConditions?, auto: AutoState, onClick: (
 private fun ConditionChips(conditions: DayConditions, auto: AutoState) {
     val spoken = "${conditions.summary}. ${sourceText(conditions, auto)}"
     val outlook = auto.outlook?.takeIf { conditions.isAuto }
+    val chip = conditions.verdict.nada.chipColor
     FlowRow(
         Modifier.padding(top = Jarak.xs).clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(Jarak.s),
         verticalArrangement = Arrangement.spacedBy(Jarak.s),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        DataChip("AQI ${if (conditions.isAuto) "±" else ""}${conditions.aqi}")
-        DataChip(conditions.rain.label)
+        DataChip("AQI ${if (conditions.isAuto) "±" else ""}${conditions.aqi}", chip)
+        DataChip(conditions.rain.label, chip)
         if (outlook == null) {
             BodyText("Ketuk untuk ubah.")
         } else {
-            DataChip("${formatClock(outlook.from)}–${formatClock(outlook.until)}")
-            rainWarning(conditions, outlook)?.let { DataChip("Peluang hujan $it%") }
+            DataChip("${formatClock(outlook.from)}–${formatClock(outlook.until)}", chip)
+            rainWarning(conditions, outlook)?.let { DataChip("Peluang hujan $it%", chip) }
         }
     }
 }
