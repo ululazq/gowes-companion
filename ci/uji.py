@@ -256,7 +256,7 @@ for _ in range(40):
     time.sleep(3)
 print("beban:", sh("cat /proc/loadavg").strip())
 sh("settings put global auto_time 0"); sh("settings put global auto_time_zone 0"); time.sleep(2)
-ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6", "luring", "luring2", "luring3", "memutar", "tampilan7")
+ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6", "luring", "luring2", "luring3", "memutar", "tampilan7", "maps", "jauh")
 print(sh("cmd alarm set-timezone Asia/Jakarta"))
 if not ONLINE: internet(False); set_clock(1767911400)
 time.sleep(3); print("jam:", sh("date"))
@@ -814,7 +814,7 @@ elif PART in ("memutar", "tampilan7"):
         def down(): sh("input swipe 360 1150 360 750 300"); time.sleep(1)
         def miring(name): sh("wm size 1440x720"); time.sleep(5); shot(name); sh("wm size 720x1440"); time.sleep(4)
         for tag, scale in (("a", "1.0"), ("b", "2.0")):
-            sh(f"settings put system font_scale {scale}"); time.sleep(4); ke("Rute"); tap("Buat rute baru", scroll=True); time.sleep(6); shot(f"{tag}-0-awal"); sh("input tap 360 420"); time.sleep(2); shot(f"{tag}-1-tujuan"); tap("Dari posisi HP", exact=False, scroll=True); time.sleep(1); shot(f"{tag}-2-pilihan"); tap("Tambah titik", scroll=True); time.sleep(1); shot(f"{tag}-3-tambah"); sh("input tap 500 480"); time.sleep(2); tap("lewat 1 titik", exact=False, scroll=True); time.sleep(1); shot(f"{tag}-4-satu"); down(); shot(f"{tag}-5-satu-bawah")
+            sh(f"settings put system font_scale {scale}"); time.sleep(4); ke("Rute"); tap("Buat rute baru", scroll=True); time.sleep(6); shot(f"{tag}-0-awal"); sh(f"input tap 360 {420 if tag == 'a' else 640}"); time.sleep(2); shot(f"{tag}-1-tujuan"); tap("Dari posisi HP", exact=False, scroll=True); time.sleep(1); shot(f"{tag}-2-pilihan"); tap("Tambah titik", scroll=True); time.sleep(1); shot(f"{tag}-3-tambah"); sh(f"input tap 500 {480 if tag == 'a' else 560}"); time.sleep(2); tap("lewat 1 titik", exact=False, scroll=True); time.sleep(1); shot(f"{tag}-4-satu"); down(); shot(f"{tag}-5-satu-bawah")
             top(); [sh("input swipe 360 900 360 1300 200") for _ in range(5)]; tap("Memutar"); time.sleep(1); shot(f"{tag}-6-memutar"); tap("arah bebas", exact=False, scroll=True); time.sleep(1); shot(f"{tag}-7-arah"); down(); shot(f"{tag}-8-arah-bawah"); miring(f"{tag}-9-miring"); tap("Buat rute memutar", scroll=True, tries=12)
             if tag == "a": unduh(); time.sleep(3); shot(f"{tag}-a-unduh")
             else: time.sleep(1); shot(f"{tag}-a-menghitung")
