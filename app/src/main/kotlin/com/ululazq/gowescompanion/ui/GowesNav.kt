@@ -59,7 +59,7 @@ private object Route {
     const val ROUTES = "routes"
     const val ROUTE = "route/{id}"
     const val DESTINATION = "destination"
-    const val ROAD_DATA = "road-data"
+    const val OFFLINE = "offline"
     const val PLACE = "place"
     const val COACH = "coach"
     const val START = "start"
@@ -144,10 +144,11 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                             launchSingleTop = true
                         }
                     },
+                    onOffline = { nav.open(Route.OFFLINE) },
                 )
             }
             composable(Route.SETTINGS) {
-                SettingsScreen(onBack = nav::back, onPlace = { nav.open(Route.PLACE) }, onRoadData = { nav.open(Route.ROAD_DATA) })
+                SettingsScreen(onBack = nav::back, onPlace = { nav.open(Route.PLACE) })
             }
             composable(Route.MORE) {
                 MoreScreen(
@@ -156,6 +157,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                         maintenance = { nav.open(Route.MAINTENANCE) },
                         zones = { nav.open(Route.ZONES) },
                         band = { nav.open(Route.BAND) },
+                        offline = { nav.open(Route.OFFLINE) },
                         data = { nav.open(Route.DATA) },
                         settings = { nav.open(Route.SETTINGS) },
                     ),
@@ -190,7 +192,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                     },
                 )
             }
-            composable(Route.ROAD_DATA) { RoadDataScreen(onBack = nav::back) }
+            composable(Route.OFFLINE) { OfflineScreen(onBack = nav::back) }
             composable(Route.ROUTE, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 RouteDetailScreen(
                     id = entry.arguments?.getLong("id") ?: 0L,

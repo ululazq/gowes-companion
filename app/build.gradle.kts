@@ -14,8 +14,8 @@ android {
         applicationId = "com.ululazq.gowescompanion"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.7.0"
+        versionCode = 9
+        versionName = "0.8.0"
 
         // Peta jalan membawa kode mesin per jenis prosesor. HP 32-bit x86 sudah tidak ada.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }

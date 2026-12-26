@@ -1,0 +1,80 @@
+name: Peta offline
+
+# Dijalankan manual kalau petanya mau diperbarui. Hasilnya diunduh app dari Releases, tag "peta".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: peta-offline
+
+jobs:
+  buat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      max-parallel: 4
+      matrix:
+        include:
+          - { id: jawa, sumber: java }
+          - { id: sumatera, sumber: sumatra }
+          - { id: kalimantan, sumber: kalimantan }
+          - { id: sulawesi, sumber: sulawesi }
+          - { id: nusa-tenggara, sumber: nusa-tenggara }
+          - { id: maluku, sumber: maluku }
+          - { id: papua, sumber: papua }
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Kosongkan disk
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/hostedtoolcache/CodeQL /opt/ghc /usr/share/swift
+      - name: Unduh data OpenStreetMap
+        run: |
+          mkdir -p data
+          ambil() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -A GowesCompanion -o "$1" "$2"; }
+          ambil planetiler.jar https://github.com/onthegomap/planetiler/releases/download/v0.12.0/planetiler.jar
+          ambil data/osm.pbf https://download.geofabrik.de/asia/indonesia/${{ matrix.sumber }}-latest.osm.pbf
+          test "$(stat -c %s data/osm.pbf)" -gt 10000000
+      # Hanya lapisan yang digambar app, supaya unduhannya kecil
+      - name: Buat peta
+        run: |
+          java -Xmx8g -jar planetiler.jar --download --osm-path=data/osm.pbf --output=${{ matrix.id }}.pmtiles --force \
+            --maxzoom=14 --languages=id,en \
+            --only-layers=water,waterway,water_name,landcover,landuse,aeroway,transportation,transportation_name,boundary,place
+          test "$(stat -c %s ${{ matrix.id }}.pmtiles)" -gt 5000000
+          ls -l *.pmtiles
+      - uses: actions/upload-artifact@v4
+        with:
+          name: peta-${{ matrix.id }}
+          path: ${{ matrix.id }}.pmtiles
+          compression-level: 0
+          retention-days: 1
+
+  terbitkan:
+    needs: buat
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: peta-*
+          merge-multiple: true
+      - name: Terbitkan di Releases
+        run: |
+          cat > catatan.md <<EOF
+          File peta untuk Gowes Companion. Diunduh dari dalam app, tidak perlu diunduh sendiri.
+
+          Dibuat $(date -u +%Y-%m-%d) dengan Planetiler. Data © OpenStreetMap contributors (ODbL 1.0), diambil dari Geofabrik. Skema © OpenMapTiles (CC BY 4.0).
+          EOF
+          sed -i 's/^ *//' catatan.md
+          gh release view peta > /dev/null 2>&1 || gh release create peta --title "Peta offline" --notes-file catatan.md --latest=false
+          gh release upload peta *.pmtiles --clobber
+          gh release edit peta --notes-file catatan.md
+          gh release view peta --json assets --jq '.assets[]|"\(.name) \(.size)"'
