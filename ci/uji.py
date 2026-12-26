@@ -167,18 +167,35 @@ def effort_csv():
     return "\n".join([head] + [f"{d}T05:30:00+07:00,{d}T{e}:00+07:00,{m},{km},,,,{eat},0,{ign},0,,APP,,{c},{k}" for d, e, m, km, eat, ign, c, k in rows]).encode()
 
 def import_coach():
-    push("latihan.csv", coach_csv()); tap("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("latihan.csv"); see("Impor 4 ride?"); tap("Impor"); time.sleep(1); back(); tap("Hari Ini"); time.sleep(1)
+    push("latihan.csv", coach_csv()); ke("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("latihan.csv"); see("Impor 4 ride?"); tap("Impor"); time.sleep(1); back(); ke("Hari Ini"); time.sleep(1)
 
 def top(): 
     for _ in range(6): sh(f"input swipe {W//2} {H*35//100} {W//2} {H*80//100} 200")
     time.sleep(1)
+
+LAMA = PART in ("migrasi", "pembaruan")
+def ke(tab):
+    """Kembali sampai navigasi bawah terlihat, lalu pilih tab. Judul layar bisa sama dengan nama tab, jadi pilih yang terbawah."""
+    if LAMA: tap(tab); return
+    for _ in range(6):
+        hit = [n for n in nodes() if n.get("text") == tab]
+        if hit and find("Lainnya", tries=1) is not None and find("Riwayat", tries=1) is not None: break
+        back()
+    if not hit: check(f"tab {tab} ditemukan", False); return
+    x, y = center(max(hit, key=lambda n: center(n)[1])); sh(f"input tap {x} {y}"); time.sleep(1)
+def pilih(tab, t):
+    ke(tab)
+    if find(t, tries=1) is None: top()
+    tap(t, scroll=True, tries=10)
+def buka(t): pilih("Lainnya", t)
+def hari_ini(t): pilih("Hari Ini", t)
 
 def last_button(text):
     n = [n for n in nodes() if n.get("text") == text]
     x, y = center(n[-1]); sh(f"input tap {x} {y}"); time.sleep(2)
 
 def import_strava():
-    push("arsip-strava.zip", strava()); tap("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("arsip-strava.zip")
+    push("arsip-strava.zip", strava()); ke("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("arsip-strava.zip")
 def pasang_widget():
     grant(); restart(); sh("input keyevent 3"); time.sleep(2); shot("60-home")
     sh(f"input swipe {W//2} {H*45//100} {W//2} {H*45//100} 1500"); time.sleep(2); shot("61-menu"); tap("Widgets"); time.sleep(3); shot("62-daftar-widget")
@@ -222,24 +239,24 @@ sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
 if PART == "rencana":
     shot("01-hari-ini-kosong"); see("Boleh gowes hari ini?")
 
-    see("AQI dan cuaca belum bisa diambil", "tanpa internet: pesannya jelas"); tap("Boleh gowes hari ini?"); see("Belum bisa mengambil data. Cek internet"); shot("02-aqi"); isi("88", "142"); see("Easy spin saja", "AQI 88 dan 142 menjadi easy spin")
+    see("belum bisa diambil", "tanpa internet: pesannya jelas"); tap("Boleh gowes hari ini?"); see("Belum bisa mengambil data. Cek internet"); shot("02-aqi"); isi("88", "142"); see("Easy spin saja", "AQI 88 dan 142 menjadi easy spin")
     see("AQI 142", "memakai AQI tertinggi")
     tap("Easy spin saja"); isi(hujan="Petir"); see("TUNDA dulu", "petir menunda")
     tap("TUNDA dulu"); isi(wc="60", hujan="Kering"); see("GAS", "AQI 88 menjadi GAS", exact=True)
 
-    see("Aman. Dzuhur 12.03, finis paling lambat 11.18", "jam sholat otomatis tanpa internet", scroll=True); tap("COT sholat"); shot("03-jadwal"); see("Dzuhur, batas ride ini"); see("Finis paling lambat 11.18")
+    see("11.18", "jam sholat otomatis tanpa internet", exact=True); hari_ini("Batas sholat"); shot("03-jadwal"); see("Dzuhur, batas ride ini"); see("Finis paling lambat 11.18")
     save_prayer(); see("Aman", "COT aman", exact=True); see("Finis paling lambat 11.15"); shot("04-cot"); sh("input keyevent 4"); time.sleep(1)
     shot("05-hari-ini")
 
-    tap("Bekal"); see("120-180 g karbo"); shot("06-bekal"); tap("Tambah Pisang", scroll=True); shot("07-belanja"); tap("Masukkan ke checklist", scroll=True); see("Sudah masuk ke checklist")
-    tap("Checklist"); shot("08-checklist"); see("Kurang 21 item wajib", "14 item bawaan + 6 item bekal wajib"); tap("Sarapan ringan"); see("Kurang", "header checklist berubah"); print([n.get("text") for n in nodes() if "Kurang" in n.get("text", "")])
+    hari_ini("Bekal"); see("120-180 g karbo"); shot("06-bekal"); tap("Tambah Pisang", scroll=True); shot("07-belanja"); tap("Masukkan ke checklist", scroll=True); see("Sudah masuk ke checklist")
+    hari_ini("Checklist"); shot("08-checklist"); see("Kurang 21 item wajib", "14 item bawaan + 6 item bekal wajib"); tap("Sarapan ringan"); see("Kurang", "header checklist berubah"); print([n.get("text") for n in nodes() if "Kurang" in n.get("text", "")])
     see("Pisang, 3 buah", "item bekal masuk checklist", scroll=True); shot("09-checklist-bekal")
-    sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(2); tap("Checklist"); 
+    sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(2); hari_ini("Checklist"); 
     c = [n for n in nodes() if n.get("checked") == "true"]; check("centang tersimpan setelah app ditutup", len(c) >= 1)
-    tap("Hari Ini")
+    ke("Hari Ini")
 elif PART == "ride":
     tap("Mulai Ride"); shot("10-peringatan"); tap("Tetap mulai"); shot("11-alasan-izin"); tap("Lanjut"); time.sleep(1); shot("12-izin"); tap("Allow"); time.sleep(3)
-    shot("13-ride"); see("Makan berikutnya"); see("Arah pulang jam 10.48", "batas COT ikut di sesi", scroll=True); top()
+    shot("13-ride"); see("Makan lagi"); see("Arah pulang jam 10.48", "batas COT ikut di sesi", scroll=True); top()
     print("notif:", notifs()); check("notifikasi sesi muncul", wait_notif("sesi", "Ride berjalan, makan berikutnya dalam", 4)); time.sleep(3); check("notifikasi sesi tidak tertimpa", wait_notif("sesi", "makan berikutnya dalam", 1))
     print(sh("dumpsys alarm | grep -A3 gowescompanion | head -20"))
 
@@ -256,32 +273,32 @@ elif PART == "ride":
         ex = sorted((n for n in nodes() if "Expand" in n.get("content-desc", "")), key=lambda n: abs(center(n)[1] - ys))
         if ex: x, y = center(ex[0]); sh(f"input tap {x} {y}"); time.sleep(1); shot("14b-notifikasi-dibuka")
     tap("Sudah makan"); time.sleep(2); check("notifikasi makan hilang setelah Sudah makan", not any(c == "makan" for c, _ in notifs())); sh("cmd statusbar collapse")
-    sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3); see("Makan 1 kali", "makan dari notifikasi tercatat"); shot("15-ride-jalan")
+    sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3); see("Sudah makan 1 kali", "makan dari notifikasi tercatat"); shot("15-ride-jalan")
     forward(30); time.sleep(2); see("kurma/coklat bar", "isi pengingat bergiliran di layar ride"); shot("16-waktunya-makan")
-    tap("Sudah makan"); see("Makan 2 kali")
+    tap("Sudah makan"); see("Sudah makan 2 kali")
     sh("settings put system font_scale 1.5"); time.sleep(3); shot("17-ride-huruf-besar"); sh("settings put system font_scale 1.0"); time.sleep(2)
     forward(258); check("peringatan COT 30 menit sebelum batas", wait_notif("cot", "Mendekati COT sholat")); print(sh("date"), notifs())
     sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2)
-    tap("Selesai ride", scroll=True); shot("18-konfirmasi"); 
+    tap("Selesai"); shot("18-konfirmasi"); 
     n = [n for n in nodes() if n.get("text") == "Selesai ride"]
     x, y = center(n[-1]); sh(f"input tap {x} {y}"); time.sleep(3)
     shot("19-ringkasan"); see("Makan 2 kali, minum 0 kali"); see("Pengingat diabaikan")
     check("notifikasi pengingat dibersihkan", not any(c in ("makan", "minum", "cot", "sesi") for c, _ in notifs())); print(notifs())
-    tap("Belum selesai, lanjutkan ride"); time.sleep(2); see("Makan berikutnya", "lanjutkan ride kembali ke layar ride"); check("sesi hidup lagi", wait_notif("sesi", "Ride berjalan"))
-    tap("Selesai ride", scroll=True); n = [n for n in nodes() if n.get("text") == "Selesai ride"]; x, y = center(n[-1]); sh(f"input tap {x} {y}"); time.sleep(3)
-    tap("Jarak", scroll=True); sh("input text '58,29'"); hide_keyboard(); time.sleep(1); shot("20-isi-log"); tap("Simpan log", scroll=True); tap("Riwayat"); see("58,29 km"); shot("21-riwayat")
+    tap("Belum selesai, lanjutkan ride"); time.sleep(2); see("Makan lagi", "lanjutkan ride kembali ke layar ride"); check("sesi hidup lagi", wait_notif("sesi", "Ride berjalan"))
+    tap("Selesai"); n = [n for n in nodes() if n.get("text") == "Selesai ride"]; x, y = center(n[-1]); sh(f"input tap {x} {y}"); time.sleep(3)
+    tap("Jarak", scroll=True); sh("input text '58,29'"); hide_keyboard(); time.sleep(1); shot("20-isi-log"); tap("Simpan log", scroll=True); ke("Riwayat"); see("58,29 km"); shot("21-riwayat")
 elif PART == "pengaturan":
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(2)
-    tap("Hari Ini"); tap("Pengaturan"); shot("22-pengaturan"); tap("Zona HR", scroll=True); see("136-147 bpm"); shot("23-zona"); sh("input keyevent 4"); time.sleep(1)
-    tap("Notifikasi ke Huawei Band", scroll=True); shot("24-band"); tap("Tes notifikasi ke band"); sh("input keyevent 26"); time.sleep(12)
+    ke("Hari Ini"); buka("Pengaturan"); shot("22-pengaturan"); ke("Lainnya"); shot("22b-lainnya"); buka("Zona HR"); see("136-147 bpm"); shot("23-zona"); sh("input keyevent 4"); time.sleep(1)
+    buka("Huawei Band"); shot("24-band"); tap("Tes notifikasi ke band"); sh("input keyevent 26"); time.sleep(12)
     got = notifs(); print(got); check("tes band: makan dan minum terkirim saat HP dikunci", any("Tes makan" in t for _, t in got) and any("Tes minum" in t for _, t in got))
-    sh("input keyevent 224"); sh("wm dismiss-keyguard"); time.sleep(1); sh("input keyevent 4"); time.sleep(1); sh("input swipe 540 1700 540 500 250"); time.sleep(1); shot("25-izin")
+    sh("input keyevent 224"); sh("wm dismiss-keyguard"); time.sleep(1); buka("Pengaturan"); shot("25-izin"); tap("Izin lain", scroll=True); see("Yang dikirim cuma koordinat", "penjelasan izin terbuka saat diketuk", scroll=True); shot("25b-izin-lain")
     for _ in range(6): sh("input swipe 540 700 540 1900 200")
     time.sleep(1); tap("Bunyi", scroll=True); time.sleep(1)
     ch = sh(f"cmd notification list_channels {PKG} 0 2>/dev/null; dumpsys notification | grep -A40 'AppSettings: {PKG}' | grep -oE \"mId='[a-z_]+'.*mDeleted=[a-z]+\" | head"); print(ch[:1500])
 elif PART == "data":
-    grant(); restart(); see("Lumasi rantai 200 km lagi", "ringkasan perawatan di Hari Ini", scroll=True)
-    tap("Riwayat"); see("Belum ada ride"); shot("30-riwayat-kosong"); tap("Ekspor/impor"); see("Belum ada ride untuk diekspor", scroll=True); shot("31-data-kosong"); back()
+    grant(); restart(); ke("Lainnya"); see("Lumasi rantai 200 km lagi", "ringkasan perawatan di Lainnya")
+    ke("Riwayat"); see("Belum ada ride"); shot("30-riwayat-kosong"); tap("Ekspor/impor"); see("Belum ada ride untuk diekspor", scroll=True); shot("31-data-kosong"); back()
     import_strava(); shot("32-ringkasan-impor"); see("Impor 3 ride?"); see("total 230 km", "total km impor benar"); see("1 aktivitas selain gowes"); see("Kam, 8 Jan 2026 mulai 05.15", "jam Strava diubah ke WIB")
     tap("Impor"); time.sleep(1); see("3 ride ditambahkan"); shot("33-selesai-impor")
     tap("Pilih file", scroll=True); pick("arsip-strava.zip"); see("Tidak ada yang baru", "impor kedua tidak dobel")
@@ -289,10 +306,10 @@ elif PART == "data":
     top(); tap("Ekspor 3 ride", scroll=True); time.sleep(3); shot("35-simpan-csv"); tap("Save"); time.sleep(3); see("3 ride tersimpan ke file CSV"); shot("36-selesai-ekspor")
     csv = sh("cat /sdcard/Download/gowes-companion-2026-01-09.csv"); print(csv)
     check("isi CSV benar", "2026-01-04T05:30:00+07:00" in csv and "95.5" in csv and '"Sentul, pagi"' in csv and len(csv.strip().splitlines()) == 4)
-    back(); see("dari Strava"); shot("37-riwayat-strava"); last_button("95,5 km"); see("Diimpor dari Strava"); see("812", "tanjakan Strava masuk ke kolom log", scroll=True); shot("38-detail-strava"); back()
+    back(); see("dari Strava"); see("Sentul, pagi", "nama ride dari Strava", exact=True); see("Selasa 60,25 km, Kamis 74,25 km", "batang mingguan sesuai harinya"); see("134,5 km", "total minggu ini", exact=True); shot("37-riwayat-strava"); last_button("95,5 km"); see("Diimpor dari Strava"); see("812", "tanjakan Strava masuk ke kolom log", scroll=True); shot("38-detail-strava"); back()
 
-    tap("Hari Ini"); see("Lumasi rantai: sudah waktunya", "perawatan yang lewat muncul di Hari Ini", scroll=True); shot("40-hari-ini-perawatan")
-    tap("Perawatan sepeda", scroll=True); see("230 km"); see("Lewat 30 km"); shot("41-perawatan"); tap("Sudah dikerjakan"); shot("42-tanya-kerjakan"); tap("Catat hari ini"); time.sleep(1); see("Sisa 200 km", "hitungan mulai lagi dari nol"); see("Terakhir Jum, 9 Jan 2026")
+    ke("Hari Ini"); see("Ada perawatan yang sudah waktunya", "tanda di tab Lainnya"); shot("39-tanda-perawatan"); ke("Lainnya"); see("Lumasi rantai: sudah waktunya", "perawatan yang lewat muncul di Lainnya"); shot("40-hari-ini-perawatan")
+    buka("Perawatan sepeda"); see("230 km"); see("Lewat 30 km"); shot("41-perawatan"); tap("Sudah dikerjakan"); shot("42-tanya-kerjakan"); tap("Catat hari ini"); time.sleep(1); see("Sisa 200 km", "hitungan mulai lagi dari nol"); see("Terakhir Jum, 9 Jan 2026")
     tap("Isi odometer sepeda"); fill(0, "1250"); shot("43-odometer"); tap("Simpan"); see("1250 km", "odometer tersimpan")
     tap("Atur Lumasi rantai", scroll=True); tap("Ubah"); shot("44-ubah"); tap("Pilih tanggal"); time.sleep(1); shot("45-tanggal"); see("Januari 2026", "pemilih tanggal berbahasa Indonesia")
     d = [n for n in nodes() if re.search(r"\b5 Januari 2026", n.get("content-desc", "") + n.get("text", ""))]; print("tanggal 5:", [(n.get("text"), n.get("content-desc")) for n in d])
@@ -301,7 +318,7 @@ elif PART == "data":
     tap("Tambah perawatan", scroll=True); fill(0, "Bearing"); fill(1, "1500"); hide_keyboard(); tap("Simpan"); see("Bearing", scroll=True); shot("47-tambah")
     tap("Atur Bearing", scroll=True); tap("Hapus"); see("Hapus Bearing?"); tap("Hapus"); time.sleep(1); check("perawatan terhapus", find("Bearing", tries=1) is None)
 
-    clear(); grant(); launch(); tap("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("gowes-companion-2026-01-09.csv"); see("Impor 3 ride?", "CSV sendiri bisa diimpor setelah pasang ulang"); tap("Impor"); see("3 ride ditambahkan"); back(); see("95,5 km"); see("dari Strava", "asal ride ikut kembali")
+    clear(); grant(); launch(); ke("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("gowes-companion-2026-01-09.csv"); see("Impor 3 ride?", "CSV sendiri bisa diimpor setelah pasang ulang"); tap("Impor"); see("3 ride ditambahkan"); back(); see("95,5 km"); see("dari Strava", "asal ride ikut kembali")
 elif PART.startswith("mulai"):
     slow = []
     for i in range(25):
@@ -315,16 +332,16 @@ elif PART.startswith("mulai"):
     if ONLINE: find("AQI sekitar", exact=False, tries=20)  # sambungan pertama bisa kena batas waktu 10 detik
     see("AQI sekitar" if ONLINE else "Boleh gowes hari ini?")
 elif PART == "rute":
-    grant(); restart(); tap("Rute", scroll=True); see("Belum ada rute tersimpan"); shot("50-rute-kosong")
+    grant(); restart(); ke("Rute"); see("Belum ada rute tersimpan"); shot("50-rute-kosong")
     push("rusak.gpx", b"<gpx><trk>"); push("sentul.gpx", gpx()); tap("Impor file GPX"); pick("rusak.gpx"); see("bukan GPX", "GPX rusak ditolak"); shot("51-rusak")
     tap("Impor file GPX"); pick("sentul.gpx"); see("Sentul KM 0 lewat Bojong Koneng"); see("Total tanjakan"); see("Titik bulat: start", scroll=True); shot("52-detail-rute")
     km = next((n.get("text") for n in nodes() if re.fullmatch(r"[\d,]+ km", n.get("text", ""))), "?"); print("jarak", km)
     tap("Pakai jarak ini untuk bekal", scroll=True); time.sleep(1); see("40-60 g per jam"); see(km.split(" ")[0], "jarak rute masuk ke rencana bekal"); shot("53-bekal-dari-rute")
-    tap("Hari Ini"); time.sleep(1); see("Perawatan sepeda", "tab Hari Ini kembali ke Hari Ini", scroll=True); tap("Rute", scroll=True); see("tanjakan"); shot("54-daftar-rute"); tap("Sentul KM 0", exact=False); tap("Hapus rute"); shot("55-hapus"); last_button("Hapus rute"); see("Belum ada rute tersimpan", "rute terhapus")
+    ke("Hari Ini"); time.sleep(1); see("Batas sholat", "tab Hari Ini kembali ke Hari Ini", scroll=True); ke("Rute"); see("tanjakan"); shot("54-daftar-rute"); tap("Sentul KM 0", exact=False); tap("Hapus rute"); shot("55-hapus"); last_button("Hapus rute"); see("Belum ada rute tersimpan", "rute terhapus")
 elif PART == "pelatih":
-    grant(); restart(); tap("Pelatih", scroll=True); shot("a0-kosong"); see("Isi jarak untuk melihat COT"); see("Datanya belum cukup", scroll=True); see("COT untuk jarak lain", scroll=True); top()
+    grant(); restart(); buka("Pelatih"); shot("a0-kosong"); see("Isi jarak untuk melihat COT"); see("Datanya belum cukup", scroll=True); see("COT untuk jarak lain", scroll=True); top()
     fill(0, "57"); hide_keyboard(); see("3 jam 45 menit", "tanpa data: 57 km di 19 km/jam plus 20 persen", exact=True); see("Belum dari datamu", scroll=True); shot("a1-tanpa-data"); back()
-    import_coach(); tap("Pelatih", scroll=True); time.sleep(1); fill(0, "100"); hide_keyboard(); shot("a2-hasil")
+    import_coach(); buka("Pelatih"); time.sleep(1); fill(0, "100"); hide_keyboard(); shot("a2-hasil")
     see("6 jam 30 menit", "COT 100 km sesuai hitungan tangan", exact=True, scroll=True); see("Perkiraan finis dalam 5 jam 13 menit"); see("Start 05.30, sampai sekitar 10.43, paling lambat 12.00"); see("Dari 4 ride 90 hari terakhir"); see("belum pernah sejauh ini")
     see("Batas audax 100 km: 7 jam 30 menit. Butuh rata-rata 13,3 km/jam", scroll=True); shot("a3-audax")
     see("Kasih waktu pulih", scroll=True); see("80 km, padahal 30 hari sebelumnya paling jauh 50 km"); see("0,6 item per jam, sekitar 17 g", scroll=True); see("2 dari 3 ride", scroll=True); shot("a4-saran"); check("batas jarak tidak bertabrakan dengan saran pulih", find("Ride berikutnya paling jauh", exact=False, tries=1) is None)
@@ -335,16 +352,16 @@ elif PART == "pelatih":
     see("Cara hitungnya", scroll=True); see("bukan saran medis", scroll=True); shot("a7-bawah"); top()
     fill(1, "1000"); hide_keyboard(); see("6 jam 53 menit", "tanjakan 1000 m menambah waktu", scroll=True); top(); fill(1, ""); hide_keyboard(); fill(2, "5"); hide_keyboard()
     see("COT panitia 5 jam. Butuh rata-rata 20 km/jam", scroll=True); see("Tidak muat", exact=True); see("lewat 13 menit dari batas"); shot("a8-panitia")
-    restart(); tap("Pelatih", scroll=True); time.sleep(1); e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(e); check("target tersimpan setelah app ditutup", e[:1] == ["100"] and "5" in e)
+    restart(); buka("Pelatih"); time.sleep(1); e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(e); check("target tersimpan setelah app ditutup", e[:1] == ["100"] and "5" in e)
     tap("Pakai untuk rencana ride", scroll=True); time.sleep(1); see("Dzuhur, batas ride ini"); see("Tidak muat", "COT dari pelatih dicek ke jam sholat", exact=True, scroll=True); see("Perkiraan finis 12.00"); see("Yang muat: 5 jam 45 menit, sekitar 88 km", "jarak yang muat memakai kecepatan pelatih", scroll=True); shot("a9-cot-sholat"); back(); back()
-    push("sentul.gpx", gpx()); tap("Rute", scroll=True); tap("Impor file GPX"); pick("sentul.gpx"); km = next((n.get("text") for n in nodes() if re.fullmatch(r"[\d,]+ km", n.get("text", ""))), "?"); tap("Hitung COT rute ini", scroll=True); time.sleep(1); shot("a10-dari-rute")
+    push("sentul.gpx", gpx()); ke("Rute"); tap("Impor file GPX"); pick("sentul.gpx"); km = next((n.get("text") for n in nodes() if re.fullmatch(r"[\d,]+ km", n.get("text", ""))), "?"); tap("Hitung COT rute ini", scroll=True); time.sleep(1); shot("a10-dari-rute")
     e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(km, e); check("jarak dan tanjakan rute terisi", e[:1] == [km.split(" ")[0]] and len(e) > 1 and e[1].isdigit())
-    back(); back(); back(); tap("Riwayat"); last_button("80 km"); tap("Total tanjakan", scroll=True); sh("input text 650"); hide_keyboard(); shot("a11-log"); tap("Simpan log", scroll=True); time.sleep(1); last_button("80 km"); time.sleep(1); see("650", "tanjakan tersimpan di log", scroll=True); back()
+    back(); back(); back(); ke("Riwayat"); last_button("80 km"); tap("Total tanjakan", scroll=True); sh("input text 650"); hide_keyboard(); shot("a11-log"); tap("Simpan log", scroll=True); time.sleep(1); last_button("80 km"); time.sleep(1); see("650", "tanjakan tersimpan di log", scroll=True); back()
 elif PART == "tampilan4":
     grant(); restart(); import_coach(); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
-    def down(): sh("input swipe 360 1050 360 400 300"); time.sleep(1)
+    def down(): sh("input swipe 360 850 360 250 300"); time.sleep(1)
     for tag, scale in (("a", "1.0"), ("b", "2.0")):
-        sh(f"settings put system font_scale {scale}"); time.sleep(4); tap("Hari Ini"); tap("Pelatih", scroll=True, tries=14); time.sleep(1)
+        sh(f"settings put system font_scale {scale}"); time.sleep(4); ke("Hari Ini"); buka("Pelatih"); time.sleep(1)
         if tag == "a": fill(0, "100"); hide_keyboard(); top()
         for i in range(7 if tag == "a" else 12): shot(f"{tag}-{i:02d}"); down()
         top(); n = find("Tanggal event", tries=16, scroll=True); check(f"{tag} tanggal event terjangkau", n is not None)
@@ -355,27 +372,27 @@ elif PART == "widget":
     print(sh("dumpsys appwidget | grep -A4 'Widgets:' | head; dumpsys appwidget | grep -c RideWidget"))
     see("Boleh gowes?", "widget terpasang"); see("AQI belum ada. Jum, 9 Jan 2026", "widget menampilkan tanggal")
     launch(); tap("Boleh gowes hari ini?"); isi("88", hujan="Kering"); sh("input keyevent 3"); time.sleep(2); see("AQI 88, kering", "widget ikut berubah setelah AQI diisi"); shot("65-widget-gas")
-    tap("Mulai Ride"); time.sleep(3); see("Cek dulu sebelum jalan", "tombol widget lewat pengecekan yang sama"); shot("66-dari-widget"); tap("Tetap mulai"); time.sleep(3); see("Makan berikutnya", "ride mulai dari widget")
-    sh("input keyevent 3"); time.sleep(2); shot("67-widget-ride"); tap("Buka ride"); time.sleep(2); see("Makan berikutnya", "tombol widget membuka ride yang berjalan")
-    tap("Selesai ride", scroll=True); last_button("Selesai ride"); time.sleep(2); see("Ringkasan ride"); back(); time.sleep(2); check("ride baru tidak mulai sendiri", find("Cek dulu sebelum jalan", tries=2) is None and find("Makan berikutnya", exact=False, tries=1) is None); shot("68-setelah-ride")
+    tap("Mulai Ride"); time.sleep(3); see("Cek dulu sebelum jalan", "tombol widget lewat pengecekan yang sama"); shot("66-dari-widget"); tap("Tetap mulai"); time.sleep(3); see("Makan lagi", "ride mulai dari widget")
+    sh("input keyevent 3"); time.sleep(2); shot("67-widget-ride"); tap("Buka ride"); time.sleep(2); see("Makan lagi", "tombol widget membuka ride yang berjalan")
+    tap("Selesai"); last_button("Selesai ride"); time.sleep(2); see("Ringkasan ride"); back(); time.sleep(2); check("ride baru tidak mulai sendiri", find("Cek dulu sebelum jalan", tries=2) is None and find("Makan lagi", exact=False, tries=1) is None); shot("68-setelah-ride")
     sh("input keyevent 3"); time.sleep(1); set_clock(1767911400 + 18 * 3600 + 29 * 60 + 25); time.sleep(3); see("AQI 88, kering. Jum, 9 Jan 2026", "sebelum tengah malam putusan masih tampil")
     print(sh(f"dumpsys alarm | grep -B1 -A6 'RTC.*{PKG}' | head -24")); time.sleep(75); print("jam:", sh("date")); shot("69-besok"); see("AQI belum ada. Sab, 10 Jan 2026", "putusan kemarin hilang setelah tengah malam")
     set_clock(1767911400 + 2 * 86400); time.sleep(6); see("AQI belum ada. Min, 11 Jan 2026", "widget ikut saat jam HP diubah")
     sh(f"am force-stop {PKG}")
 elif PART == "otomatis":
     grant(); restart(); time.sleep(4); print("jam:", sh("date")); shot("80-hari-ini"); see(expected(-6.21462, 106.84513), "AQI dan hujan sama dengan acuan Jakarta"); see("Prakiraan jam")
-    tap("AQI sekitar", exact=False); time.sleep(1); shot("81-prakiraan"); see("Terasa sampai"); see("Data jam"); see("petak sekitar 45 km", scroll=True); shot("82-prakiraan-bawah"); see("CC BY 4.0", scroll=True)
+    tap("AQI sekitar", exact=False); time.sleep(1); shot("81-prakiraan"); see("Terasa sampai"); see("Data jam"); tap("Seberapa akurat?", scroll=True); see("petak sekitar 45 km", scroll=True); shot("82-prakiraan-bawah"); see("CC BY 4.0", scroll=True)
     back(); internet(False); tap("AQI sekitar", exact=False); tap("Ambil ulang", scroll=True); time.sleep(3); see("Belum bisa mengambil data baru", "gagal ambil ulang: data lama tetap dipakai"); shot("83-offline"); back(); see("AQI sekitar", "putusan tetap ada saat offline")
-    tap("Pengaturan"); tap("Lokasi", scroll=True); fill(0, "Sentul"); hide_keyboard(); tap("Cari lokasi"); time.sleep(3); see("Tidak bisa mencari"); shot("84-cari-offline"); internet(True)
-    tap("Cari lokasi"); time.sleep(4); see("Kabupaten Bogor, Jawa Barat", scroll=True); shot("85-hasil-cari"); tap("Kabupaten Bogor, Jawa Barat", scroll=True); time.sleep(4); see("Sentul. Untuk AQI", "lokasi tersimpan"); shot("86-pengaturan"); back()
-    see(expected(-6.51889, 106.84833), "AQI ikut lokasi baru"); tap("COT sholat"); see("Sentul", exact=True, scroll=True); shot("87-cot"); back()
-    tap("Pengaturan"); tap("Lokasi", scroll=True); fill(0, "zzqqx"); hide_keyboard(); tap("Cari lokasi"); time.sleep(4); see("tidak ketemu"); shot("88-tidak-ketemu"); back(); back()
+    buka("Pengaturan"); tap("Lokasi", scroll=True); fill(0, "Sentul"); hide_keyboard(); tap("Cari lokasi"); time.sleep(3); see("Tidak bisa mencari"); shot("84-cari-offline"); internet(True)
+    tap("Cari lokasi"); time.sleep(4); see("Kabupaten Bogor, Jawa Barat", scroll=True); shot("85-hasil-cari"); tap("Kabupaten Bogor, Jawa Barat", scroll=True); time.sleep(4); see("Sentul. Untuk AQI", "lokasi tersimpan"); shot("86-pengaturan"); ke("Hari Ini")
+    see(expected(-6.51889, 106.84833), "AQI ikut lokasi baru"); hari_ini("Batas sholat"); see("Sentul", exact=True, scroll=True); shot("87-cot"); back()
+    buka("Pengaturan"); tap("Lokasi", scroll=True); fill(0, "zzqqx"); hide_keyboard(); tap("Cari lokasi"); time.sleep(4); see("tidak ketemu"); shot("88-tidak-ketemu"); ke("Hari Ini")
     tap("AQI sekitar", exact=False); isi("142", hujan="Kering"); see("Easy spin saja", "angka manual menang"); see("AQI 142, kering"); restart(); time.sleep(3); see("AQI 142, kering", "angka manual tidak ditimpa prakiraan")
     tap("AQI 142", exact=False); see("memakai angka yang kamu isi"); shot("89-manual"); tap("Pakai prakiraan otomatis", scroll=True); time.sleep(4); back(); see("AQI sekitar", "kembali ke otomatis")
     jobs = lambda: "ForecastJob" in sh(f"cmd jobscheduler get-job-state {PKG} 1; dumpsys jobscheduler | grep 'JOB .*{PKG}'")
     check("pengambilan berkala terjadwal", jobs())
-    tap("Pengaturan"); tap("AQI dan cuaca otomatis", scroll=True); time.sleep(2); check("jadwal berkala berhenti saat dimatikan", not jobs()); back(); see("Ketuk untuk isi AQI dan hujan", "dimatikan: kembali manual"); tap("Boleh gowes hari ini?"); time.sleep(1); check("bagian otomatis hilang", find("Prakiraan otomatis", tries=1) is None); shot("90-manual-saja"); back()
-    tap("Pengaturan"); tap("AQI dan cuaca otomatis", scroll=True); time.sleep(5); back(); see("AQI sekitar", "dinyalakan lagi: data langsung ada")
+    buka("Pengaturan"); tap("AQI dan cuaca otomatis", scroll=True); time.sleep(2); check("jadwal berkala berhenti saat dimatikan", not jobs()); ke("Hari Ini"); see("Ketuk untuk isi AQI dan hujan", "dimatikan: kembali manual"); tap("Boleh gowes hari ini?"); time.sleep(1); check("bagian otomatis hilang", find("Prakiraan otomatis", tries=1) is None); shot("90-manual-saja"); back()
+    buka("Pengaturan"); tap("AQI dan cuaca otomatis", scroll=True); time.sleep(5); ke("Hari Ini"); see("AQI sekitar", "dinyalakan lagi: data langsung ada")
     clear(); internet(False); grant(); launch(); time.sleep(2); see("belum bisa diambil", "buka pertama tanpa internet"); shot("91-pertama-offline"); sh("input keyevent 3"); internet(True); launch(); time.sleep(4); see("AQI sekitar", "terisi sendiri begitu internet ada")
 elif PART == "widget2":
     pasang_widget(); time.sleep(2); want = expected(-6.21462, 106.84513); see(want + ".", "widget memakai prakiraan"); shot("92-widget-otomatis")
@@ -385,12 +402,12 @@ elif PART == "widget2":
     print(sh(f"cmd jobscheduler run -f {PKG} 1")); [time.sleep(4) for _ in range(12) if "No such file" in sh(f"ls {F}")]; print(sh(f"ls -l {F}")); check("tugas berkala mengambil data tanpa app dibuka", "No such file" not in sh(f"ls {F}")); see(want + ".", "widget tetap benar setelahnya")
 elif PART == "tampilan3":
     grant(); restart(); time.sleep(3); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
-    def down(): sh("input swipe 360 1050 360 400 300"); time.sleep(1)
+    def down(): sh("input swipe 360 850 360 250 300"); time.sleep(1)
     for tag, scale in (("a", "1.0"), ("b", "2.0")):
         sh(f"settings put system font_scale {scale}"); time.sleep(4); shot(f"{tag}-0-hari-ini"); tap("AQI sekitar", exact=False, scroll=True)
         for i in range(4 if tag == "a" else 7): shot(f"{tag}-1-aqi-{i}"); down()
-        back(); tap("COT sholat", scroll=True); shot(f"{tag}-2-cot-0"); down(); shot(f"{tag}-2-cot-1"); back()
-        tap("Pengaturan"); tap("Lokasi", scroll=True) if find("Lokasi", scroll=True) is not None else None; shot(f"{tag}-3-lokasi"); fill(0, "Bogor"); hide_keyboard(); tap("Cari lokasi", scroll=True); time.sleep(4); shot(f"{tag}-4-hasil"); down(); shot(f"{tag}-5-hasil-bawah"); back(); shot(f"{tag}-6-pengaturan"); back(); sh("input swipe 360 400 360 1200 300"); time.sleep(1)
+        back(); hari_ini("Batas sholat"); shot(f"{tag}-2-cot-0"); down(); shot(f"{tag}-2-cot-1"); back()
+        buka("Pengaturan"); tap("Lokasi", scroll=True) if find("Lokasi", scroll=True) is not None else None; shot(f"{tag}-3-lokasi"); fill(0, "Bogor"); hide_keyboard(); tap("Cari lokasi", scroll=True); time.sleep(4); shot(f"{tag}-4-hasil"); down(); shot(f"{tag}-5-hasil-bawah"); back(); shot(f"{tag}-6-pengaturan"); ke("Hari Ini"); sh("input swipe 360 400 360 1200 300"); time.sleep(1)
 elif PART == "pembaruan":
     versi = lambda: sh(f"dumpsys package {PKG} | grep versionName").strip()
     grant(); restart(); check("mulai dari 0.4.1", "0.4.1" in versi(), versi())
@@ -408,20 +425,20 @@ elif PART == "migrasi":
     tap("Ketuk untuk isi AQI", exact=False); fill(0, "88"); hide_keyboard(); tap("Simpan untuk hari ini", scroll=True)
     tap("Checklist"); tap("Sarapan ringan"); tap("Hari Ini"); tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(3); tap("Sudah makan", scroll=True)
     forward(20); tap("Selesai ride", scroll=True); last_button("Selesai ride"); time.sleep(2); tap("Jarak"); sh("input text '58,29'"); hide_keyboard(); tap("Simpan log", scroll=True); tap("Riwayat"); see("58,29 km"); time.sleep(1)
-    out = adb("install", "-r", "apk/app-debug.apk"); check("APK baru terpasang di atas yang lama", "Success" in out, out.strip()[-120:]); print(sh(f"dumpsys package {PKG} | grep versionName")); launch()
-    see("GAS", "putusan lama masih ada", exact=True); see("Lumasi rantai 142 km lagi", "ride lama ikut dihitung", scroll=True); shot("70-setelah-pembaruan")
-    tap("Riwayat"); see("58,29 km", "ride lama masih ada"); see("makan 1 kali"); last_button("58,29 km"); see("Ringkasan ride"); see("Makan 1 kali, minum"); shot("71-detail-lama"); back()
-    tap("Checklist"); check("centang lama masih ada", len([n for n in nodes() if n.get("checked") == "true"]) >= 1)
-    tap("Hari Ini"); tap("Perawatan sepeda", scroll=True); see("Ganti ban", scroll=True)
+    out = adb("install", "-r", "apk/app-debug.apk"); check("APK baru terpasang di atas yang lama", "Success" in out, out.strip()[-120:]); print(sh(f"dumpsys package {PKG} | grep versionName")); LAMA = False; launch()
+    see("GAS", "putusan lama masih ada", exact=True); ke("Lainnya"); see("Lumasi rantai 142 km lagi", "ride lama ikut dihitung"); shot("70-setelah-pembaruan")
+    ke("Riwayat"); see("58,29 km", "ride lama masih ada"); last_button("58,29 km"); see("Ringkasan ride"); see("Makan 1 kali, minum"); shot("71-detail-lama"); back()
+    hari_ini("Checklist"); check("centang lama masih ada", len([n for n in nodes() if n.get("checked") == "true"]) >= 1)
+    ke("Hari Ini"); buka("Perawatan sepeda"); see("Ganti ban", scroll=True)
 elif PART == "capek":
-    grant(); restart(); push("latihan.csv", effort_csv()); tap("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("latihan.csv"); see("Impor 4 ride?"); tap("Impor"); time.sleep(1); see("4 ride ditambahkan", "hasil impor terlihat walau layar tergulir ke bawah"); shot("b0-hasil-impor"); back()
-    see("capek 8 dari 10", "nilai capek tampil di Riwayat"); shot("b1-riwayat"); tap("Hari Ini"); tap("Pelatih", scroll=True); time.sleep(1)
+    grant(); restart(); push("latihan.csv", effort_csv()); ke("Riwayat"); tap("Ekspor/impor"); tap("Pilih file", scroll=True); pick("latihan.csv"); see("Impor 4 ride?"); tap("Impor"); time.sleep(1); see("4 ride ditambahkan", "hasil impor terlihat walau layar tergulir ke bawah"); shot("b0-hasil-impor"); back()
+    shot("b1-riwayat"); last_button("80 km"); see("8 dari 10, berat", "nilai capek dari CSV tampil di ringkasan"); buka("Pelatih"); time.sleep(1)
     see("Ambil beberapa hari santai", "3 ride terakhir bernilai 7 ke atas", scroll=True); see("Kram berulang", scroll=True); see("Muncul di 2 dari 4 ride yang kamu nilai"); see("Semuanya di ride 4 jam ke atas"); shot("b2-saran")
     see("Lemas mendadak berulang", scroll=True); see("kurang dari 1,5 item per jam", "lemas dihubungkan dengan makan yang kurang"); see("3 dari 4 ride dalam 4 minggu terakhir tergolong berat", "tanpa HR, nilai capek dipakai", scroll=True); shot("b3-saran"); back()
-    tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(3); forward(12); tap("Selesai ride", scroll=True); last_button("Selesai ride"); time.sleep(2)
+    ke("Hari Ini"); tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(3); forward(12); tap("Selesai"); last_button("Selesai ride"); time.sleep(2)
     see("Seberapa capek?"); see("1 sangat ringan"); shot("b4-kosong"); tap("8 dari 10, berat"); see("8 dari 10, berat", "keterangan nilai muncul"); tap("Kram", scroll=True); tap("Pusing", scroll=True); shot("b5-terisi")
-    tap("Simpan log", scroll=True); tap("Riwayat"); time.sleep(1); shot("b6-riwayat"); check("nilai ride baru tersimpan", len([n for n in nodes() if "capek 8 dari 10" in n.get("text", "")]) >= 1)
-    first = [n for n in nodes() if "capek 8 dari 10" in n.get("text", "")][0]; x, y = center(first); sh(f"input tap {x} {y}"); time.sleep(2); see("Ringkasan ride")
+    tap("Simpan log", scroll=True); ke("Riwayat"); time.sleep(1); shot("b6-riwayat"); see("Gowes pagi", "ride tanpa nama dinamai dari jamnya")
+    tap("Isi"); time.sleep(1); see("Ringkasan ride")
     on = lambda: [n.get("text") or n.get("content-desc") or "".join(k.get("text", "") for k in n.iter("node")) for n in nodes() if n.get("checked") == "true"]
     find("Pusing", scroll=True); print(on()); marked = " ".join(on()); check("pilihan masih tertanda saat dibuka lagi", "Kram" in marked and "Pusing" in marked and "8" in marked, marked)
     back(); tap("Ekspor/impor"); tap("Ekspor 5 ride", scroll=True); time.sleep(3); tap("Save"); time.sleep(3); csv = sh("cat /sdcard/Download/gowes-companion-2026-01-09.csv"); print(csv)
@@ -437,19 +454,19 @@ elif PART == "titik":
                 if len(t) in (2, 3) and re.match(r"(Km|Finis km) [\d,]+", t[0]) and re.match(r"\d\d\.\d\d$", t[1]): found[t[0]] = t[1:]
             sh(f"input swipe {W//2} {H*70//100} {W//2} {H*40//100} 300"); time.sleep(1)
         return found
-    grant(); restart(); tap("Pelatih", scroll=True); fill(0, "100"); hide_keyboard(); tap("Target waktu per titik", scroll=True); time.sleep(1); shot("c0-rencana")
+    grant(); restart(); buka("Pelatih"); fill(0, "100"); hide_keyboard(); tap("Target waktu per titik", scroll=True); time.sleep(1); shot("c0-rencana")
     see("100 km", exact=True); see("Batas audax 7 jam 30 menit"); r = rows(); print(r); shot("c1-rencana-bawah")
     # Tangan: istirahat 3 x 10 menit, sisanya 420 menit dibagi rata 4 ruas
     late = {k: next((re.search(r"\d\d\.\d\d", x).group() for x in v[1:] if "ambat" in x), "?") for k, v in r.items()}
     check("batas tiap titik sama dengan hitungan tangan", late == {"Km 25": "07.15", "Km 50": "09.10", "Km 75": "11.05", "Finis km 100": "13.00"}, str(late))
     top(); tap("Kurangi jarak antar titik"); see("20 km", exact=True); r = rows(); check("jarak antar titik 20 km", {"Km 20", "Km 40", "Km 60", "Km 80", "Finis km 100"} == set(r), str(list(r))); top(); tap("Tambah jarak antar titik"); tap("Tambah istirahat"); see("15", exact=True); tap("Kurangi istirahat")
-    tap("Pakai di ride berikutnya", scroll=True); see("Target ini dipakai di ride berikutnya"); shot("c2-dipakai"); back(); back()
-    see("100 km, 4 titik. Dipakai di ride berikutnya", "Hari Ini menampilkan target", scroll=True); shot("c3-hari-ini"); top()
+    tap("Pakai di ride berikutnya", scroll=True); see("Target ini dipakai di ride berikutnya"); shot("c2-dipakai"); ke("Hari Ini")
+    see("100 km, 4 titik", "Hari Ini menampilkan target", scroll=True); shot("c3-hari-ini"); top()
     tap("Mulai Ride"); tap("Tetap mulai"); mulai = sh("date +%H.%M").strip(); time.sleep(3); n = find("Km 25 paling lambat", exact=False, scroll=True); check("titik berikutnya tampil tanpa GPS", n is not None)
     if n is not None: t = re.search(r"\d\d\.\d\d", n.get("text")).group(); check("jamnya dihitung dari start sebenarnya", abs(menit(t) - menit(mulai) - 105) <= 1, f"{mulai} {t}")
     shot("c4-ride"); see("Finis km 100", scroll=True); shot("c5-ride-bawah"); forward(108); top(); see("Km 50 paling lambat", "setelah batas km 25 lewat, pindah ke km 50", scroll=True)
-    tap("Selesai ride", scroll=True); last_button("Selesai ride"); time.sleep(2); back(); time.sleep(1); check("target hanya berlaku untuk satu ride", find("Dipakai di ride berikutnya", exact=False, tries=2) is None)
-    top(); push("sentul.gpx", gpx()); tap("Rute", scroll=True); tap("Impor file GPX"); pick("sentul.gpx"); see("Sentul KM 0 lewat Bojong Koneng"); tap("Target waktu per titik", scroll=True); time.sleep(1); shot("c6-dari-rute"); see("Sentul KM 0 lewat Bojong Koneng", "nama rute ikut"); r = rows(); print(r)
+    tap("Selesai"); last_button("Selesai ride"); time.sleep(2); back(); time.sleep(1); check("target hanya berlaku untuk satu ride", find("Target per titik", tries=2) is None and find("Mulai Ride", tries=1) is not None)
+    top(); push("sentul.gpx", gpx()); ke("Rute"); tap("Impor file GPX"); pick("sentul.gpx"); see("Sentul KM 0 lewat Bojong Koneng"); tap("Target waktu per titik", scroll=True); time.sleep(1); shot("c6-dari-rute"); see("Sentul KM 0 lewat Bojong Koneng", "nama rute ikut"); r = rows(); print(r)
     t = [menit(v[0]) for v in r.values()]; kms = [float(k.split("m ")[-1].replace(",", ".")) for k in r]; print(kms, t); check("jam naik terus sampai finis", len(t) >= 2 and t == sorted(t))
     see("Ruas yang menanjak di file GPX mendapat waktu lebih banyak", scroll=True); shot("c7-dari-rute-bawah")
     speed = [(b - a) / (d - c) for a, b, c, d in zip([330] + t, t, [0] + kms, kms)]; print("menit per km:", speed); check("ruas menanjak dan menurun beda kecepatan", max(speed) - min(speed) > .2)
@@ -463,41 +480,41 @@ elif PART == "gps":
     isi_notif = lambda: re.findall(r"android\.(?:text|bigText)=String \((.*)\)", sh("dumpsys notification --noredact").split("Snoozed notifications")[0])
     def layar_km():
         t = [n.get("text", "") for n in nodes()]; m = [x for x in t if re.fullmatch(r"[\d,]+ km", x)]; return float(m[0].split(" ")[0].replace(",", ".")) if m else -1
-    grant(); restart(); fix(); tap("Pelatih", scroll=True); fill(0, "20"); hide_keyboard(); tap("Target waktu per titik", scroll=True)
+    grant(); restart(); fix(); buka("Pelatih"); fill(0, "20"); hide_keyboard(); tap("Target waktu per titik", scroll=True)
     for _ in range(4): tap("Kurangi jarak antar titik")
-    tap("Pakai di ride berikutnya", scroll=True); shot("d0-target"); back(); back(); top()
+    tap("Pakai di ride berikutnya", scroll=True); shot("d0-target"); ke("Hari Ini"); top()
     tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(2); tap("Catat jarak dengan GPS", scroll=True); time.sleep(1); shot("d1-izin")
     tap("t allow", exact=False); time.sleep(1); see("GPS butuh izin lokasi yang akurat", "izin ditolak: ada penjelasannya", scroll=True); shot("d2-ditolak"); see("Buka pengaturan app", scroll=True)
-    tap("Catat jarak dengan GPS", scroll=True); time.sleep(1); tap("While using the app"); time.sleep(6); fix(); time.sleep(4); shot("d3-menyala"); see("Rata-rata jalan", "GPS menyala setelah diizinkan", scroll=True)
+    tap("Catat jarak dengan GPS", scroll=True); time.sleep(1); tap("While using the app"); time.sleep(6); fix(); time.sleep(4); shot("d3-menyala"); see("Rata-rata", "GPS menyala setelah diizinkan", scroll=True)
     types = sh(f"dumpsys activity services {PKG} | grep -i foregroundServiceType"); print(types); jalan(3); check("jarak bertambah saat app terbuka", 1.5 < layar_km() < 2.3, str(layar_km()))
     sh("input keyevent 3"); time.sleep(1); sh("input keyevent 26"); time.sleep(1); jalan(13); time.sleep(63); print(isi_notif(), notifs())
     check("layar mati: jarak tetap naik dan tampil di notifikasi", any(re.search(r"\b10,\d km", x) for x in isi_notif()), str(isi_notif()))
-    sh("input keyevent 224"); sh("wm dismiss-keyguard"); launch(); find("Rata-rata jalan", scroll=True); km = layar_km(); check("jarak sama dengan jalur asli 10,67 km", abs(km - 16 * STEP) < .25, str(km)); shot("d4-10km")
+    sh("input keyevent 224"); sh("wm dismiss-keyguard"); launch(); find("Rata-rata", scroll=True); km = layar_km(); check("jarak sama dengan jalur asli 10,67 km", abs(km - 16 * STEP) < .25, str(km)); shot("d4-10km")
     see("Km 15, kurang", "titik berikutnya dihitung dari posisi"); see("Finis km 20 sekitar"); see("masih sebelum"); check("belum ada peringatan telat", not any("Telat" in t for _, t in notifs()))
     # Berhenti 45 menit, lalu jalan lagi
     forward(45); jalan(2); check("telat ke titik berikutnya: ada peringatan", wait_notif("cot", "Telat ke km 15")); shot("d5-telat"); see("Telat.", "layar ride menandai telat", scroll=True); shot("d6-telat")
-    sh("cmd location set-location-enabled false"); time.sleep(3); see("Lokasi di HP sedang mati", scroll=True); shot("d7-lokasi-mati"); sh("cmd location set-location-enabled true"); time.sleep(4); fix(); jalan(1); find("Rata-rata jalan", scroll=True); km = layar_km(); check("rekaman lanjut setelah lokasi dinyalakan", abs(km - 19 * STEP) < .35, str(km))
-    tap("Selesai ride", scroll=True); last_button("Selesai ride"); time.sleep(2); shot("d8-ringkasan"); see("Rekaman GPS", scroll=True); see("rata-rata jalan 2", "kecepatan jalan sekitar 24 km/jam tanpa waktu berhenti", scroll=True); print([n.get("text") for n in nodes() if "rata-rata jalan" in n.get("text", "")]); shot("d9-jalur")
-    find("Jarak", scroll=True); e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(e); check("jarak masuk ke log sendiri", bool(e) and abs(float(e[0].replace(",", ".") or 0) - 19 * STEP) < .35, str(e)); tap("Simpan log", scroll=True)
+    sh("cmd location set-location-enabled false"); time.sleep(3); see("Lokasi di HP sedang mati", scroll=True); shot("d7-lokasi-mati"); sh("cmd location set-location-enabled true"); time.sleep(4); fix(); jalan(1); find("Rata-rata", scroll=True); km = layar_km(); check("rekaman lanjut setelah lokasi dinyalakan", abs(km - 19 * STEP) < .35, str(km))
+    tap("Selesai"); last_button("Selesai ride"); time.sleep(2); shot("d8-ringkasan"); see("Rekaman GPS", scroll=True); see("rata-rata jalan 2", "kecepatan jalan sekitar 24 km/jam tanpa waktu berhenti", scroll=True); print([n.get("text") for n in nodes() if "rata-rata jalan" in n.get("text", "")]); shot("d9-jalur")
+    find("HR rata-rata", scroll=True); e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(e); check("jarak masuk ke log sendiri", bool(e) and abs(float(e[0].replace(",", ".") or 0) - 19 * STEP) < .35, str(e)); tap("Simpan log", scroll=True)
     # Proses dimatikan di tengah ride: GPS baru boleh menyala lagi setelah app dibuka
-    tap("Hari Ini"); time.sleep(1); tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(6); fix(); time.sleep(4); jalan(4); sh("input keyevent 3"); time.sleep(1); pid = sh(f"pidof {PKG}").strip(); sh(f"kill -9 {pid}"); time.sleep(3); jalan(5, detik=190); time.sleep(3)
+    ke("Hari Ini"); time.sleep(1); tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(6); fix(); time.sleep(4); jalan(4); sh("input keyevent 3"); time.sleep(1); pid = sh(f"pidof {PKG}").strip(); sh(f"kill -9 {pid}"); time.sleep(3); jalan(5, detik=190); time.sleep(3)
     print("setelah dimatikan:", notifs(), isi_notif()); check("sesi hidup lagi dan bilang GPS berhenti", any("GPS berhenti, buka app" in x for x in isi_notif()), str(isi_notif()))
-    launch(); time.sleep(6); fix(); jalan(3); find("Rata-rata jalan", scroll=True); km = layar_km(); shot("e0-lanjut"); check("setelah app dibuka GPS jalan lagi", abs(km - 12 * STEP) < .5, str(km))
-    tap("Selesai ride", scroll=True); last_button("Selesai ride"); time.sleep(2); see("Sinyal sempat hilang", "ringkasan jujur soal bagian yang hilang", scroll=True); shot("e1-hilang"); find("HR rata-rata", scroll=True); e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(e); check("jarak yang tidak lengkap tidak masuk log diam-diam", not re.search(r"\d", e[0] if e else "x"), str(e))
+    launch(); time.sleep(6); fix(); jalan(3); find("Rata-rata", scroll=True); km = layar_km(); shot("e0-lanjut"); check("setelah app dibuka GPS jalan lagi", abs(km - 12 * STEP) < .5, str(km))
+    tap("Selesai"); last_button("Selesai ride"); time.sleep(2); see("Sinyal sempat hilang", "ringkasan jujur soal bagian yang hilang", scroll=True); shot("e1-hilang"); find("HR rata-rata", scroll=True); e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(e); check("jarak yang tidak lengkap tidak masuk log diam-diam", not re.search(r"\d", e[0] if e else "x"), str(e))
     top(); find("Rekaman GPS", scroll=True); n = find("untuk log", exact=False, scroll=True); check("bisa dipakai kalau user mau", n is not None)
     if n is not None: x, y = center(n); sh(f"input tap {x} {y}"); time.sleep(1)
-    tap("Simpan log", scroll=True); tap("Riwayat"); time.sleep(1); shot("e2-riwayat"); check("dua ride berjarak di Riwayat", len([n for n in nodes() if re.match(r"[\d,]+ km", n.get("text", ""))]) >= 2)
+    tap("Simpan log", scroll=True); ke("Riwayat"); time.sleep(1); shot("e2-riwayat"); check("dua ride berjarak di Riwayat", len([n for n in nodes() if n.get("text", "").startswith("Gowes ")]) >= 2 and find("Isi", tries=1) is None)
 elif PART == "cadangan":
     import json
     F = "/sdcard/Download/gowes-companion-cadangan-2026-01-09.json"
     def simpan():
         sh(f"rm -f {F}"); top(); tap("Simpan cadangan", scroll=True); time.sleep(3); tap("Save"); time.sleep(3); see("Cadangan tersimpan", "pesan cadangan tersimpan"); return json.loads(subprocess.run(["adb", "exec-out", "cat", F], capture_output=True).stdout)
     def pulihkan(name): top(); tap("Pulihkan dari cadangan", scroll=True); pick(name)
-    grant(); restart(); import_strava(); tap("Impor"); time.sleep(1); back(); push("sentul.gpx", gpx()); tap("Hari Ini"); tap("Rute", scroll=True); tap("Impor file GPX"); pick("sentul.gpx"); back(); back(); top()
-    tap("Pelatih", scroll=True); fill(0, "57"); hide_keyboard(); back(); top(); tap("Checklist"); tap("Sarapan ringan"); time.sleep(1); tap("Hari Ini"); tap("AQI", exact=False); isi("142", hujan="Kering"); top()
-    tap("Pengaturan"); tap("Tambah interval minum", scroll=True); see("Tiap 20 menit", scroll=True); tap("Cadangan lengkap", scroll=True); see("Data ride"); shot("f0-layar"); a = simpan(); shot("f1-tersimpan")
+    grant(); restart(); import_strava(); tap("Impor"); time.sleep(1); back(); push("sentul.gpx", gpx()); ke("Hari Ini"); ke("Rute"); tap("Impor file GPX"); pick("sentul.gpx"); back(); back(); top()
+    buka("Pelatih"); fill(0, "57"); hide_keyboard(); back(); top(); hari_ini("Checklist"); tap("Sarapan ringan"); time.sleep(1); ke("Hari Ini"); tap("AQI", exact=False); isi("142", hujan="Kering"); top()
+    buka("Pengaturan"); tap("Tambah interval minum", scroll=True); see("Tiap 20 menit", scroll=True); buka("Cadangan"); see("Data ride"); shot("f0-layar"); a = simpan(); shot("f1-tersimpan")
     n = {k: len(v["baris"]) for k, v in a["tabel"].items()}; print(n, a["pengaturan"]); check("isi cadangan lengkap", n["rides"] == 3 and n["routes"] == 1 and n["checklist_items"] >= 14 and n["service_parts"] >= 5 and n["conditions"] == 1 and a["skema"] == 3)
-    sh(f"cp {F} /sdcard/Download/asli.json"); sh("content call --uri content://media --method scan_file --arg /sdcard/Download/asli.json"); clear(); grant(); launch(); see("Boleh gowes hari ini?", "app kosong setelah data dihapus"); tap("Riwayat"); see("Belum ada ride"); tap("Ekspor/impor")
+    sh(f"cp {F} /sdcard/Download/asli.json"); sh("content call --uri content://media --method scan_file --arg /sdcard/Download/asli.json"); clear(); grant(); launch(); see("Boleh gowes hari ini?", "app kosong setelah data dihapus"); ke("Riwayat"); see("Belum ada ride"); tap("Ekspor/impor")
     pulihkan("asli.json"); see("Ganti semua data?"); see("3 ride, 1 rute"); shot("f2-tanya"); tap("Cancel") if find("Cancel", tries=1) else tap("Batal"); check("batal: tidak ada yang berubah", find("Semua data sudah dipulihkan", exact=False, tries=1) is None)
     pulihkan("asli.json"); tap("Ganti semua data"); time.sleep(2); see("Semua data sudah dipulihkan, termasuk 3 ride"); shot("f3-pulih"); b = simpan()
     beda = [k for k in a["tabel"] if a["tabel"][k] != b["tabel"].get(k)] + [k for k in a["pengaturan"] if a["pengaturan"][k] != b["pengaturan"].get(k)]; check("cadangan kedua sama persis dengan yang pertama", not beda and a["pengaturan"].keys() == b["pengaturan"].keys(), str(beda))
@@ -510,10 +527,10 @@ elif PART == "cadangan":
         if tanya: tap("Ganti semua data"); time.sleep(2)
         see(pesan, f"{name}: ditolak dengan jelas"); shot("f4-" + name[:-5])
     c = simpan(); check("file rusak tidak mengubah apa pun", c["tabel"] == a["tabel"] and c["pengaturan"] == a["pengaturan"])
-    back(); see("95,5 km", "ride kembali"); tap("Hari Ini"); see("AQI 142", "putusan hari ini kembali"); tap("Checklist"); check("centang kembali", len([n for n in nodes() if n.get("checked") == "true"]) >= 1); tap("Hari Ini"); tap("Rute", scroll=True); see("Sentul KM 0", "rute kembali"); shot("f5-rute"); back(); top()
-    tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(3); back(); tap("Riwayat"); tap("Ekspor/impor"); push("aktif.json", teks.encode()); pulihkan("aktif.json"); tap("Ganti semua data"); time.sleep(2); see("Selesaikan ride yang sedang berjalan dulu"); shot("f6-ride-jalan"); back(); tap("Hari Ini"); check("ride yang berjalan tidak terganggu", wait_notif("sesi", "Ride berjalan"))
+    back(); see("95,5 km", "ride kembali"); ke("Hari Ini"); see("AQI 142", "putusan hari ini kembali"); hari_ini("Checklist"); check("centang kembali", len([n for n in nodes() if n.get("checked") == "true"]) >= 1); ke("Hari Ini"); ke("Rute"); see("Sentul KM 0", "rute kembali"); shot("f5-rute"); ke("Hari Ini"); top()
+    tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(3); back(); ke("Riwayat"); tap("Ekspor/impor"); push("aktif.json", teks.encode()); pulihkan("aktif.json"); tap("Ganti semua data"); time.sleep(2); see("Selesaikan ride yang sedang berjalan dulu"); shot("f6-ride-jalan"); back(); ke("Hari Ini"); check("ride yang berjalan tidak terganggu", wait_notif("sesi", "Ride berjalan"))
 elif PART == "start":
-    grant(); restart(); time.sleep(4); print("jam:", sh("date")); see("AQI sekitar"); tap("Jam start", scroll=True); time.sleep(3); shot("g0-besok"); see("Start ", "ada jam yang disarankan")
+    grant(); restart(); time.sleep(4); print("jam:", sh("date")); see("AQI sekitar"); hari_ini("Start"); time.sleep(3); shot("g0-besok"); see("Start ", "ada jam yang disarankan")
     q = "latitude=-6.21462&longitude=106.84513&forecast_days=3&timeformat=unixtime&timezone=GMT"
     air = json_get(f"https://air-quality-api.open-meteo.com/v1/air-quality?{q}&hourly=pm2_5")["hourly"]; w = json_get(f"https://api.open-meteo.com/v1/forecast?{q}&hourly=precipitation_probability,apparent_temperature")["hourly"]
     day = (int(sh("date +%s")) + 25200) // 86400 * 86400 - 25200 + 86400; found = {}
@@ -529,33 +546,55 @@ elif PART == "start":
         got = [int(x) for x in re.search(r"PM2\.5 (\d+), peluang hujan (\d+)%, terasa sampai (\d+)", facts).groups()]
         if any(abs(g - x) > .51 for g, x in zip(got, want)): salah.append((jam, got, want))
     check("semua 11 jam start tampil", len(found) == 11, str(len(found))); check("angka tiap jam sama dengan acuan", not salah, str(salah)); check("satu jam ditandai paling pas", sum("paling pas" in a for a, _ in found.values()) == 1)
-    see("Angka AQI resmi dirata-rata 24 jam", scroll=True); lain = next(j for j, (a, _) in found.items() if "paling pas" not in a and j != "05.30"); top(); tap(found[lain][0], scroll=True); top(); tap(f"Pakai jam {lain}"); see(f"Jam start rencanamu sudah {lain}"); shot("g2-dipakai"); back(); see(f"{lain}. Bandingkan", "jam start baru dipakai di Hari Ini", scroll=True)
-    tap("Jam start", scroll=True); tap("Hari ini"); time.sleep(1); shot("g3-hari-ini"); check("pilihan hari ini ada, atau dijelaskan kenapa kosong", any(find(t, exact=False, tries=1) is not None for t in ("Start ", "sudah lewat semua"))); back()
-    tap("Pengaturan"); tap("AQI dan cuaca otomatis", scroll=True); time.sleep(1); back(); tap("Jam start", scroll=True); see("Fitur ini butuh prakiraan"); shot("g4-mati"); clear(); internet(False); grant(); launch(); tap("Jam start", scroll=True); time.sleep(3); see("Prakiraan belum ada"); shot("g5-offline"); internet(True); (find("Ambil prakiraan", tries=1) is not None) and tap("Ambil prakiraan"); time.sleep(5); see("Paling pas", "terisi setelah internet nyala", scroll=True)
+    see("Angka AQI resmi dirata-rata 24 jam", scroll=True); lain = next(j for j, (a, _) in found.items() if "paling pas" not in a and j != "05.30"); top(); tap(found[lain][0], scroll=True); top(); tap(f"Pakai jam {lain}"); see(f"Jam start rencanamu sudah {lain}"); shot("g2-dipakai"); back(); see(lain, "jam start baru dipakai di Hari Ini", exact=True)
+    hari_ini("Start"); tap("Hari ini"); time.sleep(1); shot("g3-hari-ini"); check("pilihan hari ini ada, atau dijelaskan kenapa kosong", any(find(t, exact=False, tries=1) is not None for t in ("Start ", "sudah lewat semua"))); back()
+    buka("Pengaturan"); tap("AQI dan cuaca otomatis", scroll=True); time.sleep(1); back(); hari_ini("Start"); see("Fitur ini butuh prakiraan"); shot("g4-mati"); clear(); internet(False); grant(); launch(); hari_ini("Start"); time.sleep(3); see("Prakiraan belum ada"); shot("g5-offline"); internet(True); (find("Ambil prakiraan", tries=1) is not None) and tap("Ambil prakiraan"); time.sleep(5); see("Paling pas", "terisi setelah internet nyala", scroll=True)
+elif PART == "band":
+    kirim = lambda k: (sh(f"cmd media_session dispatch {k}"), time.sleep(1.5))
+    grant(); restart(); buka("Huawei Band"); shot("h0-band"); tap("Tes jawab dari band", scroll=True); see("Belum ada."); shot("h1-kosong")
+    tap("Mulai"); time.sleep(2); see("Berhenti", exact=True); print(sh("dumpsys media_session | grep -A3 'Media button session'")); shot("h2-mulai")
+    for k, t in (("next", "Tombol lagu berikutnya"), ("previous", "Tombol lagu sebelumnya"), ("pause", "Tombol jeda")): kirim(k); see(t, f"tombol musik {k} sampai ke app", scroll=True)
+    shot("h3-diterima"); check("notifikasi musik tampil", any("Berikutnya: sudah makan" in t for _, t in notifs()), str(notifs()))
+    top(); tap("Berhenti"); time.sleep(1); check("berhenti: sesi musik dan notifikasinya hilang", "tes-band" not in sh("dumpsys media_session") and not any("Berikutnya" in t for _, t in notifs()))
+    tap("Kirim", scroll=True); time.sleep(13); got = notifs(); print(got); check("dua notifikasi tes terkirim", any("Tes tombol" in t for _, t in got) and any("Tes balasan" in t for _, t in got))
+    sh("cmd statusbar expand-notifications"); time.sleep(2); shot("h4-notifikasi")
+    def tekan(t, judul):
+        n = find(t, tries=2)
+        if n is None:
+            j = find(judul, exact=False, tries=2); ys = center(j)[1] if j is not None else 0
+            for e in sorted((n for n in nodes() if "Expand" in n.get("content-desc", "")), key=lambda n: abs(center(n)[1] - ys))[:1]: x, y = center(e); sh(f"input tap {x} {y}"); time.sleep(1.5)
+        tap(t)
+    tekan("Sudah makan", "Tes tombol") if find("Balas", tries=1) is None else None
+    shot("h5-notifikasi"); print([(n.get("text"), n.get("bounds")) for n in nodes() if n.get("text")])
+    if not any("Tes tombol" in t for _, t in notifs()): pass
+    else: tekan("Sudah makan", "Tes tombol")
+    time.sleep(1); tekan("Balas", "Tes balasan"); time.sleep(1); sh("input text siap"); time.sleep(1); shot("h6-balas"); tap("Send"); time.sleep(2); sh("cmd statusbar collapse"); time.sleep(1)
+    see("Tombol Sudah m", "tombol notifikasi sampai ke app", scroll=True); see("Balasan: ", "balasan sampai ke app", scroll=True); shot("h7-hasil"); check("notifikasi yang dijawab hilang", not any("Tes " in t for _, t in notifs()), str(notifs()))
+    ke("Hari Ini"); see("Mulai Ride", "tes tidak memulai atau mengubah ride")
 elif PART == "tampilan5":
-    grant(); restart(); time.sleep(3); sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION"); push("sentul.gpx", gpx()); tap("Rute", scroll=True); tap("Impor file GPX"); pick("sentul.gpx"); tap("Hitung COT rute ini", scroll=True); time.sleep(1); back(); restart()
+    grant(); restart(); time.sleep(3); sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION"); push("sentul.gpx", gpx()); ke("Rute"); tap("Impor file GPX"); pick("sentul.gpx"); tap("Hitung COT rute ini", scroll=True); time.sleep(1); back(); restart()
     sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4); lat = -6.2
-    def down(): sh("input swipe 360 1050 360 400 300"); time.sleep(1)
+    def down(): sh("input swipe 360 850 360 250 300"); time.sleep(1)
     def pages(name, n):
         for i in range(n): shot(f"{name}-{i}"); down()
     for tag, scale in (("a", "1.0"), ("b", "2.0")):
-        k = 1 if tag == "a" else 2; sh(f"settings put system font_scale {scale}"); time.sleep(4); tap("Hari Ini"); top(); shot(f"{tag}-0-hari-ini"); tap("Jam start", scroll=True, tries=14); time.sleep(2); pages(f"{tag}-1-start", 3 * k); back(); top()
-        tap("Pelatih", scroll=True, tries=14); find("Target waktu per titik", tries=14, scroll=True); tap("Target waktu per titik"); time.sleep(1); pages(f"{tag}-2-titik", 3 * k); tap("Pakai di ride berikutnya", scroll=True, tries=10) if find("Pakai di ride berikutnya", tries=1) else (top(), tap("Pakai di ride berikutnya", scroll=True, tries=14)); back(); back(); top(); tap("Riwayat"); tap("Ekspor/impor"); pages(f"{tag}-3-data", 2 * k); back(); tap("Hari Ini"); tap("Pengaturan"); find("Cadangan lengkap", tries=14, scroll=True); shot(f"{tag}-4-pengaturan"); back(); top()
+        k = 1 if tag == "a" else 2; sh(f"settings put system font_scale {scale}"); time.sleep(4); ke("Hari Ini"); top(); shot(f"{tag}-0-hari-ini"); hari_ini("Start"); time.sleep(2); pages(f"{tag}-1-start", 3 * k); back(); top()
+        buka("Pelatih"); find("Target waktu per titik", tries=14, scroll=True); tap("Target waktu per titik"); time.sleep(1); pages(f"{tag}-2-titik", 3 * k); tap("Pakai di ride berikutnya", scroll=True, tries=10) if find("Pakai di ride berikutnya", tries=1) else (top(), tap("Pakai di ride berikutnya", scroll=True, tries=14)); ke("Hari Ini"); top(); shot(f"{tag}-2z-hari-ini-target"); ke("Riwayat"); tap("Ekspor/impor"); pages(f"{tag}-3-data", 2 * k); back(); ke("Hari Ini"); buka("Pengaturan"); shot(f"{tag}-4-pengaturan"); down(); shot(f"{tag}-4b-pengaturan"); ke("Lainnya"); shot(f"{tag}-4c-lainnya"); ke("Hari Ini"); top()
         adb("emu", "geo", "fix", "106.8", f"{lat:.6f}"); tap("Mulai Ride"); tap("Tetap mulai"); time.sleep(4)
         if tag == "a": tap("Catat jarak dengan GPS", scroll=True)
         time.sleep(5); top()
         for _ in range(5): lat += .006; adb("emu", "geo", "fix", "106.8", f"{lat:.6f}"); set_clock(int(sh("date +%s")) + 100); time.sleep(4.2)
-        pages(f"{tag}-5-ride", 3 * k); top(); tap("Selesai ride", scroll=True, tries=14); last_button("Selesai ride"); time.sleep(2); tap("9 dari 10, habis-habisan", scroll=True, tries=14); tap("Punggung pegal", scroll=True, tries=14); top(); pages(f"{tag}-6-ringkasan", 3 * k); back(); top()
+        pages(f"{tag}-5-ride", 3 * k); top(); tap("Selesai"); last_button("Selesai ride"); time.sleep(2); tap("9 dari 10, habis-habisan", scroll=True, tries=14); tap("Punggung pegal", scroll=True, tries=14); top(); pages(f"{tag}-6-ringkasan", 3 * k); back(); top()
 elif PART == "tampilan2":
     grant(); restart(); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(3)
     import_strava(); see("Impor 3 ride?"); tap("Impor"); time.sleep(1); back()
-    push("sentul.gpx", gpx()); tap("Hari Ini"); tap("Rute", scroll=True); tap("Impor file GPX"); pick("sentul.gpx"); back(); back()
-    def down(): sh("input swipe 360 1050 360 350 300"); time.sleep(1)
+    push("sentul.gpx", gpx()); ke("Hari Ini"); ke("Rute"); tap("Impor file GPX"); pick("sentul.gpx"); back(); back()
+    def down(): sh("input swipe 360 850 360 250 300"); time.sleep(1)
     for tag, scale in (("a", "1.0"), ("b", "2.0")):
-        sh(f"settings put system font_scale {scale}"); time.sleep(3); tap("Hari Ini"); shot(f"{tag}-0-hari-ini"); down(); down(); shot(f"{tag}-1-hari-ini-bawah")
-        top(); tap("Perawatan sepeda", scroll=True, tries=14); shot(f"{tag}-2-perawatan"); down(); shot(f"{tag}-3-perawatan-bawah"); tap("Atur Lumasi rantai", scroll=True) if find("Atur Lumasi rantai", tries=1) else (top(), tap("Atur Lumasi rantai", scroll=True)); tap("Ubah"); shot(f"{tag}-4-ubah"); tap("Pilih tanggal", scroll=True); shot(f"{tag}-5-tanggal"); back(); back(); back()
-        top(); tap("Rute", scroll=True, tries=14); shot(f"{tag}-6-rute"); tap("Sentul KM 0", exact=False, scroll=True); shot(f"{tag}-7-detail"); down(); shot(f"{tag}-8-detail-bawah"); back(); back()
-        tap("Riwayat"); shot(f"{tag}-9-riwayat"); tap("Ekspor/impor"); shot(f"{tag}-10-data"); down(); shot(f"{tag}-11-data-bawah"); back()
+        sh(f"settings put system font_scale {scale}"); time.sleep(3); ke("Hari Ini"); shot(f"{tag}-0-hari-ini"); down(); down(); shot(f"{tag}-1-hari-ini-bawah")
+        top(); buka("Perawatan sepeda"); shot(f"{tag}-2-perawatan"); down(); shot(f"{tag}-3-perawatan-bawah"); tap("Atur Lumasi rantai", scroll=True) if find("Atur Lumasi rantai", tries=1) else (top(), tap("Atur Lumasi rantai", scroll=True)); tap("Ubah"); shot(f"{tag}-4-ubah"); tap("Pilih tanggal", scroll=True); shot(f"{tag}-5-tanggal"); back(); back(); back()
+        top(); ke("Rute"); shot(f"{tag}-6-rute"); tap("Sentul KM 0", exact=False, scroll=True); shot(f"{tag}-7-detail"); down(); shot(f"{tag}-8-detail-bawah"); back(); back()
+        ke("Riwayat"); shot(f"{tag}-9-riwayat"); tap("Ekspor/impor"); shot(f"{tag}-10-data"); down(); shot(f"{tag}-11-data-bawah"); back()
 else:
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(2)
     def bounds(n): return list(map(int, re.findall(r"\d+", n.get("bounds"))))
@@ -567,11 +606,13 @@ else:
             if 0 < bw and 0 < bh and (bw < 47 or bh < 47): small.append(f"{n.get('text') or n.get('content-desc') or n.get('class')} {bw:.0f}x{bh:.0f}")
         print("target kecil", label, small)
     def tour(tag, w, density):
-        for i, (t, name) in enumerate([("Hari Ini", "hari-ini"), ("Checklist", "checklist"), ("Bekal", "bekal"), ("Riwayat", "riwayat")]):
-            tap(t); shot(f"{tag}-{i}-{name}"); audit(f"{tag} {name}", w, density)
-        tap("Hari Ini"); tap("AQI", exact=False); shot(f"{tag}-4-aqi"); audit(f"{tag} aqi", w, density)
+        for i, (t, name) in enumerate([("Hari Ini", "hari-ini"), ("Rute", "rute"), ("Riwayat", "riwayat"), ("Lainnya", "lainnya")]):
+            ke(t); shot(f"{tag}-{i}-{name}"); audit(f"{tag} {name}", w, density)
+        for t in ("Checklist", "Bekal"): hari_ini(t); shot(f"{tag}-4-{t.lower()}"); audit(f"{tag} {t}", w, density)
+        ke("Hari Ini"); top(); sh("input swipe 360 850 360 250 300"); time.sleep(1); shot(f"{tag}-4-hari-ini-bawah"); top()
+        tap("AQI", exact=False); shot(f"{tag}-4-aqi"); audit(f"{tag} aqi", w, density)
         sh("input swipe 360 1000 360 300 250"); time.sleep(1); shot(f"{tag}-5-aqi-bawah"); sh("input keyevent 4"); time.sleep(1)
-        tap("COT sholat", scroll=True); shot(f"{tag}-6-cot"); sh("input swipe 360 1000 360 200 250"); time.sleep(1)
+        hari_ini("Batas sholat"); shot(f"{tag}-6-cot"); sh("input swipe 360 1000 360 200 250"); time.sleep(1)
         # Kolom yang baru muncul sedikit di bawah bisa tertutup tombol navigasi HP
         e = [n for n in nodes() if n.get("class") == "android.widget.EditText" and center(n)[1] < H * 85 // 100]
         if e:
@@ -588,8 +629,8 @@ else:
     tour("a-360dp", 720, 320)
     sh("settings put system font_scale 2.0"); time.sleep(3); tour("b-360dp-huruf2x", 720, 320)
     tap("Mulai Ride"); shot("c-0-dialog"); tap("Tetap mulai"); time.sleep(3); shot("c-1-ride-huruf2x"); audit("ride 2x", 720, 320)
-    forward(31); shot("c-2-ride-waktunya-huruf2x"); sh("input swipe 360 1100 360 300 250"); time.sleep(1); shot("c-3-ride-bawah")
-    sh("settings put system font_scale 1.0"); time.sleep(3); shot("c-4-ride-360dp")
+    forward(31); shot("c-2-ride-waktunya-huruf2x"); sh("input swipe 360 850 360 250 300"); time.sleep(1); shot("c-3-ride-bawah")
+    sh("settings put system font_scale 1.0"); time.sleep(3); top(); shot("c-4-ride-360dp"); sh("wm size 1440x720"); time.sleep(4); shot("c-5-ride-mendatar"); audit("ride mendatar", 1440, 320); sh("wm size 720x1440")
 crash = fatal(); check("tanpa crash", not crash, " ".join(crash)[:400])
 anr = [l for l in adb("logcat", "-d").splitlines() if f"ANR in {PKG}" in l]; check("app tidak macet (ANR)", not anr, " ".join(anr)[:300])
 open("hasil/logcat.txt", "w").write(adb("logcat", "-d"))
