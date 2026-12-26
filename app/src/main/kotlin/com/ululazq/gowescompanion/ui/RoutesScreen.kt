@@ -3,9 +3,6 @@ package com.ululazq.gowescompanion.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +28,6 @@ import com.ululazq.gowescompanion.data.SavedRoute
 import com.ululazq.gowescompanion.data.SettingsRepository
 import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.RouteMath
-import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,7 +66,7 @@ class RoutesViewModel(private val repository: RouteRepository) : ViewModel() {
 }
 
 @Composable
-fun RoutesScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
+fun RoutesScreen(onOpen: (Long) -> Unit) {
     val viewModel = appViewModel { RoutesViewModel(it.routes) }
     val state by viewModel.routes.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
@@ -83,24 +79,31 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
             onOpen(it.id)
         }
     }
-    AppScaffold("Rute", onBack = onBack) { padding ->
+    val reading = importState == RouteImport.Reading
+    val pick = { picker.launch(arrayOf("*/*")) }
+    val hasRoutes = (state as? Loadable.Ready)?.data?.isNotEmpty() == true
+    AppScaffold(
+        "Rute",
+        actions = {
+            if (hasRoutes) {
+                IconButton(onClick = pick, enabled = !reading) {
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = "Impor file GPX")
+                }
+            }
+        },
+    ) { padding ->
         LoadableContent(state, padding) { routes ->
             ScreenColumn(padding) {
-                BodyText("Ambil file GPX dari Strava, Komoot, atau Garmin Connect. App menghitung jarak dan tanjakannya, lalu menggambar bentuk rutenya.")
-                PrimaryButton(
-                    if (importState == RouteImport.Reading) "Membaca file..." else "Impor file GPX",
-                    { picker.launch(arrayOf("*/*")) },
-                    enabled = importState != RouteImport.Reading,
-                )
                 (importState as? RouteImport.Failed)?.let { ErrorText(it.message) }
+                if (reading) BodyText("Membaca file...")
                 if (routes.isEmpty()) {
-                    BodyText("Belum ada rute tersimpan.")
-                } else {
-                    GroupCard {
-                        routes.forEachIndexed { i, route ->
-                            if (i > 0) RowDivider()
-                            LinkRow(route.name, routeDetail(route), { onOpen(route.id) })
-                        }
+                    BodyText("Belum ada rute tersimpan. Ambil file GPX dari Strava, Komoot, atau Garmin Connect.")
+                    PrimaryButton("Impor file GPX", pick, enabled = !reading)
+                }
+                routes.forEach { route ->
+                    JourneyCard(route.name, route.points, { onOpen(route.id) }) {
+                        CardStat("Jarak", formatNumber(route.distanceKm), "km")
+                        route.gainM?.let { CardStat("Tanjakan", "$it", "m") }
                     }
                 }
             }
@@ -117,11 +120,6 @@ const val CANNOT_OPEN_FILE = "File itu tidak bisa dibuka. Salin dulu ke penyimpa
 fun ErrorText(text: String, modifier: Modifier = Modifier) {
     StatusText(Nada.BAHAYA, text, modifier.semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.typography.titleMedium)
 }
-
-private fun routeDetail(route: SavedRoute) = listOfNotNull(
-    "${formatNumber(route.distanceKm)} km",
-    route.gainM?.let { "tanjakan $it m" },
-).joinToString(", ")
 
 data class RouteDetailUi(val route: SavedRoute?, val speedKmh: Double)
 
@@ -189,13 +187,11 @@ private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) ->
     val points = remember(route.points) { RouteMath.decode(route.points) }
     val km = formatNumber(route.distanceKm)
     val minutes = CarbCalculator.plannedMinutes(null, route.distanceKm, speedKmh)
-    InfoCard {
-        Text(route.name, style = MaterialTheme.typography.titleMedium)
-        Text("$km km", style = MaterialTheme.typography.headlineSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Jarak.xl), verticalArrangement = Arrangement.spacedBy(Jarak.s)) {
-            Stat("Total tanjakan", route.gainM?.let { "$it m" } ?: "Tidak ada data")
-            Stat("Titik tertinggi", route.highestM?.let { "$it m" } ?: "Tidak ada data")
-        }
+    Text(route.name, style = MaterialTheme.typography.titleLarge)
+    StatRow {
+        Stat("Jarak", km, Modifier.weight(1f), unit = "km")
+        Stat("Total tanjakan", route.gainM?.toString() ?: "-", Modifier.weight(1f), unit = route.gainM?.let { "m" })
+        Stat("Titik tertinggi", route.highestM?.toString() ?: "-", Modifier.weight(1f), unit = route.highestM?.let { "m" })
     }
     if (points.size >= 2) RouteMap(points, "Bentuk rute ${route.name}, $km km")
     if (minutes != null) {
@@ -205,12 +201,4 @@ private fun RouteContent(route: SavedRoute, speedKmh: Double, onUse: (Double) ->
     if (minutes == null) BodyText("Perkiraan durasinya lebih dari 12 jam, di luar batas kalkulator bekal.")
     SecondaryButton("Hitung COT rute ini", onCoach)
     SecondaryButton("Target waktu per titik", onPace)
-}
-
-@Composable
-private fun Stat(label: String, value: String) {
-    Column {
-        BodyText(label)
-        Text(value, style = MaterialTheme.typography.titleMedium)
-    }
 }

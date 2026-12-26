@@ -1,10 +1,12 @@
 package com.ululazq.gowescompanion.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.ululazq.gowescompanion.R
 
@@ -45,6 +47,12 @@ internal val Huruf = Typography(
     labelMedium = gaya(12, 16, FontWeight.Medium),
     labelSmall = gaya(12, 16, FontWeight.Medium),
 )
+
+/** Angka di kartu daftar, lebih kecil dari angka utama layar. */
+val Typography.angkaKartu: TextStyle get() = titleLarge.copy(fontFamily = BarlowRapat, fontWeight = FontWeight.Bold)
+
+/** Satuan di belakang angka. Ukurannya relatif, jadi ikut mengecil kalau angkanya mengecil. */
+internal val GayaSatuan = SpanStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 0.58.em)
 
 /** titleMedium yang ditebalkan, untuk tombol utama. */
 val Typography.tombol: TextStyle get() = titleMedium.copy(fontFamily = BarlowRapat, fontWeight = FontWeight.Bold)

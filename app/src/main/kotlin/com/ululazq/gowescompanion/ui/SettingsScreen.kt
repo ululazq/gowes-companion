@@ -39,14 +39,16 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onBandHelp: () -> Unit, onZones: () -> Unit, onPlace: () -> Unit, onData: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onPlace: () -> Unit) {
     val viewModel = appViewModel { SettingsViewModel(it) }
     val state by viewModel.settings.collectAsStateWithLifecycle()
     val gps = rememberGpsToggle(viewModel::setGps)
-    val located = rememberSystemStatus().location
+    val system = rememberSystemStatus()
+    val located = system.location
     AppScaffold("Pengaturan", onBack = onBack) { padding ->
         LoadableContent(state, padding) { s ->
             ScreenColumn(padding, spacing = Jarak.s) {
+                if (!system.allGood) Permissions(system)
                 SectionTitle("Pengingat")
                 GroupCard {
                     SwitchRow("Pengingat makan", s.eatEnabled, { on -> viewModel.update { it.copy(eatEnabled = on) } })
@@ -81,19 +83,7 @@ fun SettingsScreen(onBack: () -> Unit, onBandHelp: () -> Unit, onZones: () -> Un
                     )
                 }
                 if (gps.denied && !located) GpsDenied()
-
-                SectionTitle("Data")
-                GroupCard { LinkRow("Cadangan lengkap", "Simpan atau pulihkan semua isi app dalam satu file", onData) }
-
-                SectionTitle("Band dan zona")
-                GroupCard {
-                    LinkRow("Notifikasi ke Huawei Band", "Cara mengaktifkan dan tes getar", onBandHelp)
-                    RowDivider()
-                    LinkRow("Zona HR", "Tabel zona dan batas Zone 2 kamu", onZones)
-                }
-
-                SectionTitle("Izin HP")
-                GroupCard { Permissions() }
+                if (system.allGood) Permissions(system)
             }
         }
     }
@@ -112,77 +102,57 @@ private fun IntervalRow(name: String, value: Int, range: IntRange, onChange: (In
     )
 }
 
+/** Muncul paling atas selama masih ada yang harus diizinkan. */
 @Composable
-private fun Permissions() {
+private fun Permissions(system: SystemStatus) {
     val context = LocalContext.current
-    val system = rememberSystemStatus()
-    PermissionBlock(
-        "Notifikasi", system.notifications, "Diizinkan", "Belum diizinkan",
-        "Semua pengingat dikirim lewat notifikasi. Band hanya bergetar kalau HP menampilkan notifikasinya.",
-        "Buka izin notifikasi", context::openNotificationSettings,
-    )
-    RowDivider()
-    PermissionBlock(
-        "Alarm tepat waktu", system.exactAlarm, "Diizinkan", "Belum diizinkan",
-        "Supaya pengingat muncul pas di menitnya walau layar mati. Selama ride, ikon alarm muncul di status bar.",
-        "Buka izin alarm", context::openExactAlarmSettings,
-    )
-    RowDivider()
-    PermissionBlock(
-        "Hemat baterai", system.batteryUnrestricted, "Sudah dimatikan untuk app ini", "Masih membatasi app ini",
-        "Kalau masih aktif, HP bisa menghentikan pengingat di tengah ride. Ketuk tombol di bawah lalu pilih Izinkan. " +
-            "Kalau yang terbuka daftar aplikasi, cari Gowes Companion lalu pilih Jangan optimalkan atau Tidak dibatasi. " +
-            "Di sebagian merek HP, nyalakan juga Mulai otomatis di pengaturan aplikasi.",
-        "Matikan hemat baterai", context::openBatterySettings,
-    )
-    RowDivider()
-    PermissionBlock(
-        "Lokasi", system.location, "Diizinkan", "Belum diizinkan, dan boleh dibiarkan",
-        "Hanya untuk mencatat jarak dengan GPS selama ride. Jalurnya disimpan di HP dan tidak pernah dikirim.",
-    )
-    RowDivider()
-    PermissionBlock(
-        "Berjalan di latar depan", null, "", "",
-        "Menjaga sesi tetap hidup saat HP dikunci atau app ditutup. Tandanya notifikasi Ride berjalan. Tidak perlu diatur.",
-    )
-    RowDivider()
-    PermissionBlock(
-        "Menahan HP tetap bangun", null, "", "",
-        "Hanya 10 detik tiap pengingat, supaya notifikasinya sempat terkirim ke band. Tidak perlu diatur.",
-    )
-    RowDivider()
-    PermissionBlock(
-        "Mulai setelah HP menyala", null, "", "",
-        "Kalau HP restart di tengah ride, pengingat dijadwalkan lagi. Tidak perlu diatur.",
-    )
-    RowDivider()
-    PermissionBlock(
-        "Internet", null, "", "",
-        "Hanya untuk mengambil prakiraan dan mencari lokasi di Open-Meteo. Yang dikirim cuma koordinat kota pilihanmu " +
-            "dan nama yang kamu cari. Log ride, rute, dan data lain tetap di HP.",
-    )
+    SectionTitle("Izin HP")
+    GroupCard {
+        PermissionBlock(
+            "Notifikasi", system.notifications, "Tanpa ini band tidak bergetar.",
+            "Buka izin notifikasi", context::openNotificationSettings,
+        )
+        RowDivider()
+        PermissionBlock(
+            "Alarm tepat waktu", system.exactAlarm, "Supaya pengingat pas di menitnya walau layar mati.",
+            "Buka izin alarm", context::openExactAlarmSettings,
+        )
+        RowDivider()
+        PermissionBlock(
+            "Hemat baterai mati", system.batteryUnrestricted,
+            "HP bisa menghentikan pengingat di tengah ride. Pilih Izinkan, atau cari Gowes Companion lalu pilih Tidak dibatasi. " +
+                "Di sebagian merek HP, nyalakan juga Mulai otomatis di pengaturan aplikasi.",
+            "Matikan hemat baterai", context::openBatterySettings,
+        )
+    }
+    MoreInfo("Izin lain") {
+        OtherPermission("Lokasi", "Hanya untuk mencatat jarak dengan GPS selama ride. Jalurnya disimpan di HP dan tidak pernah dikirim.")
+        OtherPermission("Berjalan di latar depan", "Menjaga sesi tetap hidup saat HP dikunci atau app ditutup.")
+        OtherPermission("Menahan HP tetap bangun", "Hanya 10 detik tiap pengingat, supaya notifikasinya sempat terkirim ke band.")
+        OtherPermission("Mulai setelah HP menyala", "Kalau HP restart di tengah ride, pengingat dijadwalkan lagi.")
+        OtherPermission(
+            "Internet",
+            "Hanya untuk mengambil prakiraan dan mencari lokasi di Open-Meteo. Yang dikirim cuma koordinat kota pilihanmu " +
+                "dan nama yang kamu cari. Log ride, rute, dan data lain tetap di HP.",
+        )
+    }
 }
 
 @Composable
-private fun PermissionBlock(
-    title: String,
-    granted: Boolean?,
-    grantedText: String,
-    deniedText: String,
-    reason: String,
-    action: String? = null,
-    onAction: () -> Unit = {},
-) {
-    val nada = when {
-        granted == true -> Nada.AMAN
-        // Izin tanpa tombol boleh dibiarkan mati, jadi bukan peringatan
-        action == null -> Nada.NETRAL
-        else -> Nada.PERINGATAN
-    }
-    Column(Modifier.fillMaxWidth().padding(Jarak.m), verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        if (granted != null) StatusText(nada, if (granted) grantedText else deniedText)
+private fun OtherPermission(title: String, reason: String) {
+    Column {
+        Text(title, style = MaterialTheme.typography.titleSmall)
         BodyText(reason)
-        if (granted == false && action != null) SecondaryButton(action, onAction, Modifier.padding(top = Jarak.s))
+    }
+}
+
+@Composable
+private fun PermissionBlock(title: String, granted: Boolean, reason: String, action: String, onAction: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(Jarak.m), verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
+        StatusText(if (granted) Nada.AMAN else Nada.PERINGATAN, title, style = MaterialTheme.typography.titleMedium)
+        if (!granted) {
+            BodyText(reason)
+            SecondaryButton(action, onAction, Modifier.padding(top = Jarak.s))
+        }
     }
 }

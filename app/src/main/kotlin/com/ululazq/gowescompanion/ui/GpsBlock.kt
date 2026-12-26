@@ -5,8 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,8 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ululazq.gowescompanion.container
 import com.ululazq.gowescompanion.data.Ride
@@ -77,7 +73,6 @@ fun GpsBlock(ride: Ride, gps: GpsUi, now: Long, onChange: (Boolean) -> Unit) {
                 SecondaryButton("Beri izin lokasi", { toggle.set(true) })
             }
             else -> {
-                GpsNumbers(gps.totals)
                 when (gps.status) {
                     GpsStatus.RECORDING -> Unit
                     GpsStatus.SEARCHING -> BodyText("Mencari sinyal GPS. Lebih cepat di tempat terbuka.")
@@ -91,22 +86,6 @@ fun GpsBlock(ride: Ride, gps: GpsUi, now: Long, onChange: (Boolean) -> Unit) {
             }
         }
         if (toggle.denied && !allowed) GpsDenied()
-    }
-}
-
-@Composable
-private fun GpsNumbers(totals: TrackTotals?) {
-    val type = MaterialTheme.typography
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Jarak.m)) {
-        Column(Modifier.weight(1f)) {
-            Text("Jarak", style = type.bodyLarge, color = muted)
-            Text("${formatKm(totals?.distanceKm ?: 0.0)} km", style = type.displaySmall)
-        }
-        Column(Modifier.weight(1f)) {
-            Text("Rata-rata jalan", style = type.bodyLarge, color = muted)
-            Text(totals?.movingKmh?.let { "${formatKm(it)} km/jam" } ?: "Belum ada", style = type.headlineSmall)
-        }
     }
 }
 

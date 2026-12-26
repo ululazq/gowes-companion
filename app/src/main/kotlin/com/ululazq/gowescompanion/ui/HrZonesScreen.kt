@@ -90,14 +90,16 @@ fun HrZonesScreen(onBack: () -> Unit) {
                         canPlus = ui.zone2Upper < 180,
                     )
                 }
-                BodyText("Catatan rumus kamu menyebut Zone 2 di 100-133 bpm. Menurut rasa dan talk test, 136-140 masih Zone 2.")
-                zones?.get(1)?.let { z2 ->
-                    BodyText(
-                        "Tabel di atas memakai Karvonen dengan Zone 2 di 60-70 persen, hasilnya ${z2.fromBpm}-${z2.toBpm} bpm. " +
-                            "Rumus lain memberi angka lain. Kalau masih bisa ngobrol satu kalimat penuh, itu patokan yang lebih jujur.",
-                    )
+                MoreInfo("Kenapa angkanya bisa beda") {
+                    BodyText("Catatan rumus kamu menyebut Zone 2 di 100-133 bpm. Menurut rasa dan talk test, 136-140 masih Zone 2.")
+                    zones?.get(1)?.let { z2 ->
+                        BodyText(
+                            "Tabel di atas memakai Karvonen dengan Zone 2 di 60-70 persen, hasilnya ${z2.fromBpm}-${z2.toBpm} bpm. " +
+                                "Rumus lain memberi angka lain. Kalau masih bisa ngobrol satu kalimat penuh, itu patokan yang lebih jujur.",
+                        )
+                    }
+                    BodyText("Layar ini cuma referensi. App tidak membaca HR dari band.")
                 }
-                BodyText("Layar ini cuma referensi. App tidak membaca HR dari band.")
             }
         }
     }

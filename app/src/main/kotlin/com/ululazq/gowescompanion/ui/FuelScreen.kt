@@ -21,9 +21,9 @@ import com.ululazq.gowescompanion.domain.Food
 import com.ululazq.gowescompanion.ui.theme.Jarak
 
 @Composable
-fun FuelScreen(viewModel: PlanViewModel) {
+fun FuelScreen(viewModel: PlanViewModel, onBack: () -> Unit) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
-    AppScaffold("Bekal") { padding ->
+    AppScaffold("Bekal", onBack = onBack) { padding ->
         LoadableContent(state, padding) { plan ->
             var addedList by remember { mutableStateOf<Map<Food, Int>?>(null) }
             ScreenColumn(padding) {
@@ -40,8 +40,7 @@ fun FuelScreen(viewModel: PlanViewModel) {
                         { viewModel.addToChecklist(plan) { addedList = plan.shopping } },
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    SectionTitle("Cara makannya")
-                    InfoCard {
+                    MoreInfo("Cara makannya") {
                         BodyText("Sarapan ringan sebelum berangkat. Makan pertama di menit ke-30, lalu tiap 30 menit. Jangan tunggu lapar.")
                     }
                 }

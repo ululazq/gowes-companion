@@ -72,7 +72,7 @@ class ChecklistViewModel(
 }
 
 @Composable
-fun ChecklistScreen() {
+fun ChecklistScreen(onBack: () -> Unit) {
     val viewModel = appViewModel { ChecklistViewModel(it.checklist, it.settings) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     var confirmReset by rememberSaveable { mutableStateOf(false) }
@@ -80,6 +80,7 @@ fun ChecklistScreen() {
 
     AppScaffold(
         "Checklist",
+        onBack = onBack,
         actions = { TextAction("Reset", { confirmReset = true }) },
     ) { padding ->
         LoadableContent(state, padding) { ui ->

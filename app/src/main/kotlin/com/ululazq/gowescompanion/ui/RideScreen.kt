@@ -2,13 +2,29 @@ package com.ululazq.gowescompanion.ui
 
 import android.os.Build
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,9 +38,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -43,7 +71,6 @@ import com.ululazq.gowescompanion.domain.RideEngine
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.time.Instant
 import java.time.ZoneId
-import kotlin.math.ceil
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,6 +110,7 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
     val gps by viewModel.gps.collectAsStateWithLifecycle()
     var lastId by rememberSaveable { mutableStateOf<Long?>(null) }
     var askFinish by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     ShowOverLockScreen()
 
     LaunchedEffect(state) {
@@ -96,14 +124,24 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
         }
     }
 
-    AppScaffold("Ride", onBack = onBack) { padding ->
+    val riding = (state as? Loadable.Ready)?.data != null
+    AppScaffold(
+        "Ride",
+        onBack = onBack,
+        actions = { if (riding) TextAction("Selesai", { askFinish = true }) },
+        bottomBar = { if (riding) RideButtons(viewModel::ate, viewModel::drank) },
+    ) { padding ->
         LoadableContent(state, padding) { ride ->
             if (ride != null) {
                 val now by rememberNow()
-                ScreenColumn(padding) {
-                    RideContent(ride, now, viewModel::ate, viewModel::drank)
+                ScreenColumn(padding, spacing = Jarak.m) {
+                    if (!rememberSystemStatus().notifications) {
+                        AlertRow("Notifikasi mati, band tidak bergetar", context::openNotificationSettings)
+                    }
+                    EatRing(ride.eat, now, Modifier.align(Alignment.CenterHorizontally))
+                    RideStatsGrid(ride, gps, now)
                     GpsBlock(ride, gps, now, viewModel::setGps)
-                    RideEnd(ride, gps, now, onFinish = { askFinish = true })
+                    RidePlan(ride, gps, now)
                 }
             }
         }
@@ -121,111 +159,154 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit) {
     }
 }
 
+/** Selalu di bawah jempol, tidak ikut tergulir. */
 @Composable
-private fun RideContent(ride: Ride, now: Long, onAte: () -> Unit, onDrank: () -> Unit) {
+private fun RideButtons(onAte: () -> Unit, onDrank: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    val context = LocalContext.current
     val type = MaterialTheme.typography
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(Jarak.m),
+    val height = if (windowSize().height < 600.dp) 72.dp else 112.dp
+    val press = { action: () -> Unit -> haptics.performHapticFeedback(HapticFeedbackType.LongPress); action() }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .padding(Jarak.m),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            formatStopwatch(now - ride.startedAt),
-            Modifier.weight(1f),
-            style = type.displaySmall,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = type.displaySmall.fontSize),
-        )
-        Text("Makan ${ride.eat.count} kali", style = type.titleMedium)
-    }
-
-    if (!rememberSystemStatus().notifications) {
-        StatusText(Nada.PERINGATAN, "Notifikasi mati. Pengingat tidak sampai ke band.", style = type.titleMedium)
-        SecondaryButton("Nyalakan notifikasi", onClick = context::openNotificationSettings)
-    }
-
-    EatBlock(ride.eat, now)
-    PrimaryButton(
-        "Sudah makan",
-        onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onAte() },
-        minHeight = 128.dp,
-        style = type.headlineMedium,
-    )
-
-    Row(
-        Modifier.fillMaxWidth().padding(top = Jarak.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Jarak.m),
-    ) {
-        Column(Modifier.weight(1f)) {
-            val drinkAt = ride.drink.nextAt
-            if (drinkAt == null) {
-                Text("Pengingat minum mati", style = type.bodyLarge, color = muted)
-            } else if (ride.drink.pendingSince != null) {
-                StatusText(Nada.PERINGATAN, "Minum sekarang", style = type.titleLarge)
-                Text("Berikutnya ${formatCountdown(drinkAt - now)}", style = type.bodyLarge, color = muted)
-            } else {
-                Text("Minum berikutnya", style = type.bodyLarge, color = muted)
-                Text(formatCountdown(drinkAt - now), style = type.displaySmall)
+        Row(Modifier.widthIn(max = 640.dp).height(height), horizontalArrangement = Arrangement.spacedBy(Jarak.sm)) {
+            Button({ press(onAte) }, Modifier.weight(1.5f).fillMaxHeight(), shape = MaterialTheme.shapes.large) {
+                ButtonLabel("Sudah makan", type.headlineMedium)
+            }
+            OutlinedButton(
+                { press(onDrank) },
+                Modifier.weight(1f).fillMaxHeight(),
+                shape = MaterialTheme.shapes.large,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            ) {
+                ButtonLabel("Sudah minum", type.titleLarge)
             }
         }
-        SecondaryButton(
-            "Sudah minum",
-            onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onDrank() },
-            modifier = Modifier.weight(1f),
-            minHeight = 80.dp,
-        )
     }
 }
 
 @Composable
-private fun RideEnd(ride: Ride, gps: GpsUi, now: Long, onFinish: () -> Unit) {
+private fun ButtonLabel(text: String, style: TextStyle) = Text(
+    text,
+    style = style,
+    textAlign = TextAlign.Center,
+    maxLines = 2,
+    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = style.fontSize),
+)
+
+@Composable
+private fun windowSize(): DpSize {
+    val size = LocalWindowInfo.current.containerSize
+    return with(LocalDensity.current) { DpSize(size.width.toDp(), size.height.toDp()) }
+}
+
+/** Cincin yang berkurang sampai waktunya makan, lalu penuh dan amber sampai dijawab. */
+@Composable
+private fun EatRing(eat: ReminderTimer, now: Long, modifier: Modifier = Modifier) {
+    val interval = eat.intervalMin
+    val nextAt = eat.nextAt
+    val type = MaterialTheme.typography
+    if (interval == null || nextAt == null) {
+        BodyText("Pengingat makan dimatikan di Pengaturan.")
+        return
+    }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val pending = eat.pendingSince != null
+    val left = (nextAt - now).coerceIn(0L, interval * 60_000L)
+    val part = if (pending) 1f else left / (interval * 60_000f)
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val line = if (pending) Nada.PERINGATAN.color else MaterialTheme.colorScheme.onSurface
+    val window = windowSize()
+    val size = minOf(window.height * 0.42f, window.width * 0.76f).coerceIn(180.dp, 296.dp)
+    Box(
+        modifier
+            .size(size)
+            .drawBehind {
+                val stroke = 14.dp.toPx()
+                val area = Size(this.size.width - stroke, this.size.height - stroke)
+                val corner = Offset(stroke / 2, stroke / 2)
+                drawArc(track, 0f, 360f, useCenter = false, corner, area, style = Stroke(stroke))
+                drawArc(line, -90f, 360f * part, useCenter = false, corner, area, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+            .padding(size * 0.15f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (pending) {
+                Icon(painterResource(R.drawable.ic_lunch_dining), contentDescription = null, tint = line)
+                RingText("Makan sekarang", type.titleLarge, line)
+                val food = RideEngine.eatMessages[eat.turn % RideEngine.eatMessages.size].substringAfter(": ")
+                RingText(food.replaceFirstChar(Char::uppercase), type.headlineMedium, maxLines = 3)
+                RingText("Berikutnya ${formatCountdown(left)}", type.titleMedium, muted)
+            } else {
+                RingText("Makan lagi", type.titleMedium, muted)
+                RingText(formatCountdown(left), type.displayLarge)
+                if (eat.count > 0) RingText("Sudah makan ${eat.count} kali", type.titleMedium, muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RingText(text: String, style: TextStyle, color: Color = Color.Unspecified, maxLines: Int = 1) = Text(
+    text,
+    style = style,
+    color = color,
+    textAlign = TextAlign.Center,
+    maxLines = maxLines,
+    autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize),
+)
+
+@Composable
+private fun RideStatsGrid(ride: Ride, gps: GpsUi, now: Long) {
+    val totals = gps.totals
+    val measured = gps.on || totals != null
+    val duration: @Composable RowScope.() -> Unit = {
+        Stat("Durasi", formatStopwatch(now - ride.startedAt), Modifier.weight(1f))
+    }
+    if (!measured) {
+        StatRow { duration(); DrinkStat(ride.drink, now) }
+        return
+    }
+    StatRow {
+        duration()
+        Stat("Jarak", formatKm(totals?.distanceKm ?: 0.0), Modifier.weight(1f), unit = "km")
+    }
+    StatRow {
+        val speed = totals?.movingKmh
+        Stat("Rata-rata", speed?.let(::formatKm) ?: "-", Modifier.weight(1f), unit = speed?.let { "km/jam" })
+        DrinkStat(ride.drink, now)
+    }
+}
+
+@Composable
+private fun RowScope.DrinkStat(drink: ReminderTimer, now: Long) {
+    val nextAt = drink.nextAt
+    when {
+        nextAt == null -> Stat("Pengingat minum", "Mati", Modifier.weight(1f))
+        drink.pendingSince != null ->
+            StatusText(Nada.PERINGATAN, "Minum sekarang", Modifier.weight(1f), MaterialTheme.typography.titleLarge)
+        else -> Stat("Minum lagi", formatCountdown(nextAt - now), Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun RidePlan(ride: Ride, gps: GpsUi, now: Long) {
     val points = remember(ride.targets) { Pacing.decode(ride.targets) }
     val planned = points.any { it.latestMin != null }
     if (planned && !gps.on) NextByTime(ride, points, now)
     ride.cotLimitAt?.let { CotLine(it, now) }
-    SecondaryButton("Selesai ride", onFinish, Modifier.padding(top = Jarak.m), minHeight = 64.dp)
     if (planned) {
         val start = remember(ride.startedAt) { Instant.ofEpochMilli(ride.startedAt).atZone(ZoneId.systemDefault()).toLocalTime() }
         Column {
             SectionTitle("Target per titik")
             PaceRows(points, start, Modifier.padding(top = Jarak.s), doneKm = gps.totals?.distanceKm?.takeIf { gps.on })
         }
-    }
-}
-
-@Composable
-private fun EatBlock(eat: ReminderTimer, now: Long) {
-    val interval = eat.intervalMin
-    val nextAt = eat.nextAt
-    val type = MaterialTheme.typography
-    if (interval == null || nextAt == null) {
-        Text("Pengingat makan dimatikan di Pengaturan.", style = type.bodyLarge)
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(Jarak.xs)) {
-        if (eat.pendingSince != null) {
-            StatusCard(
-                Nada.PERINGATAN,
-                RideEngine.eatMessages[eat.turn % RideEngine.eatMessages.size],
-                Modifier.padding(bottom = Jarak.s),
-                icon = R.drawable.ic_lunch_dining,
-            )
-        }
-        Text("Makan berikutnya", style = type.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            formatCountdown((nextAt - now).coerceAtMost(interval * 60_000L)),
-            style = type.displayLarge,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = type.displayLarge.fontSize),
-        )
-        val dashes = interval.coerceAtMost(30)
-        val left = ceil((nextAt - now).coerceAtLeast(0) / (interval * 60_000.0) * dashes).toInt()
-        MarkaBar(left, dashes, "${minutesUntil(nextAt, now)} menit lagi waktunya makan", height = 24.dp)
     }
 }
 

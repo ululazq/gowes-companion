@@ -4,6 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -20,8 +22,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -29,19 +34,25 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.R
-import com.ululazq.gowescompanion.ride.RideController
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 private object Route {
     const val TODAY = "today"
     const val CHECKLIST = "checklist"
     const val FUEL = "fuel"
     const val HISTORY = "history"
+    const val MORE = "more"
     const val CONDITIONS = "conditions"
     const val COT = "cot"
     const val RIDE = "ride"
     const val SETTINGS = "settings"
     const val BAND = "band"
+    const val BAND_REPLY = "band-reply"
     const val ZONES = "zones"
     const val MAINTENANCE = "maintenance"
     const val DATA = "data"
@@ -58,13 +69,15 @@ private object Route {
 
 private enum class Tab(val route: String, val label: String, @param:DrawableRes val icon: Int) {
     TODAY(Route.TODAY, "Hari Ini", R.drawable.ic_directions_bike),
-    CHECKLIST(Route.CHECKLIST, "Checklist", R.drawable.ic_fact_check),
-    FUEL(Route.FUEL, "Bekal", R.drawable.ic_lunch_dining),
+    ROUTES(Route.ROUTES, "Rute", R.drawable.ic_route),
     HISTORY(Route.HISTORY, "Riwayat", R.drawable.ic_history),
+    MORE(Route.MORE, "Lainnya", R.drawable.ic_menu),
 }
 
-class ActiveRideViewModel(controller: RideController) : ViewModel() {
-    val ride = controller.active.loadableIn(this)
+class NavViewModel(container: AppContainer) : ViewModel() {
+    val ride = container.rideController.active.loadableIn(this)
+    val bikeDue = container.bike.state.map { it.due.isNotEmpty() }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 }
 
 /** [openRideId] diisi saat app dibuka dari notifikasi "Ride selesai", [startRequested] dari tombol di widget. */
@@ -72,9 +85,11 @@ class ActiveRideViewModel(controller: RideController) : ViewModel() {
 fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolean, onStartHandled: () -> Unit) {
     val nav = rememberNavController()
     val plan = appViewModel { PlanViewModel(it.settings, it.checklist) }
+    val shared = appViewModel { NavViewModel(it) }
+    val bikeDue by shared.bikeDue.collectAsStateWithLifecycle()
     val currentRoute = nav.currentBackStackEntryAsState().value?.destination?.route
 
-    ShowActiveRide(nav)
+    ShowActiveRide(nav, shared)
     LaunchedEffect(openRideId) {
         if (openRideId != null) {
             nav.navigate(Route.detail(openRideId)) { launchSingleTop = true }
@@ -93,7 +108,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = { if (Tab.entries.any { it.route == currentRoute }) TabBar(currentRoute, nav::openTab) },
+        bottomBar = { if (Tab.entries.any { it.route == currentRoute }) TabBar(currentRoute, bikeDue, nav::openTab) },
     ) { padding ->
         NavHost(nav, startDestination = Route.TODAY, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable(Route.TODAY) {
@@ -101,13 +116,10 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                     TodayNav(
                         conditions = { nav.open(Route.CONDITIONS) },
                         cot = { nav.open(Route.COT) },
-                        checklist = { nav.openTab(Route.CHECKLIST) },
-                        fuel = { nav.openTab(Route.FUEL) },
+                        checklist = { nav.open(Route.CHECKLIST) },
+                        fuel = { nav.open(Route.FUEL) },
                         settings = { nav.open(Route.SETTINGS) },
                         ride = { nav.open(Route.RIDE) },
-                        maintenance = { nav.open(Route.MAINTENANCE) },
-                        routes = { nav.open(Route.ROUTES) },
-                        coach = { nav.open(Route.COACH) },
                         start = { nav.open(Route.START) },
                         pace = { nav.open(Route.PACE) },
                     ),
@@ -115,8 +127,8 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                     onStartHandled = onStartHandled,
                 )
             }
-            composable(Route.CHECKLIST) { ChecklistScreen() }
-            composable(Route.FUEL) { FuelScreen(plan) }
+            composable(Route.CHECKLIST) { ChecklistScreen(onBack = nav::back) }
+            composable(Route.FUEL) { FuelScreen(plan, onBack = nav::back) }
             composable(Route.HISTORY) { HistoryScreen(onOpenRide = { nav.open(Route.detail(it)) }, onOpenData = { nav.open(Route.DATA) }) }
             composable(Route.CONDITIONS) { ConditionsScreen(onBack = nav::back, onPlace = { nav.open(Route.PLACE) }) }
             composable(Route.COT) { CotScreen(plan, onBack = nav::back, onPlace = { nav.open(Route.PLACE) }) }
@@ -132,12 +144,18 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                 )
             }
             composable(Route.SETTINGS) {
-                SettingsScreen(
-                    onBack = nav::back,
-                    onBandHelp = { nav.open(Route.BAND) },
-                    onZones = { nav.open(Route.ZONES) },
-                    onPlace = { nav.open(Route.PLACE) },
-                    onData = { nav.open(Route.DATA) },
+                SettingsScreen(onBack = nav::back, onPlace = { nav.open(Route.PLACE) })
+            }
+            composable(Route.MORE) {
+                MoreScreen(
+                    MoreNav(
+                        coach = { nav.open(Route.COACH) },
+                        maintenance = { nav.open(Route.MAINTENANCE) },
+                        zones = { nav.open(Route.ZONES) },
+                        band = { nav.open(Route.BAND) },
+                        data = { nav.open(Route.DATA) },
+                        settings = { nav.open(Route.SETTINGS) },
+                    ),
                 )
             }
             composable(Route.COACH) {
@@ -155,7 +173,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
             composable(Route.PLACE) { PlaceScreen(onBack = nav::back) }
             composable(Route.MAINTENANCE) { MaintenanceScreen(onBack = nav::back) }
             composable(Route.DATA) { RideDataScreen(onBack = nav::back, onRestored = plan::reload) }
-            composable(Route.ROUTES) { RoutesScreen(onBack = nav::back, onOpen = { nav.open(Route.route(it)) }) }
+            composable(Route.ROUTES) { RoutesScreen(onOpen = { nav.open(Route.route(it)) }) }
             composable(Route.ROUTE, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 RouteDetailScreen(
                     id = entry.arguments?.getLong("id") ?: 0L,
@@ -163,13 +181,14 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
                     onUse = { km ->
                         plan.useDistance(km)
                         nav.popBackStack(Route.TODAY, inclusive = false)
-                        nav.openTab(Route.FUEL)
+                        nav.open(Route.FUEL)
                     },
                     onCoach = { nav.open(Route.COACH) },
                     onPace = { nav.open(Route.PACE) },
                 )
             }
-            composable(Route.BAND) { BandHelpScreen(onBack = nav::back) }
+            composable(Route.BAND) { BandHelpScreen(onBack = nav::back, onReplyTest = { nav.open(Route.BAND_REPLY) }) }
+            composable(Route.BAND_REPLY) { BandReplyScreen(onBack = nav::back) }
             composable(Route.ZONES) { HrZonesScreen(onBack = nav::back) }
             composable(Route.DETAIL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 RideDetailScreen(
@@ -189,8 +208,7 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
 
 /** Membuka layar ride sekali tiap ada sesi baru. Setelah itu user bebas kembali ke layar lain. */
 @Composable
-private fun ShowActiveRide(nav: NavHostController) {
-    val viewModel = appViewModel { ActiveRideViewModel(it.rideController) }
+private fun ShowActiveRide(nav: NavHostController, viewModel: NavViewModel) {
     val state by viewModel.ride.collectAsStateWithLifecycle()
     var shownId by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(state) {
@@ -202,7 +220,7 @@ private fun ShowActiveRide(nav: NavHostController) {
 }
 
 @Composable
-private fun TabBar(currentRoute: String?, onOpen: (String) -> Unit) {
+private fun TabBar(currentRoute: String?, bikeDue: Boolean, onOpen: (String) -> Unit) {
     // Di huruf HP terbesar, label dibatasi 1,2x supaya empat tab tetap muat tanpa patah di tengah kata
     val labelStyle = MaterialTheme.typography.labelMedium.let { style ->
         val scale = LocalDensity.current.fontScale
@@ -213,7 +231,18 @@ private fun TabBar(currentRoute: String?, onOpen: (String) -> Unit) {
             NavigationBarItem(
                 selected = tab.route == currentRoute,
                 onClick = { onOpen(tab.route) },
-                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                icon = {
+                    BadgedBox(
+                        badge = {
+                            if (bikeDue && tab == Tab.MORE) {
+                                Badge(
+                                    Modifier.semantics { contentDescription = "Ada perawatan yang sudah waktunya" },
+                                    containerColor = MaterialTheme.colorScheme.tertiary,
+                                )
+                            }
+                        },
+                    ) { Icon(painterResource(tab.icon), contentDescription = null) }
+                },
                 label = { Text(tab.label, style = labelStyle, maxLines = 1) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
