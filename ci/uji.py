@@ -256,7 +256,7 @@ for _ in range(40):
     time.sleep(3)
 print("beban:", sh("cat /proc/loadavg").strip())
 sh("settings put global auto_time 0"); sh("settings put global auto_time_zone 0"); time.sleep(2)
-ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6")
+ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6", "luring", "luring2")
 print(sh("cmd alarm set-timezone Asia/Jakarta"))
 if not ONLINE: internet(False); set_clock(1767911400)
 time.sleep(3); print("jam:", sh("date"))
@@ -676,6 +676,7 @@ elif PART == "luring":
     ke("Rute"); internet(False); tap("Buat rute ke tujuan"); check("tanpa internet dan tanpa unduhan: diberi tahu", tunggu("Peta tidak bisa dimuat", 25)); shot("k0-tanpa-peta"); internet(True); ke("Rute")
     buka("Peta offline"); time.sleep(1); shot("l00-awal"); n = find("Unduh semua", exact=False); print(n is not None and n.get("text")); check("ada tombol unduh semua dan ukurannya", n is not None and "GB" in n.get("text"))
     tombol("Maluku", "Unduh"); shot("l01-maluku"); check("satu daerah selesai diunduh", tunggu("Ada di HP", 90)); shot("l02-maluku-selesai"); print(isi_peta()); check("ukuran file Maluku pas", lengkap().get("maluku") == UKURAN["maluku"], str(isi_peta()))
+    if "maluku" not in lengkap(): sys.exit("unduhan pertama gagal")
     top(); tap("Unduh sisanya", exact=False); time.sleep(1); shot("l03-tanya"); tap("Unduh"); time.sleep(3); shot("l04-mengunduh"); print(teks()[:300], notifs()); check("ada notifikasi unduhan", any(c == "unduhan" for c, _ in notifs()), str(notifs()))
     a = sum(isi_peta().values()); sh("input keyevent 3"); time.sleep(1); sh("input keyevent 223"); time.sleep(5); b = sum(isi_peta().values()); print("byte sebelum dan sesudah layar mati", a, b); check("tetap mengunduh saat layar mati", b > a); sh("input keyevent 224"); time.sleep(1); sh("input keyevent 82"); time.sleep(1); launch(); shot("l05-kembali")
     if find("Batal", tries=2) is not None: tap("Batal"); time.sleep(2); shot("l06-batal"); a = sum(isi_peta().values()); time.sleep(3); check("Batal menghentikan unduhan", sum(isi_peta().values()) == a); print(isi_peta()); check("notifikasi unduhan hilang", not any(c == "unduhan" for c, _ in notifs()), str(notifs())); find("Belum lengkap", exact=False, scroll=True); shot("l07-belum-lengkap"); top()
@@ -701,7 +702,7 @@ elif PART == "luring":
 elif PART == "luring2":
     sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
     def miring(name): sh("wm size 1440x720"); time.sleep(6); shot(name); sh("wm size 720x1440"); time.sleep(4)
-    buka("Peta offline"); tombol("Jawa", "Unduh"); check("Jawa selesai", tunggu("Ada di HP", 240)); ke("Rute"); tap("Impor file GPX", scroll=True); pick("belok.gpx"); back()
+    buka("Peta offline"); tombol("Jawa", "Unduh"); check("Jawa selesai", tunggu("Ada di HP", 180)); lengkap() or sys.exit("unduhan pertama gagal"); ke("Rute"); tap("Impor file GPX", scroll=True); pick("belok.gpx"); back()
     for tag, scale in (("a", "1.0"), ("b", "2.0")):
         sh(f"settings put system font_scale {scale}"); time.sleep(4); ke("Lainnya"); shot(f"{tag}-0-lainnya"); buka("Peta offline"); time.sleep(1); shot(f"{tag}-1-peta-offline"); down(); shot(f"{tag}-2-bawah"); down(); shot(f"{tag}-3-bawah"); top(); tap("Unduh sisanya", exact=False, scroll=True); time.sleep(1); shot(f"{tag}-4-tanya"); tap("Batal"); miring(f"{tag}-5-miring")
         tombol("Maluku", "Unduh"); top(); shot(f"{tag}-6-unduh"); tunggu("Unduh sisanya", 60); ke("Rute"); tap("Rute uji belok", exact=False, scroll=True); tap("Ikuti rute ini", scroll=True, tries=12); time.sleep(1); top()
