@@ -45,6 +45,8 @@ import com.ululazq.gowescompanion.data.RouteResult
 import com.ululazq.gowescompanion.domain.FoundSpot
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.LoopDirection
+import com.ululazq.gowescompanion.domain.MapsLink
+import com.ululazq.gowescompanion.domain.MapsTrip
 import com.ululazq.gowescompanion.domain.RoutedPath
 import com.ululazq.gowescompanion.domain.lengthKm
 import com.ululazq.gowescompanion.ui.theme.Jarak
@@ -62,13 +64,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONException
 
-private const val MAX_KM = 250.0
+private const val MAX_KM = 1_000.0
+
+/** Rute yang lebih jauh terlalu lama dihitung ulang di tengah ride, jadi yang dicari jalan kembali ke garisnya. */
+private const val REROUTE_KM = 100.0
 private const val MAP_SPOT = "Titik di peta"
+private const val LINK_SPOT = "titik di link"
+private const val MAX_QUERY = 100
 private const val MAX_STOPS = 8
 private const val LOOP_STEP_KM = 5
 private val LoopKm = 10..200
 
 data class Stop(val name: String, val point: GeoPoint)
+
+/** Link Google Maps yang sedang atau gagal dibuka. */
+data class LinkState(val link: String, val error: String? = null)
 
 sealed interface PlanStep {
     data object Idle : PlanStep
@@ -96,6 +106,7 @@ data class TripPlan(
     val quiet: Boolean = false,
     /** Diisi saat tujuan dipilih dari hasil cari, supaya peta bergeser ke sana. */
     val focus: GeoPoint? = null,
+    val link: LinkState? = null,
     val step: PlanStep = PlanStep.Idle,
 ) {
     val ready get() = (loop || destination != null) && (fromPhone || start != null)
@@ -138,7 +149,10 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Isinya boleh nama tempat, link Google Maps, atau teks yang memuat link itu. */
     fun find(query: String) {
+        val link = MapsLink.find(query)
+        if (link != null) return openLink(link)
         searching?.cancel()
         _search.value = SpotSearchState.Loading
         searching = viewModelScope.launch {
@@ -150,6 +164,41 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
                 SpotSearchState.Failed
             }
         }
+    }
+
+    fun openLink(link: String) {
+        closeSearch()
+        working?.cancel()
+        _plan.value = TripPlan(link = LinkState(link))
+        working = viewModelScope.launch {
+            _plan.value = try {
+                container.mapsLinks.open(link)?.let { planOf(it) } ?: failed(link, "Link itu tidak berisi tujuan. Bagikan rute atau tempat dari Google Maps.")
+            } catch (_: IOException) {
+                failed(link, "Link itu tidak bisa dibuka. Cek internet, lalu coba lagi.")
+            } catch (_: JSONException) {
+                failed(link, "Link itu tidak bisa dibuka sekarang. Coba lagi nanti.")
+            }
+        }
+    }
+
+    private fun failed(link: String, message: String) = TripPlan(link = LinkState(link, message))
+
+    private suspend fun planOf(trip: MapsTrip): TripPlan {
+        val near = container.settings.settings.first().place
+        val places = (listOfNotNull(trip.start) + trip.stops + trip.destination).map { spot ->
+            val name = spot.name?.substringBefore(',')?.trim()
+            val point = spot.point ?: container.spots.find(spot.name.orEmpty(), near).firstOrNull()?.point
+                ?: container.spots.find(name.orEmpty(), near).firstOrNull()?.point
+                ?: return TripPlan(link = LinkState("", "$name di link itu tidak ketemu di peta. Cari sendiri tujuannya."))
+            Stop(name ?: MAP_SPOT, point)
+        }
+        val start = if (trip.start == null) null else places.first().let { if (trip.start.name == null) it.copy(name = LINK_SPOT) else it }
+        val destination = places.last()
+        // Yang ditampilkan peta tujuannya, karena titik berangkat di link biasanya posisi HP
+        return TripPlan(
+            name = destination.name, destination = destination.point, stops = places.drop(if (start == null) 0 else 1).dropLast(1),
+            fromPhone = start == null, start = start, focus = destination.point,
+        )
     }
 
     fun closeSearch() {
@@ -182,7 +231,8 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun change(transform: (TripPlan) -> TripPlan) {
         if (_plan.value.busy) return
-        _plan.update { transform(it).copy(step = PlanStep.Idle) }
+        working?.cancel()
+        _plan.update { transform(it).copy(step = PlanStep.Idle, link = null) }
     }
 
     fun build() {
@@ -213,7 +263,7 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
             }
             when (result) {
                 is RouteResult.Found -> {
-                    val destination = asked.destination.takeIf { asked.direct }
+                    val destination = asked.destination.takeIf { asked.direct && result.path.lengthKm <= REROUTE_KM }
                     step(PlanStep.Done(container.routes.save(asked.title(result.path.lengthKm), result.path, destination, asked.quiet)))
                 }
                 is RouteResult.Isolated -> step(PlanStep.Failed(asked.isolated(result.index)))
@@ -285,7 +335,7 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
+fun DestinationScreen(shared: String?, onSharedHandled: () -> Unit, onBack: () -> Unit, onRoute: (Long) -> Unit) {
     val viewModel = appViewModel { DestinationViewModel(it) }
     val camera by viewModel.camera.collectAsStateWithLifecycle()
     val plan by viewModel.plan.collectAsStateWithLifecycle()
@@ -295,6 +345,13 @@ fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
     // Diukur dari layar, bukan dari sisa ruang, karena keyboard membuat sisa ruangnya ikut lebih lebar dari tinggi
     val sideways = windowSize().let { it.width > it.height }
     val field = @Composable { SpotField(query, { query = it }, plan, search, { viewModel.find(query) }, viewModel::closeSearch) }
+    LaunchedEffect(shared) {
+        if (shared != null) {
+            if (MapsLink.find(shared) == null) query = shared.trim().take(MAX_QUERY)
+            viewModel.find(if (MapsLink.find(shared) == null) query else shared)
+            onSharedHandled()
+        }
+    }
     LaunchedEffect(plan.step) {
         (plan.step as? PlanStep.Done)?.let {
             viewModel.opened()
@@ -400,6 +457,15 @@ private fun TripPanel(plan: TripPlan, viewModel: DestinationViewModel) {
         Modifier.fillMaxWidth().navigationBarsPadding().padding(Jarak.m),
         verticalArrangement = Arrangement.spacedBy(Jarak.sm),
     ) {
+        val link = plan.link
+        if (link != null && link.error == null) {
+            Waiting("Membuka link Google Maps...") { viewModel.setLoop(false) }
+            return@Column
+        }
+        if (link?.error != null) {
+            ErrorText(link.error)
+            if (link.link.isNotEmpty()) SecondaryButton("Buka link lagi", { viewModel.openLink(link.link) })
+        }
         if (plan.addingStop) {
             Text("Ketuk titik yang mau dilewati, atau cari namanya.", style = MaterialTheme.typography.titleMedium)
             SecondaryButton("Batal", { viewModel.addStop(false) })
@@ -410,6 +476,7 @@ private fun TripPanel(plan: TripPlan, viewModel: DestinationViewModel) {
             plan.loop -> LoopSettings(plan, viewModel)
             plan.destination == null -> {
                 Text("Ketuk tujuanmu di peta, atau cari namanya.", style = MaterialTheme.typography.titleMedium)
+                BodyText("Punya rute di Google Maps? Tekan Bagikan di sana lalu pilih Gowes Companion, atau tempel linknya di kolom cari.")
                 return@Column
             }
             else -> DestinationSettings(plan, viewModel)
@@ -500,7 +567,9 @@ private fun StepContent(plan: TripPlan, viewModel: DestinationViewModel) {
         }
         PlanStep.Locating -> Waiting("Mencari posisi HP. Lebih cepat di tempat terbuka.", viewModel::cancel)
         PlanStep.Calculating -> Waiting(
-            if (plan.loop) "Mencoba beberapa rute memutar. Makin jauh jaraknya, makin lama." else "Menghitung rute...", viewModel::cancel,
+            if (plan.loop) "Mencoba beberapa rute memutar. Makin jauh jaraknya, makin lama."
+            else "Menghitung rute. Kalau jaraknya ratusan km, bisa beberapa menit.",
+            viewModel::cancel,
         )
         is PlanStep.NeedsData -> {
             BodyText(

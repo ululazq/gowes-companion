@@ -173,6 +173,8 @@ data class SavedRoute(
     @ColumnInfo(defaultValue = "0") val quiet: Boolean = false,
     /** Rute lewat beberapa titik. Kalau user keluar rute, yang dicari jalan kembali ke garisnya, bukan langsung ke tujuan. */
     @ColumnInfo(defaultValue = "0") val rejoin: Boolean = false,
+    /** Ketinggian tiap 200 m, dibaca lewat Elevation.decode. Kosong untuk rute dari sebelum versi 0.10. */
+    @ColumnInfo(defaultValue = "") val heights: String = "",
 ) {
     val climbs: List<Int> get() = profile.split(',').mapNotNull { it.toIntOrNull() }
 }

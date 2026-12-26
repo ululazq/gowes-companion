@@ -163,7 +163,7 @@ private fun Permissions(system: SystemStatus) {
         OtherPermission(
             "Internet",
             "Prakiraan dan cari kota dari Open-Meteo. Untuk membuat rute: gambar peta dari OpenFreeMap, cari tempat dari Photon, " +
-                "dan data jalan dari BRouter. Peta offline dan tempat singgah diunduh dari GitHub. Server itu melihat alamat internetmu, kota pilihanmu, " +
+                "dan data jalan dari BRouter. Link Google Maps yang kamu buka dikirim ke Google. Peta offline dan tempat singgah diunduh dari GitHub. Server itu melihat alamat internetmu, kota pilihanmu, " +
                 "nama yang kamu cari, serta daerah peta yang kamu buka atau unduh. Posisi GPS, log ride, dan rutemu tetap di HP.",
         )
     }

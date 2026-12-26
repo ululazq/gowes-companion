@@ -3,6 +3,7 @@ package com.ululazq.gowescompanion.data
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.ululazq.gowescompanion.domain.Elevation
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.Gpx
 import com.ululazq.gowescompanion.domain.GuideBuilder
@@ -43,6 +44,7 @@ class RouteRepository(private val context: Context, private val dao: RouteDao) {
             highestM = stats.highestM,
             points = RouteMath.encode(RouteMath.thin(points)),
             profile = RouteMath.climbs(points).joinToString(","),
+            heights = Elevation.encode(Elevation.sample(points)),
             line = RouteMath.encode(guide.points),
             turns = GuideLine.encodeTurns(guide.turns),
         )

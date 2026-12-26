@@ -1,6 +1,8 @@
 package com.ululazq.gowescompanion.data
 
 import com.ululazq.gowescompanion.domain.FoundSpot
+import com.ululazq.gowescompanion.domain.MapsLink
+import com.ululazq.gowescompanion.domain.MapsTrip
 import com.ululazq.gowescompanion.domain.Place
 import com.ululazq.gowescompanion.domain.SpotJson
 import java.io.IOException
@@ -31,6 +33,30 @@ object Http {
         } finally {
             connection.disconnect()
         }
+    }
+}
+
+/** Membuka link pendek Google Maps sampai ketemu alamat lengkapnya. Halaman petanya sendiri tidak pernah diunduh. */
+class MapsLinks {
+    /** Null kalau link itu tidak menuju Google Maps, misalnya sudah kedaluwarsa. */
+    suspend fun open(link: String): MapsTrip? = withContext(Dispatchers.IO) {
+        var next = link
+        repeat(MAX_HOPS) {
+            if (!MapsLink.isShort(next)) return@withContext MapsLink.read(next)
+            val connection = Http.open("https://" + next.substringAfter("://"))
+            next = try {
+                connection.instanceFollowRedirects = false
+                if (connection.responseCode !in 300..399) return@withContext null
+                connection.getHeaderField("Location") ?: return@withContext null
+            } finally {
+                connection.disconnect()
+            }
+        }
+        MapsLink.read(next)
+    }
+
+    private companion object {
+        const val MAX_HOPS = 3
     }
 }
 

@@ -128,7 +128,8 @@ fun CoachScreen(onBack: () -> Unit, onUse: (RideTime) -> Unit, onPace: () -> Uni
     if (pickDate && ready != null) {
         DateDialog(
             initial = ready.settings.goalDate,
-            today = ready.today,
+            first = ready.today.plusDays(1),
+            canClear = ready.settings.goalDate != null,
             onConfirm = { viewModel.setDate(it); pickDate = false },
             onDismiss = { pickDate = false },
         )
@@ -266,18 +267,18 @@ private fun Method() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-private class DatesAfter(private val today: LocalDate) : SelectableDates {
-    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis > today.toEpochDay() * DAY_MS
-    override fun isSelectableYear(year: Int) = year >= today.year
+private class DatesFrom(private val first: LocalDate) : SelectableDates {
+    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= first.toEpochDay() * DAY_MS
+    override fun isSelectableYear(year: Int) = year >= first.year
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateDialog(initial: LocalDate?, today: LocalDate, onConfirm: (LocalDate?) -> Unit, onDismiss: () -> Unit) {
+fun DateDialog(initial: LocalDate?, first: LocalDate, canClear: Boolean, onConfirm: (LocalDate?) -> Unit, onDismiss: () -> Unit) {
     val picker = rememberDatePickerState(
-        initialSelectedDateMillis = initial?.takeIf { it.isAfter(today) }?.let { it.toEpochDay() * DAY_MS },
-        yearRange = today.year..today.year + 2,
-        selectableDates = remember(today) { DatesAfter(today) },
+        initialSelectedDateMillis = initial?.takeIf { !it.isBefore(first) }?.let { it.toEpochDay() * DAY_MS },
+        yearRange = first.year..first.year + 2,
+        selectableDates = remember(first) { DatesFrom(first) },
     )
     val picked = picker.selectedDateMillis
     DatePickerDialog(
@@ -286,7 +287,7 @@ private fun DateDialog(initial: LocalDate?, today: LocalDate, onConfirm: (LocalD
             TextAction("Simpan tanggal", { picked?.let { onConfirm(LocalDate.ofEpochDay(it / DAY_MS)) } }, enabled = picked != null)
         },
         dismissButton = {
-            if (initial != null) TextAction("Hapus tanggal", { onConfirm(null) })
+            if (canClear) TextAction("Hapus tanggal", { onConfirm(null) })
             else TextAction("Batal", onDismiss)
         },
     ) {

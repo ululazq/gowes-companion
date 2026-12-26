@@ -175,6 +175,7 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
         const val ISOLATED_MS = 15_000L
         val MOVES_M = listOf(100.0, 200.0)
         val MOVES_DEG = listOf(0.0, 90.0, 180.0, 270.0)
-        const val MAX_MS = 120_000L
+        /** Rute ratusan km di HP lama bisa beberapa menit. User bisa membatalkannya kapan saja. */
+        const val MAX_MS = 600_000L
     }
 }

@@ -310,12 +310,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun heartDao(): HeartDao
 
     companion object {
-        const val VERSION = 5
+        const val VERSION = 6
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "gowes.db")
                 .addCallback(SeedDefaults)
-                .addMigrations(AddServiceAndRoutes, AddTracksAndEffort, AddGuides, AddTracesAndHearts)
+                .addMigrations(AddServiceAndRoutes, AddTracksAndEffort, AddGuides, AddTracesAndHearts, AddHeights)
                 .build()
     }
 
@@ -399,6 +399,10 @@ abstract class AppDatabase : RoomDatabase() {
                     "beats INTEGER NOT NULL, max INTEGER NOT NULL, aboveSec INTEGER NOT NULL, PRIMARY KEY(rideId))",
             )
         }
+    }
+
+    private object AddHeights : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE routes ADD COLUMN heights TEXT NOT NULL DEFAULT ''")
     }
 }
 

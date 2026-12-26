@@ -62,7 +62,7 @@ private fun Flow<GuideRoute?>.withSpots(container: AppContainer) =
         route to route?.let { container.offline.spotsAlong(it) }
     }
 
-private fun Place.near(point: GeoPoint) = RouteMath.distanceKm(GeoPoint(latitude, longitude), point) <= FORECAST_REACH_KM
+internal fun Place.near(point: GeoPoint) = RouteMath.distanceKm(GeoPoint(latitude, longitude), point) <= FORECAST_REACH_KM
 
 fun routeInfo(container: AppContainer, route: Flow<SavedRoute?>): Flow<RouteInfo> {
     val shape = route.map { it?.line?.ifEmpty { it.points } }.distinctUntilChanged()
@@ -156,7 +156,7 @@ fun RouteStopsInfo(stops: List<SpotSummary>?, download: Download, onDownload: ()
         }
         if (download is Download.Failed) ErrorText(failureText(download.reason))
         GroupCard {
-            LinkRow("Cari tempat singgah di rute ini", "Unduh data minimarket, masjid, SPBU, dan bengkel, sekitar ${formatSize(SPOTS_MB)}", onDownload)
+            LinkRow("Cari tempat singgah di rute ini", "Unduh data minimarket, masjid, tempat makan, dan penginapan, sekitar ${formatSize(SPOTS_MB)}", onDownload)
         }
         return
     }

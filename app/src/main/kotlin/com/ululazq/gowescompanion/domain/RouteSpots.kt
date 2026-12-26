@@ -4,8 +4,12 @@ import java.io.BufferedReader
 import kotlin.math.hypot
 
 enum class SpotKind(val code: Char, val label: String) {
-    MINIMARKET('m', "Minimarket"), MASJID('j', "Masjid"), SPBU('s', "SPBU"), BENGKEL('b', "Bengkel")
+    MINIMARKET('m', "Minimarket"), MASJID('j', "Masjid"), SPBU('s', "SPBU"), BENGKEL('b', "Bengkel"),
+    MAKAN('w', "Tempat makan"), PENGINAPAN('h', "Penginapan"),
 }
+
+/** Kota atau kecamatan, dipakai untuk menamai lokasi di rute. */
+data class Town(val name: String, val point: GeoPoint)
 
 data class Spot(val kind: SpotKind, val name: String, val point: GeoPoint)
 
@@ -21,15 +25,24 @@ object RouteSpots {
     private const val CELL = 0.005
     private const val SAMPLE_M = 300.0
     private const val MARGIN = 0.003
+    private const val TOWN_MARGIN = 0.12
+    private const val TOWN = 'k'
 
     /** Membaca data singgah baris per baris, karena isinya se-Indonesia. Barisnya urut dari selatan. */
-    fun read(input: BufferedReader, line: List<GeoPoint>): List<Spot> {
+    fun read(input: BufferedReader, line: List<GeoPoint>): List<Spot> = rows(input, line, MARGIN) { code, name, point ->
+        SpotKind.entries.firstOrNull { it.code == code }?.let { Spot(it, name, point) }
+    }
+
+    fun towns(input: BufferedReader, line: List<GeoPoint>): List<Town> =
+        rows(input, line, TOWN_MARGIN) { code, name, point -> if (code == TOWN) Town(name, point) else null }
+
+    private inline fun <T : Any> rows(input: BufferedReader, line: List<GeoPoint>, margin: Double, make: (Char, String, GeoPoint) -> T?): List<T> {
         if (line.isEmpty()) return emptyList()
-        val south = line.minOf { it.lat } - MARGIN
-        val north = line.maxOf { it.lat } + MARGIN
-        val west = line.minOf { it.lon } - MARGIN
-        val east = line.maxOf { it.lon } + MARGIN
-        val found = mutableListOf<Spot>()
+        val south = line.minOf { it.lat } - margin
+        val north = line.maxOf { it.lat } + margin
+        val west = line.minOf { it.lon } - margin
+        val east = line.maxOf { it.lon } + margin
+        val found = mutableListOf<T>()
         while (true) {
             val row = input.readLine() ?: break
             val a = row.indexOf(',')
@@ -41,8 +54,7 @@ object RouteSpots {
             if (lat < south) continue
             val lon = (row.substring(b + 1, c).toIntOrNull() ?: continue) / 1e5
             if (lon !in west..east) continue
-            val kind = SpotKind.entries.firstOrNull { it.code == row[0] } ?: continue
-            found += Spot(kind, row.substring(c + 1), GeoPoint(lat, lon))
+            make(row[0], row.substring(c + 1), GeoPoint(lat, lon))?.let(found::add)
         }
         return found
     }
@@ -104,9 +116,9 @@ object RouteSpots {
         return best
     }
 
-    /** Yang terdekat di depan untuk tiap jenis. */
+    /** Yang terdekat di depan untuk tiap jenis. Penginapan hanya perlu saat menyusun rencana. */
     fun ahead(spots: List<RouteSpot>, alongM: Double): List<RouteSpot> =
-        SpotKind.entries.mapNotNull { kind -> spots.firstOrNull { it.spot.kind == kind && it.atM > alongM } }.sortedBy { it.atM }
+        (SpotKind.entries - SpotKind.PENGINAPAN).mapNotNull { kind -> spots.firstOrNull { it.spot.kind == kind && it.atM > alongM } }.sortedBy { it.atM }
 
     fun summary(spots: List<RouteSpot>, lengthM: Double): List<SpotSummary> = SpotKind.entries.map { kind ->
         val at = spots.filter { it.spot.kind == kind }.map { it.atM }
