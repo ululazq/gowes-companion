@@ -475,8 +475,8 @@ private fun TripPanel(plan: TripPlan, viewModel: DestinationViewModel) {
         when {
             plan.loop -> LoopSettings(plan, viewModel)
             plan.destination == null -> {
-                Text("Ketuk tujuanmu di peta, atau cari namanya.", style = MaterialTheme.typography.titleMedium)
-                BodyText("Punya rute di Google Maps? Tekan Bagikan di sana lalu pilih Gowes Companion, atau tempel linknya di kolom cari.")
+                // Satu kalimat saja, karena di huruf besar peta di atasnya jadi terlalu tipis untuk diketuk
+                Text("Ketuk tujuanmu di peta, cari namanya, atau tempel link Google Maps.", style = MaterialTheme.typography.titleMedium)
                 return@Column
             }
             else -> DestinationSettings(plan, viewModel)
