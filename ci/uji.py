@@ -872,20 +872,20 @@ elif PART in ("maps", "jauh"):
             k, a, o, n = r.split(",", 3); nama.setdefault(n, []).append((k, int(a) / 1e5, int(o) / 1e5))
         naik = [0]
         for a, b in zip(line, line[1:]): naik.append(naik[-1] + math.hypot((a[0] - b[0]) * 111.195, (a[1] - b[1]) * 111.195 * math.cos(math.radians(a[0]))))
-        def ada(n, di):
+        def ada(n, di, dekat=1200):
             for k, a, o in nama.get(n, []):
                 for q, s in zip(line, naik):
-                    if abs(s - di) <= 3 and math.hypot((q[0] - a) * 111195, (q[1] - o) * 110000) < 700: return k
+                    if abs(s - di) <= 3 and math.hypot((q[0] - a) * 111195, (q[1] - o) * 110000) < dekat: return k
             return None
         salah, kode = [], []
         for _, judul, isi in baris:
-            m = re.match(r"(.*?), (kiri|kanan) jalan, km (\d+)", isi)
-            if m: k = ada(m.group(1), int(m.group(3))); kode.append(k); (k is None or ("Dzuhur" in judul or "Ashar" in judul or "Maghrib" in judul or "Isya" in judul) and k != "j") and salah.append((judul, isi, k))
+            m = re.match(r"(.*?), (kiri jalan|kanan jalan|\d+ m di (?:kiri|kanan) rute), km (\d+)", isi)
+            if m: k = ada(m.group(1), int(m.group(3))); kode.append(k); (k is None or ("Dzuhur" in judul or "Ashar" in judul or "Maghrib" in judul or "Isya" in judul) and k not in ("j", "w", "s")) and salah.append((judul, isi, k))
             m = re.search(r"km (\d+).*Makan di (.*)$", isi)
             if m and ada(m.group(2), int(m.group(1))) not in ("w", "m"): salah.append((judul, isi, "makan"))
-            m = re.match(r"(.*?), km (\d+).*Pastikan dulu ada kamar", isi)
-            if m and ada(m.group(1), int(m.group(2))) != "h": salah.append((judul, isi, "inap"))
-        print("jenis tempat berhenti:", kode); check("semua nama tempat memang ada di data dan di km itu", len(kode) > 0 and not salah, str(salah)[:600])
+            m = re.match(r"(.*?), (?:[\d,]+ k?m dari rute, )?km (\d+).*Pastikan dulu ada kamar", isi)
+            if m and ada(m.group(1), int(m.group(2)), 2800) != "h": salah.append((judul, isi, "inap"))
+        inap = [b for b in baris if b[1] == "Menginap"]; print("jenis tempat berhenti:", kode, "tanpa tempat:", sum("Tidak ada tempat" in b[2] for b in baris), "menginap tanpa penginapan:", sum("Tidak ada penginapan" in b[2] for b in inap), "dari", len(inap)); check("sebagian besar malam ada penginapannya", not inap or sum("Tidak ada penginapan" in b[2] for b in inap) <= len(inap) / 3); check("semua nama tempat memang ada di data dan di km itu", len(kode) > 0 and not salah, str(salah)[:600])
         return hari
     if PART == "maps":
         bagikan("Rute ke Alun-Alun Bandung " + BANDUNG); see("Alun-Alun Bandung", "link rute terbuka dari tombol Bagikan", exact=True); see("Dari titik di link"); time.sleep(6); shot("a0-link"); tap("Buat rute"); unduh(); lama = tunggu_rute(300); print("unduh dan hitung:", lama); check("rute dari link jadi", lama is not None); shot("a1-rute")
