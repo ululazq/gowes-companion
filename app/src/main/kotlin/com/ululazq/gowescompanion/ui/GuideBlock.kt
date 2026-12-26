@@ -58,8 +58,9 @@ fun GuideBlock(view: GuideView?, gps: GpsUi, now: Long) {
     val guidance = guidance(view, gps, now)
     val line = if (guidance.alert) Nada.PERINGATAN.color else MaterialTheme.colorScheme.onSurface
     val spoken = listOfNotNull(guidance.label, guidance.big, guidance.more).joinToString(", ")
+    val short = windowSize().let { it.height < ShortWindow && it.width > it.height }
     GroupCard {
-        Column(Modifier.fillMaxWidth().padding(Jarak.m), verticalArrangement = Arrangement.spacedBy(Jarak.sm)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Jarak.m, vertical = if (short) Jarak.s else Jarak.m), verticalArrangement = Arrangement.spacedBy(Jarak.sm)) {
             Row(
                 Modifier.clearAndSetSemantics {
                     contentDescription = spoken
@@ -69,20 +70,38 @@ fun GuideBlock(view: GuideView?, gps: GpsUi, now: Long) {
                 horizontalArrangement = Arrangement.spacedBy(Jarak.m),
             ) {
                 if (guidance.kind != null || guidance.arrow != null) {
-                    TurnArrow(guidance.kind ?: TurnKind.LURUS, guidance.exit, line, Modifier.size(96.dp).rotate(guidance.arrow ?: 0f))
+                    TurnArrow(guidance.kind ?: TurnKind.LURUS, guidance.exit, line, Modifier.size(if (short) 80.dp else 96.dp).rotate(guidance.arrow ?: 0f))
                 }
-                Column(Modifier.weight(1f)) {
-                    val type = MaterialTheme.typography
-                    Text(
-                        guidance.big, style = type.displayMedium, color = if (guidance.alert) line else Color.Unspecified, maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = type.displayMedium.fontSize),
-                    )
-                    Text(guidance.label, style = type.titleLarge)
-                    guidance.more?.let { Text(it, style = type.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                // HP miring hanya menyisakan ruang setinggi satu baris
+                if (short) {
+                    Distance(guidance, line, Modifier.weight(1f, fill = false))
+                    Direction(guidance, Modifier.weight(1f))
+                } else {
+                    Column(Modifier.weight(1f)) {
+                        Distance(guidance, line)
+                        Direction(guidance)
+                    }
                 }
             }
             view?.state?.takeIf { it.phase == GuidePhase.DI_RUTE }?.let { Ahead(it) }
         }
+    }
+}
+
+@Composable
+private fun Distance(guidance: Guidance, alertColor: Color, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.displayMedium
+    Text(
+        guidance.big, modifier, style = style, color = if (guidance.alert) alertColor else Color.Unspecified, maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = style.fontSize),
+    )
+}
+
+@Composable
+private fun Direction(guidance: Guidance, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(guidance.label, style = MaterialTheme.typography.titleLarge)
+        guidance.more?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

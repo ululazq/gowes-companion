@@ -82,7 +82,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-private val ShortWindow = 600.dp
+internal val ShortWindow = 600.dp
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RideViewModel(container: AppContainer) : ViewModel() {
