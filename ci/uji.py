@@ -539,6 +539,7 @@ elif PART == "gps":
     check("layar mati: jarak tetap naik dan tampil di notifikasi", any(re.search(r"\b10,\d km", x) for x in isi_notif()), str(isi_notif()))
     sh("input keyevent 224"); sh("wm dismiss-keyguard"); launch(); find("Rata-rata", scroll=True); km = layar_km(); check("jarak sama dengan jalur asli 10,67 km", abs(km - 16 * STEP) < .25, str(km)); shot("d4-10km")
     see("Km 15, kurang", "titik berikutnya dihitung dari posisi"); see("Finis km 20 sekitar"); see("masih sebelum"); check("belum ada peringatan telat", not any("Telat" in t for _, t in notifs()))
+    tap("Lihat peta", scroll=True); time.sleep(2); shot("d4b-peta"); see("Peta Jawa belum ada di HP"); see("Unduh peta offline", "pesan dan tombol unduh langsung terlihat"); tap("Tutup peta"); time.sleep(1); top()
     # Berhenti 45 menit, lalu jalan lagi
     forward(45); jalan(2); check("telat ke titik berikutnya: ada peringatan", wait_notif("cot", "Telat ke km 15")); shot("d5-telat"); see("Telat.", "layar ride menandai telat", scroll=True); shot("d6-telat")
     sh("cmd location set-location-enabled false"); time.sleep(3); see("Lokasi di HP sedang mati", scroll=True); shot("d7-lokasi-mati"); sh("cmd location set-location-enabled true"); time.sleep(4); fix(); jalan(1); find("Rata-rata", scroll=True); km = layar_km(); check("rekaman lanjut setelah lokasi dinyalakan", abs(km - 19 * STEP) < .35, str(km))
@@ -707,6 +708,9 @@ elif PART == "luring":
 elif PART == "luring3":
     print(sh("dumpsys SurfaceFlinger | grep GLES")); buka("Peta offline"); tombol("Jawa", "Unduh"); check("Jawa selesai", tunggu("Ada di HP", 180)); ke("Rute"); tap("Impor file GPX", scroll=True); pick("belok.gpx"); back(); ke("Rute"); tap("Buat rute ke tujuan"); time.sleep(12); shot("z0-peta"); back()
     ke("Rute"); tap("Rute uji belok", exact=False, scroll=True); tap("Ikuti rute ini", scroll=True, tries=12); time.sleep(1); top(); ke_posisi(*titik(0, -200)); tap("Mulai Ride", scroll=True); tap("Tetap mulai"); time.sleep(4); jalan_ke((0, 0), (0, 240)); tap("Lihat peta", scroll=True); time.sleep(5); shot("z1-ride"); jalan_ke((0, 480), (0, 900), (0, 1200), (0, 1480), (200, 1500), (400, 1500)); time.sleep(2); shot("z2-belok"); catatan()
+    tap("Selesai"); last_button("Selesai ride"); time.sleep(2); back(); ke("Hari Ini"); top(); tap("Mulai Ride", scroll=True); tap("Tetap mulai"); time.sleep(3)
+    if find("Catat jarak dengan GPS", tries=2, scroll=True): tap("Catat jarak dengan GPS")
+    ke_posisi(*titik(0, 0)); ke_posisi(*titik(0, 100)); ke_posisi(*titik(0, 200)); top(); shot("z3-tanpa-rute"); tap("Lihat peta", scroll=True); time.sleep(5); shot("z4-peta-tanpa-rute"); see("Tutup peta", "peta tanpa rute langsung terlihat")
 elif PART == "luring2":
     sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
     def miring(name): sh("wm size 1440x720"); time.sleep(6); shot(name); sh("wm size 720x1440"); time.sleep(4)
