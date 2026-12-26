@@ -683,7 +683,12 @@ elif PART == "luring":
     else: check("sempat dibatalkan", False, teks()[:200])
     tap("Unduh sisanya", exact=False); tap("Unduh"); time.sleep(2); sh("cmd connectivity airplane-mode enable"); check("internet putus: diberi tahu", tunggu("Unduhan terputus", 90)); shot("l08-putus"); print(isi_peta(), notifs()); c = sum(isi_peta().values()); internet(True)
     tap("Unduh sisanya", exact=False); tap("Unduh"); time.sleep(3); print("lanjut dari", c, "sekarang", sum(isi_peta().values())); check("dilanjutkan, bukan diulang", sum(isi_peta().values()) >= c)
-    t0 = time.time(); check("semua daerah selesai", tunggu("Semua daerah sudah ada di HP", 600)); print("sisa unduhan", round(time.time() - t0), "detik"); time.sleep(1); shot("l09-semua"); print(isi_peta()); check("semua ukuran file pas", lengkap() == UKURAN, str(lengkap())); down(); shot("l10-semua-bawah"); internet(False)
+    t0 = time.time(); check("semua daerah selesai", tunggu("Semua daerah sudah ada di HP", 600)); print("sisa unduhan", round(time.time() - t0), "detik"); time.sleep(1); shot("l09-semua"); print(isi_peta()); check("semua ukuran file pas", lengkap() == UKURAN, str(lengkap())); down(); shot("l10-semua-bawah")
+    lama = [k for k in isi_peta() if k.startswith("maluku")]; tombol("Maluku", "Perbarui"); time.sleep(1); shot("l12-perbarui"); print(teks()[-200:])
+    for _ in range(40):
+        if find("Mengunduh", exact=False, tries=1) is None and find("Menghubungi", exact=False, tries=1) is None: break
+        time.sleep(2)
+    baru = [k for k in isi_peta() if k.startswith("maluku")]; print(lama, baru); check("Perbarui mengganti filenya", len(baru) == 1 and baru != lama and lengkap()["maluku"] == UKURAN["maluku"]); internet(False)
     tombol("Maluku", "Hapus"); time.sleep(1); shot("l11-hapus"); tap("Hapus"); time.sleep(2); check("Maluku terhapus", "maluku" not in lengkap(), str(lengkap()))
     adb("emu", "geo", "fix", "106.8272", "-6.1754"); ke("Rute"); tap("Buat rute ke tujuan"); time.sleep(12); shot("m0-peta-offline"); catatan(); check("peta termuat tanpa internet", find("Peta tidak bisa dimuat", exact=False, tries=1) is None)
     sh(f"input swipe {W//2} {H*40//100} {W//2} {H*55//100} 300"); time.sleep(4); shot("m1-geser"); sh(f"input tap {W//2} {H*45//100}"); time.sleep(2); tap("Buat rute"); check("rute dihitung tanpa internet", find("Total tanjakan", tries=60) is not None); shot("m2-rute"); print(rute_tersimpan()[:2])

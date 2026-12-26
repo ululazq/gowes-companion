@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [luring, luring2, luring3]
+        bagian: [mulai1, mulai2, rencana, ride, pengaturan, tampilan, data, rute, widget, migrasi, tampilan2, otomatis, widget2, tampilan3, pelatih, tampilan4, pembaruan, capek, titik, gps, cadangan, start, tampilan5, band, pandu, naik, tujuan, peta, luring, luring2, luring3, tampilan6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
