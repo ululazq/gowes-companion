@@ -47,7 +47,16 @@ enum class Nada(@param:DrawableRes val icon: Int) {
 
     /** Kabar baik tidak perlu teks berwarna. Yang perlu diperhatikan saja. */
     val textColor: Color
-        @Composable get() = if (this == PERINGATAN || this == BAHAYA) color else MaterialTheme.colorScheme.onSurface
+        @Composable get() = if (needsAttention) color else MaterialTheme.colorScheme.onSurface
+
+    private val needsAttention get() = this == PERINGATAN || this == BAHAYA
+
+    val cardColor: Color
+        @Composable get() = with(MaterialTheme.colorScheme) { if (needsAttention) surfaceVariant else surface }
+
+    /** Kebalikan warna kartunya, supaya chip tidak menyatu dengan latar. */
+    val chipColor: Color
+        @Composable get() = with(MaterialTheme.colorScheme) { if (needsAttention) surface else surfaceVariant }
 }
 
 /** Kartu putusan atau peringatan: permukaan tenang, garis aksen di kiri, ikon, lalu judul. */
@@ -72,7 +81,7 @@ fun StatusCard(
             .clip(shape)
             .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)),
         shape = shape,
-        color = if (nada == Nada.PERINGATAN || nada == Nada.BAHAYA) colors.surfaceVariant else colors.surface,
+        color = nada.cardColor,
         contentColor = colors.onSurface,
     ) {
         Column(
@@ -139,8 +148,8 @@ fun RowDivider() = HorizontalDivider(Modifier.padding(horizontal = Jarak.m), col
 
 /** Data ringkas yang tidak bisa ditekan. */
 @Composable
-fun DataChip(text: String) {
-    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
+fun DataChip(text: String, color: Color) {
+    Surface(shape = MaterialTheme.shapes.small, color = color, contentColor = MaterialTheme.colorScheme.onSurface) {
         Text(text, Modifier.padding(horizontal = Jarak.sm, vertical = 6.dp), style = MaterialTheme.typography.titleSmall)
     }
 }
