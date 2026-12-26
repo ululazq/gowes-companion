@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [luring, luring2, luring3, luring3]
+        bagian: [luring, luring2, luring3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
