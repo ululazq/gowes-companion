@@ -187,7 +187,12 @@ private fun Summary(ride: Ride, endedAt: Long) {
     val drinkIgnored = ride.drink.ignoredAt(endedAt)
     InfoCard {
         BodyText("${formatShortDate(localDateOf(ride.startedAt))}, ${formatClock(ride.startedAt)} sampai ${formatClock(endedAt)}")
-        Text(formatDuration(endedAt - ride.startedAt), style = type.headlineSmall)
+        StatRow(Modifier.padding(vertical = Jarak.s)) {
+            val duration = endedAt - ride.startedAt
+            CardStat("Waktu", formatCompactDuration(duration))
+            ride.distanceKm?.let { CardStat("Jarak", formatNumber(it), "km") }
+            averageKmh(ride.distanceKm, duration)?.let { CardStat("Rata-rata", formatKm(it), "km/jam") }
+        }
         if (ride.source == RideSource.STRAVA) {
             Text("Diimpor dari Strava", style = type.titleMedium)
         } else {

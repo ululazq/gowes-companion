@@ -109,6 +109,7 @@ fun ConditionsScreen(onBack: () -> Unit, onPlace: () -> Unit) {
     AppScaffold("AQI dan cuaca", onBack = onBack) { padding ->
         LoadableContent(state, padding) { ui ->
             ScreenColumn(padding) {
+                ui.saved?.verdict?.let { StatusCard(it.nada, it.title, detail = it.detail, icon = it.icon) }
                 if (ui.auto.enabled) AutoSection(ui, viewModel::fetch, viewModel::useAuto, onPlace)
                 ManualSection(ui, viewModel::edit, onSave = { viewModel.save(ui, onBack) })
             }
@@ -138,10 +139,12 @@ private fun AutoSection(ui: ConditionsUi, onFetch: () -> Unit, onUseAuto: () -> 
         } else {
             SecondaryButton("Ambil ulang", onFetch, enabled = auto.status != FetchStatus.LOADING)
         }
-        BodyText(
-            "AQI ini hasil model dengan petak sekitar 45 km, bukan sensor di dekatmu. Udara di jalan bisa lebih buruk. " +
-                "Kalau ragu, cek IQAir lalu isi angkanya di bawah.",
-        )
+        MoreInfo("Seberapa akurat?") {
+            BodyText(
+                "AQI ini hasil model dengan petak sekitar 45 km, bukan sensor di dekatmu. Udara di jalan bisa lebih buruk. " +
+                    "Kalau ragu, cek IQAir lalu isi angkanya di bawah.",
+            )
+        }
         GroupCard {
             LinkRow("Lokasi", ui.place, onPlace)
             RowDivider()
@@ -167,7 +170,7 @@ private fun fetchedText(auto: AutoState): String {
 
 @Composable
 private fun OutlookRows(outlook: Outlook) {
-    BodyText("Kondisi terburuk jam ${formatClockRange(outlook.from, outlook.until)}, mengikuti jam start dan durasi rencanamu.")
+    BodyText("Kondisi terburuk jam ${formatClockRange(outlook.from, outlook.until)}")
     InfoCard {
         OutlookRow("AQI", "sekitar ${outlook.aqi}")
         OutlookRow("Hujan", outlook.rain.label)
@@ -189,7 +192,7 @@ private fun OutlookRow(label: String, value: String) {
 private fun ManualSection(ui: ConditionsUi, onEdit: ((ConditionsForm) -> ConditionsForm) -> Unit, onSave: () -> Unit) {
     val form = ui.form
     SectionTitle("Isi sendiri")
-    BodyText("Isi angka dari IQAir dan weather.com. App memakai yang tertinggi, dan prakiraan tidak menimpanya hari ini.")
+    BodyText("Yang dipakai angka tertinggi.")
     val error = "Isi angka bulat 0 sampai 999"
     NumberField(
         "AQI dari IQAir", form.iqAir, { text -> onEdit { it.copy(iqAir = text) } },

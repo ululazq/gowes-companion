@@ -4,21 +4,21 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +28,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -39,7 +42,6 @@ import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.R
 import com.ululazq.gowescompanion.data.AutoState
-import com.ululazq.gowescompanion.data.BikeState
 import com.ululazq.gowescompanion.data.DayConditions
 import com.ululazq.gowescompanion.data.FetchStatus
 import com.ululazq.gowescompanion.data.Settings
@@ -48,9 +50,9 @@ import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.CotStatus
 import com.ululazq.gowescompanion.domain.Outlook
 import com.ululazq.gowescompanion.domain.Pacing
-import com.ululazq.gowescompanion.domain.Rain
 import com.ululazq.gowescompanion.domain.Verdict
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.angkaKartu
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,7 +67,6 @@ data class TodayUi(
     val checklist: ChecklistUi,
     val settings: Settings,
     val rideRunning: Boolean,
-    val bike: BikeState,
 ) {
     val prayer = settings.nextPrayer(date.atTime(settings.startTime))
     val cot = settings.cotResult(prayer)
@@ -94,9 +95,8 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
             container.checklist.items,
             container.settings.settings,
             container.rideController.active,
-            container.bike.state,
-        ) { (conditions, auto), items, settings, ride, bike ->
-            TodayUi(day, conditions, auto, ChecklistUi(items, settings.showNotOwned), settings, ride != null, bike)
+        ) { (conditions, auto), items, settings, ride ->
+            TodayUi(day, conditions, auto, ChecklistUi(items, settings.showNotOwned), settings, ride != null)
         }
     }.loadableIn(this)
 
@@ -116,9 +116,6 @@ class TodayNav(
     val fuel: () -> Unit,
     val settings: () -> Unit,
     val ride: () -> Unit,
-    val maintenance: () -> Unit,
-    val routes: () -> Unit,
-    val coach: () -> Unit,
     val start: () -> Unit,
     val pace: () -> Unit,
 )
@@ -159,24 +156,20 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
         }
     }
     AppScaffold(
-        title = ready?.date?.let(::formatLongDate) ?: "Hari ini",
+        title = "Hari ini",
         actions = {
-            IconButton(onClick = nav.settings) {
-                Icon(painterResource(R.drawable.ic_settings), contentDescription = "Pengaturan")
-            }
+            ready?.date?.let { BodyText(formatDay(it), Modifier.padding(end = Jarak.m)) }
         },
         bottomBar = {
             if (ready != null) {
-                Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                    Box(Modifier.fillMaxWidth().padding(Jarak.m), contentAlignment = Alignment.Center) {
-                        PrimaryButton(
-                            if (ready.rideRunning) "Buka ride" else "Mulai Ride",
-                            onClick = pressStart,
-                            modifier = Modifier.widthIn(max = 640.dp),
-                            minHeight = 64.dp,
-                        )
-                    }
+                Box(Modifier.fillMaxWidth().padding(Jarak.m), contentAlignment = Alignment.Center) {
+                    PrimaryButton(
+                        if (ready.rideRunning) "Buka ride" else "Mulai Ride",
+                        onClick = pressStart,
+                        modifier = Modifier.widthIn(max = 640.dp),
+                        minHeight = 64.dp,
+                        style = MaterialTheme.typography.angkaKartu,
+                    )
                 }
             }
         },
@@ -184,36 +177,21 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
         LoadableContent(state, padding) { ui ->
             ScreenColumn(padding) {
                 VerdictBlock(ui.conditions, ui.auto, nav.conditions)
-                if (!system.allGood) SystemWarning(system, nav.settings)
-                GroupCard {
-                    CotRow(ui, nav.cot)
-                    RowDivider()
-                    LinkRow("Jam start", "${formatClock(ui.settings.startTime)}. Bandingkan dengan jam lain untuk hari ini dan besok", nav.start)
-                    ui.targets.lastOrNull()?.let { finish ->
-                        RowDivider()
-                        LinkRow("Target per titik", "${formatKm(finish.km)} km, ${ui.targets.size} titik. Dipakai di ride berikutnya", nav.pace)
-                    }
+                if (!system.allGood) AlertRow(warningText(system), nav.settings)
+                PlanCard(ui, nav)
+                ui.targets.lastOrNull()?.let { finish ->
+                    GroupCard { LinkRow("Target per titik", "${formatKm(finish.km)} km, ${ui.targets.size} titik", nav.pace) }
                 }
-                GroupCard {
-                    LinkRow(
-                        "Checklist",
-                        if (ui.checklist.ready) "Siap berangkat" else "Kurang ${ui.checklist.missing} item wajib",
-                        nav.checklist,
+                Row(horizontalArrangement = Arrangement.spacedBy(Jarak.sm)) {
+                    val list = ui.checklist
+                    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                    Tile(
+                        if (list.ready) R.drawable.ic_check_circle else R.drawable.ic_fact_check,
+                        "Checklist", "${list.requiredDone}", "/ ${list.requiredTotal}", nav.checklist,
+                        tint = if (list.ready) Nada.AMAN.color else quiet,
                     )
-                    RowDivider()
                     val need = ui.settings.plannedMinutes?.let(CarbCalculator::need)
-                    LinkRow(
-                        "Bekal",
-                        if (need == null) "Isi durasi atau jarak dulu"
-                        else "${formatMinutes(need.durationMin)}: ${need.mealCount} item, ${need.minGram}-${need.maxGram} g karbo",
-                        nav.fuel,
-                    )
-                    RowDivider()
-                    LinkRow("Pelatih", "COT untuk tiap jarak dan apa yang perlu dilatih", nav.coach)
-                    RowDivider()
-                    LinkRow("Perawatan sepeda", ui.bike.summary, nav.maintenance, alert = ui.bike.due.isNotEmpty())
-                    RowDivider()
-                    LinkRow("Rute", "Jarak, tanjakan, dan bentuk rute dari file GPX", nav.routes)
+                    Tile(R.drawable.ic_lunch_dining, "Bekal", need?.let { "${it.mealCount}" } ?: "Isi", if (need == null) "durasi" else "item", nav.fuel, quiet)
                 }
             }
         }
@@ -246,92 +224,102 @@ fun TodayScreen(nav: TodayNav, startRequested: Boolean, onStartHandled: () -> Un
     }
 }
 
+/** Satu jawaban: gowes atau tidak. Angka dan alasan lengkapnya di layar AQI. */
 @Composable
 private fun VerdictBlock(conditions: DayConditions?, auto: AutoState, onClick: () -> Unit) {
-    StatusCard(
-        nada = conditions?.verdict?.nada ?: Nada.NETRAL,
-        title = conditions?.verdict?.title ?: "Boleh gowes hari ini?",
-        detail = conditions?.verdict?.detail ?: missingText(auto),
-        icon = conditions?.verdict?.icon ?: R.drawable.ic_directions_bike,
-        onClick = onClick,
-        onClickLabel = "Buka AQI dan cuaca",
-    ) {
-        if (conditions != null) ConditionChips(conditions, auto)
+    val nada = conditions?.verdict?.nada ?: Nada.NETRAL
+    TapCard(onClick, Modifier.fillMaxWidth(), onClickLabel = "Buka AQI dan cuaca") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Jarak.sm)) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Icon(
+                    painterResource(conditions?.verdict?.icon ?: R.drawable.ic_directions_bike), contentDescription = null,
+                    Modifier.padding(Jarak.sm).size(32.dp), tint = nada.color,
+                )
+            }
+            Column {
+                Text(conditions?.verdict?.title ?: "Boleh gowes hari ini?", style = MaterialTheme.typography.headlineMedium, color = nada.textColor)
+                BodyText(conditions?.verdict?.reason ?: missingText(auto))
+            }
+        }
+        if (conditions != null) ConditionStats(conditions, auto)
     }
 }
 
 /** TalkBack membacakannya sebagai satu kalimat, bukan potongan. */
 @Composable
-private fun ConditionChips(conditions: DayConditions, auto: AutoState) {
-    val spoken = "${conditions.summary}. ${sourceText(conditions, auto)}"
+private fun ConditionStats(conditions: DayConditions, auto: AutoState) {
     val outlook = auto.outlook?.takeIf { conditions.isAuto }
-    val chip = conditions.verdict.nada.chipColor
-    FlowRow(
-        Modifier.padding(top = Jarak.xs).clearAndSetSemantics { contentDescription = spoken },
-        horizontalArrangement = Arrangement.spacedBy(Jarak.s),
-        verticalArrangement = Arrangement.spacedBy(Jarak.s),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        DataChip("AQI ${if (conditions.isAuto) "±" else ""}${conditions.aqi}", chip)
-        DataChip(conditions.rain.label, chip)
-        if (outlook == null) {
-            BodyText("Ketuk untuk ubah.")
-        } else {
-            DataChip("${formatClock(outlook.from)}–${formatClock(outlook.until)}", chip)
-            rainWarning(conditions, outlook)?.let { DataChip("Peluang hujan $it%", chip) }
-        }
+    val chance = outlook?.rainChance
+    val spoken = "${conditions.summary}. ${sourceText(outlook)}"
+    StatRow(Modifier.padding(top = Jarak.m).clearAndSetSemantics { contentDescription = spoken }) {
+        Stat("AQI", "${conditions.aqi}", Modifier.weight(1f))
+        Stat("Hujan", chance?.toString() ?: conditions.rain.label, Modifier.weight(1f), unit = chance?.let { "%" })
+        outlook?.feelsLikeMax?.let { Stat("Terasa", "$it", Modifier.weight(1f), unit = "°C") }
     }
 }
 
 private fun missingText(auto: AutoState): String = when {
     !auto.enabled -> "Ketuk untuk isi AQI dan hujan."
-    auto.status == FetchStatus.FAILED -> "AQI dan cuaca belum bisa diambil. Cek internet, atau ketuk untuk isi sendiri."
+    auto.status == FetchStatus.FAILED -> "AQI belum bisa diambil. Ketuk untuk isi sendiri."
     else -> "Mengambil AQI dan cuaca..."
 }
 
-private fun sourceText(conditions: DayConditions, auto: AutoState): String {
-    val outlook = auto.outlook
-    if (!conditions.isAuto || outlook == null) return "Ketuk untuk ubah."
-    val hours = "Prakiraan jam ${formatClockRange(outlook.from, outlook.until)}"
-    return rainWarning(conditions, outlook)?.let { "$hours, tapi peluang hujan $it%." } ?: "$hours."
+private fun sourceText(outlook: Outlook?): String {
+    if (outlook == null) return "Ketuk untuk ubah."
+    val chance = outlook.rainChance?.let { ", peluang hujan $it%" }.orEmpty()
+    return "Prakiraan jam ${formatClockRange(outlook.from, outlook.until)}$chance."
 }
 
-/** "Kering" berarti paling mungkin kering. Kalau peluang hujannya besar, user tetap perlu tahu sebelum berangkat. */
-private fun rainWarning(conditions: DayConditions, outlook: Outlook): Int? =
-    outlook.rainChance?.takeIf { conditions.rain == Rain.KERING && it >= 50 }
+@Composable
+private fun PlanCard(ui: TodayUi, nav: TodayNav) {
+    val s = ui.settings
+    val prayer = ui.prayer
+    val finish = ui.cot?.estimatedFinish ?: s.plannedMinutes?.let { s.startTime.plusMinutes(it.toLong()) }
+    val limit = prayer?.time?.minusMinutes(s.bufferMin.toLong())
+    GroupCard {
+        Row(Modifier.padding(horizontal = Jarak.s, vertical = Jarak.xs), verticalAlignment = Alignment.Bottom) {
+            PlanCell("Start", formatClock(s.startTime), "Bandingkan jam start", nav.start)
+            PlanCell("Finis", finish?.let(::formatClock) ?: "Isi", "Atur durasi ride", nav.cot)
+            PlanCell("Batas sholat", limit?.let(::formatClock) ?: "Isi", "Atur jam sholat", nav.cot)
+        }
+        val status = ui.cot?.status
+        if (prayer != null && status != null && status != CotStatus.AMAN) {
+            val until = "${prayer.label} ${formatClock(prayer.time)}"
+            StatusText(
+                status.nada,
+                when (status) {
+                    CotStatus.MEPET -> "Mepet dengan $until"
+                    CotStatus.TIDAK_MUAT -> "Tidak muat sebelum $until"
+                    else -> "Cek lagi jam sholatnya"
+                },
+                Modifier.padding(start = Jarak.m, end = Jarak.m, bottom = Jarak.m),
+            )
+        }
+    }
+}
 
 @Composable
-private fun CotRow(ui: TodayUi, onClick: () -> Unit) {
-    val prayer = ui.prayer
-    val cot = ui.cot
-    LinkRow(
-        "COT sholat",
-        when {
-            prayer == null -> "Jam sholat belum diisi"
-            cot == null -> "${prayer.label} ${formatClock(prayer.time)}. Isi durasi ride dulu."
-            cot.status == CotStatus.CEK_JAM -> "${prayer.label} ${formatClock(prayer.time)}. Cek lagi jamnya."
-            else -> "${cot.status.label}. ${prayer.label} ${formatClock(prayer.time)}, finis paling lambat ${formatClock(cot.latestFinish)}, perkiraan ${formatClock(cot.estimatedFinish)}"
-        },
-        onClick,
+private fun RowScope.PlanCell(label: String, value: String, action: String, onClick: () -> Unit) {
+    Stat(
+        label, value,
+        Modifier
+            .weight(1f)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClickLabel = action, onClick = onClick)
+            .padding(horizontal = Jarak.s, vertical = Jarak.sm),
     )
 }
 
 @Composable
-private fun SystemWarning(system: SystemStatus, onFix: () -> Unit) {
-    val (title, detail) = when {
-        !system.notifications -> "Notifikasi belum diizinkan" to "Pengingat tidak akan sampai ke band."
-        !system.exactAlarm -> "Alarm tepat waktu belum diizinkan" to "Pengingat bisa telat."
-        else -> "Hemat baterai masih aktif" to "HP bisa mematikan pengingat di tengah ride."
+private fun RowScope.Tile(@DrawableRes icon: Int, label: String, value: String, unit: String, onClick: () -> Unit, tint: Color) {
+    TapCard(onClick, Modifier.weight(1f)) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.padding(bottom = Jarak.s), tint = tint)
+        Stat(label, value, unit = unit)
     }
-    StatusCard(Nada.PERINGATAN, title, detail = detail, titleStyle = MaterialTheme.typography.titleMedium) {
-        OutlinedButton(
-            onFix,
-            Modifier.heightIn(min = 48.dp),
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        ) {
-            Text("Buka pengaturan izin", style = MaterialTheme.typography.labelLarge)
-        }
-    }
+}
+
+private fun warningText(system: SystemStatus): String = when {
+    !system.notifications -> "Izinkan notifikasi supaya band bergetar"
+    !system.exactAlarm -> "Izinkan alarm supaya pengingat tepat waktu"
+    else -> "Matikan hemat baterai supaya pengingat tidak berhenti"
 }

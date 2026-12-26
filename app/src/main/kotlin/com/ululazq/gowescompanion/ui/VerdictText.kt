@@ -24,6 +24,16 @@ val Verdict.detail: String
         Verdict.TUNDA_HUJAN -> "Hujan deras atau petir. Tunggu reda, atau skip hari ini."
     }
 
+/** Alasan dalam beberapa kata untuk Hari Ini. Penjelasan lengkapnya di layar AQI. */
+val Verdict.reason: String
+    get() = when (this) {
+        Verdict.GAS -> "Long ride boleh"
+        Verdict.GAS_HATI_HATI -> "Gerimis, jalan licin"
+        Verdict.EASY_SPIN -> "Maksimal 30 menit santai"
+        Verdict.SKIP_AQI -> "Udara tidak sehat"
+        Verdict.TUNDA_HUJAN -> "Hujan deras atau petir"
+    }
+
 /** "Sekitar" menandai angka prakiraan, bukan angka sensor yang diisi user. */
 val DayConditions.summary: String
     get() = "AQI ${if (isAuto) "sekitar " else ""}$aqi, ${rain.label.lowercase()}"

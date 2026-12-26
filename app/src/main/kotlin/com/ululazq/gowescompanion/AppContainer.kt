@@ -13,6 +13,7 @@ import com.ululazq.gowescompanion.data.OpenMeteo
 import com.ululazq.gowescompanion.data.RideFiles
 import com.ululazq.gowescompanion.data.RouteRepository
 import com.ululazq.gowescompanion.data.SettingsRepository
+import com.ululazq.gowescompanion.ride.BandProbe
 import com.ululazq.gowescompanion.ride.GpsRecorder
 import com.ululazq.gowescompanion.ride.RideAlarm
 import com.ululazq.gowescompanion.ride.RideController
@@ -42,6 +43,7 @@ class AppContainer(context: Context) {
     val rideFiles = RideFiles(context, rides)
     val backups = Backups(context, database, settings)
     val notifier = RideNotifier(context)
+    val bandProbe = BandProbe(context, notifier)
     val gps = GpsRecorder(context, rides, tracks, settings, notifier)
     val rideController =
         RideController(context, rides, settings, conditions, notifier, RideAlarm(context), tracks, gps)

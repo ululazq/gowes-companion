@@ -173,6 +173,9 @@ data class RideTrack(
     val path: String = "",
 )
 
+/** Bentuk jalur satu ride, untuk gambar kecil di Riwayat. */
+data class RidePath(val rideId: Long, val path: String)
+
 /** Penampung jalur selama ride berjalan. Isinya dipindah ke [RideTrack.path] lalu dihapus. */
 @Entity(tableName = "track_points", indices = [Index("rideId")])
 data class TrackPoint(@PrimaryKey(autoGenerate = true) val id: Long = 0, val rideId: Long, val lat: Double, val lon: Double)

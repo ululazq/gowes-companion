@@ -11,6 +11,7 @@ import kotlin.math.ceil
 private val id: Locale = Locale.forLanguageTag("id-ID")
 private val clock = DateTimeFormatter.ofPattern("HH.mm", id)
 private val longDate = DateTimeFormatter.ofPattern("EEEE, d MMMM", id)
+private val dayDate = DateTimeFormatter.ofPattern("EEE, d MMM", id)
 private val shortDate = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", id)
 
 fun formatClock(time: LocalTime): String = clock.format(time)
@@ -20,6 +21,9 @@ fun formatClock(millis: Long): String = clock.format(Instant.ofEpochMilli(millis
 fun formatClockRange(from: Long, until: Long): String = "${formatClock(from)}-${formatClock(until)}"
 
 fun formatLongDate(date: LocalDate): String = longDate.format(date)
+
+/** Contoh: Jum, 9 Jan. */
+fun formatDay(date: LocalDate): String = dayDate.format(date)
 
 fun formatShortDate(date: LocalDate): String = shortDate.format(date)
 
@@ -36,6 +40,12 @@ fun formatMinutes(minutes: Int): String {
 }
 
 fun formatDuration(millis: Long): String = formatMinutes((millis / 60_000L).toInt().coerceAtLeast(0))
+
+/** Contoh: 3j 29m, untuk kolom sempit. */
+fun formatCompactDuration(millis: Long): String {
+    val minutes = (millis / 60_000L).coerceAtLeast(0)
+    return if (minutes < 60) "${minutes}m" else "${minutes / 60}j ${minutes % 60}m"
+}
 
 /** Contoh: 1:05:09. */
 fun formatStopwatch(millis: Long): String {

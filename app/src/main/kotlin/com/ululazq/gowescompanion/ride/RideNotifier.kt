@@ -9,9 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.session.MediaSession
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.ululazq.gowescompanion.MainActivity
 import com.ululazq.gowescompanion.R
@@ -113,6 +116,56 @@ class RideNotifier(private val context: Context) {
     fun showTestDrink() = alert(
         Channel.DRINK, ID_TEST_DRINK, "Tes minum: 3-4 teguk", "Kalau ini muncul di band, pengingat minum sudah sampai.", emptyList(),
     )
+
+    /** Tanpa notifikasi musik, sebagian HP tidak menganggap app ini sedang memutar apa pun. */
+    fun showMusicTest(token: MediaSession.Token) {
+        val notification = Notification.Builder(context, activeId(Channel.SESSION))
+            .setSmallIcon(R.drawable.ic_directions_bike)
+            .setContentTitle("Berikutnya: sudah makan")
+            .setContentText("Sebelumnya: sudah minum")
+            .setStyle(Notification.MediaStyle().setMediaSession(token))
+            .setContentIntent(openApp(null))
+            .setOnlyAlertOnce(true)
+            .build()
+        notify(ID_TEST_MUSIC, notification)
+    }
+
+    fun cancelMusicTest() = manager.cancel(ID_TEST_MUSIC)
+
+    fun showButtonTest() = alert(
+        Channel.EAT, ID_TEST_BUTTON, "Tes tombol", "Tekan salah satu tombolnya di band.",
+        listOf(action("Sudah makan", RideReceiver.ACTION_TEST_ATE), action("Sudah minum", RideReceiver.ACTION_TEST_DRANK)),
+    )
+
+    /** Bentuknya pesan chat, karena balasan cepat di band biasanya hanya ada untuk pesan. */
+    fun showReplyTest() {
+        val input = RemoteInput.Builder(RideReceiver.KEY_REPLY)
+            .setLabel("Balas")
+            .setChoices(arrayOf("Sudah makan", "Sudah minum"))
+            .build()
+        val reply = NotificationCompat.Action.Builder(0, "Balas", RideReceiver.replyIntent(context))
+            .addRemoteInput(input)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
+            .build()
+        val style = NotificationCompat.MessagingStyle(Person.Builder().setName("Kamu").build())
+            .addMessage("Tes balasan: sudah makan?", System.currentTimeMillis(), Person.Builder().setName("Gowes Companion").build())
+        manager.cancel(ID_TEST_REPLY)
+        val notification = base(Channel.EAT, "Tes balasan", "Sudah makan?")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setStyle(style)
+            .setContentIntent(openApp(null))
+            .setAutoCancel(true)
+            .addAction(reply)
+            .build()
+        notify(ID_TEST_REPLY, notification)
+    }
+
+    fun cancelAnswerTests() {
+        manager.cancel(ID_TEST_BUTTON)
+        manager.cancel(ID_TEST_REPLY)
+    }
 
     fun showFinished(ride: Ride, endedAt: Long, gpsKm: Double?) {
         val distance = gpsKm?.let { "${formatKm(it)} km, " }.orEmpty()
@@ -220,5 +273,8 @@ class RideNotifier(private val context: Context) {
         private const val ID_TEST_DRINK = 7
         private const val ID_PACE_POINT = 8
         private const val ID_PACE_COT = 9
+        private const val ID_TEST_MUSIC = 10
+        private const val ID_TEST_BUTTON = 11
+        private const val ID_TEST_REPLY = 12
     }
 }

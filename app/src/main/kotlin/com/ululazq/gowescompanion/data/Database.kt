@@ -144,6 +144,9 @@ interface TrackDao {
     @Query("SELECT * FROM ride_tracks WHERE rideId = :rideId")
     suspend fun get(rideId: Long): RideTrack?
 
+    @Query("SELECT rideId, path FROM ride_tracks WHERE path != ''")
+    fun observePaths(): Flow<List<RidePath>>
+
     @Query("SELECT * FROM ride_tracks")
     suspend fun getAll(): List<RideTrack>
 

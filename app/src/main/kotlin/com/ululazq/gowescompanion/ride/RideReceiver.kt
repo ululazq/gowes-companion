@@ -4,6 +4,9 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import androidx.core.app.RemoteInput
+import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.container
 import kotlinx.coroutines.launch
 
@@ -23,12 +26,23 @@ class RideReceiver : BroadcastReceiver() {
                     ACTION_SNOOZE_DRINK -> controller.snoozeDrink()
                     ACTION_FINISH -> controller.finish(notify = true)
                     ACTION_RESUME -> controller.resume(intent.getLongExtra(EXTRA_RIDE_ID, -1))
+                    ACTION_TEST_ATE -> container.answerTest("Tombol Sudah makan")
+                    ACTION_TEST_DRANK -> container.answerTest("Tombol Sudah minum")
+                    ACTION_TEST_REPLY -> container.answerTest("Balasan: ${replyText(intent)}")
                 }
             } finally {
                 pending.finish()
             }
         }
     }
+
+    private fun AppContainer.answerTest(what: String) {
+        bandProbe.record(what)
+        notifier.cancelAnswerTests()
+    }
+
+    private fun replyText(intent: Intent): CharSequence =
+        RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY) ?: "kosong"
 
     companion object {
         const val ACTION_TICK = "com.ululazq.gowescompanion.TICK"
@@ -38,6 +52,10 @@ class RideReceiver : BroadcastReceiver() {
         const val ACTION_SNOOZE_DRINK = "com.ululazq.gowescompanion.SNOOZE_DRINK"
         const val ACTION_FINISH = "com.ululazq.gowescompanion.FINISH"
         const val ACTION_RESUME = "com.ululazq.gowescompanion.RESUME"
+        const val ACTION_TEST_ATE = "com.ululazq.gowescompanion.TEST_ATE"
+        const val ACTION_TEST_DRANK = "com.ululazq.gowescompanion.TEST_DRANK"
+        const val ACTION_TEST_REPLY = "com.ululazq.gowescompanion.TEST_REPLY"
+        const val KEY_REPLY = "reply"
         private const val EXTRA_RIDE_ID = "ride_id"
 
         fun pendingIntent(context: Context, action: String, rideId: Long? = null): PendingIntent {
@@ -49,6 +67,13 @@ class RideReceiver : BroadcastReceiver() {
                 intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+        }
+
+        /** Harus bisa diubah, karena sistem menempelkan isi balasannya ke intent ini. */
+        fun replyIntent(context: Context): PendingIntent {
+            val intent = Intent(context, RideReceiver::class.java).setAction(ACTION_TEST_REPLY)
+            val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+            return PendingIntent.getBroadcast(context, 0, intent, mutable or PendingIntent.FLAG_UPDATE_CURRENT)
         }
     }
 }

@@ -55,15 +55,15 @@ private val steps = listOf(
 )
 
 @Composable
-fun BandHelpScreen(onBack: () -> Unit) {
+fun BandHelpScreen(onBack: () -> Unit, onReplyTest: () -> Unit) {
     val viewModel = appViewModel { BandHelpViewModel(it.settings, it.notifier) }
     val test by viewModel.test.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val canNotify = rememberSystemStatus().notifications
 
-    AppScaffold("Notifikasi ke band", onBack = onBack) { padding ->
+    AppScaffold("Huawei Band", onBack = onBack) { padding ->
         ScreenColumn(padding) {
-            BodyText("App ini tidak terhubung langsung ke band. Huawei Health yang meneruskan notifikasi HP ke band.")
+            SectionTitle("Nyalakan notifikasi di band")
             InfoCard {
                 steps.forEachIndexed { index, step ->
                     Text("${index + 1}. $step", Modifier.padding(vertical = Jarak.xs), style = MaterialTheme.typography.bodyLarge)
@@ -71,7 +71,7 @@ fun BandHelpScreen(onBack: () -> Unit) {
             }
             BodyText("Kalau Gowes Companion belum ada di daftar, kirim tes sekali dulu lalu buka lagi daftarnya.")
 
-            SectionTitle("Tes sebelum ride beneran")
+            SectionTitle("Tes pengingat")
             if (canNotify) {
                 PrimaryButton("Tes notifikasi ke band", viewModel::runTest, enabled = test != BandTest.MENUNGGU)
                 Text(
@@ -90,10 +90,13 @@ fun BandHelpScreen(onBack: () -> Unit) {
                 )
                 PrimaryButton("Buka izin notifikasi", context::openNotificationSettings)
             }
-            BodyText(
-                "Di HP, makan bergetar tiga kali panjang dan minum dua kali pendek. Band bisa memakai pola getarnya sendiri, " +
-                    "jadi lihat teksnya untuk membedakan makan dan minum.",
-            )
+            GroupCard { LinkRow("Tes jawab dari band", "Coba jawab makan dan minum tanpa memegang HP", onReplyTest) }
+            MoreInfo("Kenapa getarnya bisa sama") {
+                BodyText(
+                    "Huawei Health yang meneruskan notifikasi HP ke band. Di HP, makan bergetar tiga kali panjang dan minum dua kali " +
+                        "pendek, tapi band bisa memakai polanya sendiri. Lihat teksnya untuk membedakan.",
+                )
+            }
         }
     }
 }
