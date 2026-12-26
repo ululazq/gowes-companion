@@ -274,7 +274,7 @@ private fun DayPlan(index: Int, day: PlanDay, count: Int) {
         if (index == count - 1) PlanRow(day.end, "Sampai", listOfNotNull("Km ${day.toKm.roundToInt()}", day.town).joinToString(", "))
         else PlanRow(day.end, "Menginap", day.lodging())
     }
-    BodyText("Bekal ${if (count == 1) "ride ini" else "hari ini"}: ${day.carbs.minGram} sampai ${day.carbs.maxGram} g karbo dan ${liters(day.waterMinL)} sampai ${liters(day.waterMaxL)} liter air.")
+    BodyText("Bekal ${if (count == 1) "ride ini" else "hari ini"}: ${range("${day.carbs.minGram}", "${day.carbs.maxGram}")} g karbo dan ${range(liters(day.waterMinL), liters(day.waterMaxL))} liter air.")
     day.dry?.let {
         StatusText(
             Nada.PERINGATAN,
@@ -315,6 +315,8 @@ private fun PlanDay.lodging(): String {
     return sleep?.let { "${it.spot.name}, $where. Pastikan dulu ada kamar." }
         ?: "${where.replaceFirstChar(Char::uppercase)}. Tidak ada penginapan yang tercatat di sekitar sini, jadi cari dulu sebelum berangkat."
 }
+
+private fun range(from: String, to: String) = if (from == to) from else "$from sampai $to"
 
 private fun liters(value: Double) = formatKm((value * 2).roundToInt().coerceAtLeast(1) / 2.0)
 
