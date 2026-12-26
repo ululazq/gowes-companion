@@ -279,7 +279,7 @@ elif PART == "ride":
     sh("settings put system font_scale 1.5"); time.sleep(3); shot("17-ride-huruf-besar"); sh("settings put system font_scale 1.0"); time.sleep(2)
     forward(258); check("peringatan COT 30 menit sebelum batas", wait_notif("cot", "Mendekati COT sholat")); print(sh("date"), notifs())
     sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2)
-    tap("Selesai"); shot("18-konfirmasi"); 
+    time.sleep(9); tap("Selesai"); time.sleep(1); shot("18-konfirmasi"); 
     n = [n for n in nodes() if n.get("text") == "Selesai ride"]
     x, y = center(n[-1]); sh(f"input tap {x} {y}"); time.sleep(3)
     shot("19-ringkasan"); see("Makan 2 kali, minum 0 kali"); see("Pengingat diabaikan")
@@ -306,7 +306,7 @@ elif PART == "data":
     top(); tap("Ekspor 3 ride", scroll=True); time.sleep(3); shot("35-simpan-csv"); tap("Save"); time.sleep(3); see("3 ride tersimpan ke file CSV"); shot("36-selesai-ekspor")
     csv = sh("cat /sdcard/Download/gowes-companion-2026-01-09.csv"); print(csv)
     check("isi CSV benar", "2026-01-04T05:30:00+07:00" in csv and "95.5" in csv and '"Sentul, pagi"' in csv and len(csv.strip().splitlines()) == 4)
-    back(); see("dari Strava"); see("Sentul, pagi", "nama ride dari Strava", exact=True); see("Selasa 60,25 km, Kamis 74,25 km", "batang mingguan sesuai harinya"); see("134,5 km", "total minggu ini", exact=True); shot("37-riwayat-strava"); last_button("95,5 km"); see("Diimpor dari Strava"); see("812", "tanjakan Strava masuk ke kolom log", scroll=True); shot("38-detail-strava"); back()
+    back(); see("dari Strava"); see("Sentul, pagi", "nama ride dari Strava", exact=True); see("Selasa 60,25 km, Kamis 74,25 km", "batang mingguan sesuai harinya"); see("134,5 km", "total minggu ini", exact=True); shot("37-riwayat-strava"); tap("Sentul, pagi", scroll=True); see("Diimpor dari Strava"); see("812", "tanjakan Strava masuk ke kolom log", scroll=True); shot("38-detail-strava"); back()
 
     ke("Hari Ini"); see("Ada perawatan yang sudah waktunya", "tanda di tab Lainnya"); shot("39-tanda-perawatan"); ke("Lainnya"); see("Lumasi rantai: sudah waktunya", "perawatan yang lewat muncul di Lainnya"); shot("40-hari-ini-perawatan")
     buka("Perawatan sepeda"); see("230 km"); see("Lewat 30 km"); shot("41-perawatan"); tap("Sudah dikerjakan"); shot("42-tanya-kerjakan"); tap("Catat hari ini"); time.sleep(1); see("Sisa 200 km", "hitungan mulai lagi dari nol"); see("Terakhir Jum, 9 Jan 2026")
@@ -349,7 +349,7 @@ elif PART == "pelatih":
     d = [n for n in nodes() if re.search(r"31 Januari 2026", n.get("content-desc", "") + n.get("text", ""))]; check("tanggal 31 Januari ada di pemilih", bool(d))
     if d: x, y = center(d[0]); sh(f"input tap {x} {y}"); time.sleep(1)
     tap("Simpan tanggal"); see("Sab, 31 Jan 2026", scroll=True); see("bisa sampai ride 80 km, sekitar 80 persen", scroll=True); see("Ride terpanjang 80 km", scroll=True); see("Seminggu sebelum event, paling jauh 40 km", scroll=True); see("Mulai Sen, 19 Jan 2026", scroll=True); shot("a6-rencana")
-    see("Cara hitungnya", scroll=True); see("bukan saran medis", scroll=True); shot("a7-bawah"); top()
+    see("bukan saran medis", scroll=True); tap("Cara hitungnya", scroll=True); see("Tiap 100 m tanjakan", scroll=True); shot("a7-bawah"); top()
     fill(1, "1000"); hide_keyboard(); see("6 jam 53 menit", "tanjakan 1000 m menambah waktu", scroll=True); top(); fill(1, ""); hide_keyboard(); fill(2, "5"); hide_keyboard()
     see("COT panitia 5 jam. Butuh rata-rata 20 km/jam", scroll=True); see("Tidak muat", exact=True); see("lewat 13 menit dari batas"); shot("a8-panitia")
     restart(); buka("Pelatih"); time.sleep(1); e = [n.get("text") for n in nodes() if n.get("class") == "android.widget.EditText"]; print(e); check("target tersimpan setelah app ditutup", e[:1] == ["100"] and "5" in e)
@@ -556,20 +556,14 @@ elif PART == "band":
     for k, t in (("next", "Tombol lagu berikutnya"), ("previous", "Tombol lagu sebelumnya"), ("pause", "Tombol jeda")): kirim(k); see(t, f"tombol musik {k} sampai ke app", scroll=True)
     shot("h3-diterima"); check("notifikasi musik tampil", any("Berikutnya: sudah makan" in t for _, t in notifs()), str(notifs()))
     top(); tap("Berhenti"); time.sleep(1); check("berhenti: sesi musik dan notifikasinya hilang", "tes-band" not in sh("dumpsys media_session") and not any("Berikutnya" in t for _, t in notifs()))
-    tap("Kirim", scroll=True); time.sleep(13); got = notifs(); print(got); check("dua notifikasi tes terkirim", any("Tes tombol" in t for _, t in got) and any("Tes balasan" in t for _, t in got))
+    tap("Kirim", scroll=True); time.sleep(13); got = notifs(); print(got); check("dua notifikasi tes terkirim", any("Tes tombol" in t for _, t in got) and any(t == "Gowes Companion" for _, t in got))
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("h4-notifikasi")
-    def tekan(t, judul):
-        n = find(t, tries=2)
-        if n is None:
-            j = find(judul, exact=False, tries=2); ys = center(j)[1] if j is not None else 0
-            for e in sorted((n for n in nodes() if "Expand" in n.get("content-desc", "")), key=lambda n: abs(center(n)[1] - ys))[:1]: x, y = center(e); sh(f"input tap {x} {y}"); time.sleep(1.5)
-        tap(t)
-    tekan("Sudah makan", "Tes tombol") if find("Balas", tries=1) is None else None
-    shot("h5-notifikasi"); print([(n.get("text"), n.get("bounds")) for n in nodes() if n.get("text")])
-    if not any("Tes tombol" in t for _, t in notifs()): pass
-    else: tekan("Sudah makan", "Tes tombol")
-    time.sleep(1); tekan("Balas", "Tes balasan"); time.sleep(1); sh("input text siap"); time.sleep(1); shot("h6-balas"); tap("Send"); time.sleep(2); sh("cmd statusbar collapse"); time.sleep(1)
-    see("Tombol Sudah m", "tombol notifikasi sampai ke app", scroll=True); see("Balasan: ", "balasan sampai ke app", scroll=True); shot("h7-hasil"); check("notifikasi yang dijawab hilang", not any("Tes " in t for _, t in notifs()), str(notifs()))
+    tap("Sudah minum"); time.sleep(2); shot("h5-setelah-balas"); check("balasan cepat menutup notifikasinya", not any(t == "Gowes Companion" for _, t in notifs()), str(notifs()))
+    j = find("Tes tombol", tries=2); ys = center(j)[1] if j is not None else 0
+    if find("Sudah makan", tries=1) is None:
+        for e in sorted((n for n in nodes() if "Expand" in n.get("content-desc", "")), key=lambda n: abs(center(n)[1] - ys))[:1]: x, y = center(e); sh(f"input tap {x} {y}"); time.sleep(1.5)
+    shot("h6-tombol"); tap("Sudah makan"); time.sleep(2); sh("cmd statusbar collapse"); time.sleep(1)
+    see("Tombol Sudah makan", "tombol notifikasi sampai ke app", scroll=True); see("Balasan: Sudah minum", "balasan sampai ke app", scroll=True); shot("h7-hasil"); check("notifikasi yang dijawab hilang", not any("Tes " in t for _, t in notifs()), str(notifs()))
     ke("Hari Ini"); see("Mulai Ride", "tes tidak memulai atau mengubah ride")
 elif PART == "tampilan5":
     grant(); restart(); time.sleep(3); sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION"); push("sentul.gpx", gpx()); ke("Rute"); tap("Impor file GPX"); pick("sentul.gpx"); tap("Hitung COT rute ini", scroll=True); time.sleep(1); back(); restart()
