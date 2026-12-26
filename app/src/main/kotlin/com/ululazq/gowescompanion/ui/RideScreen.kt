@@ -222,12 +222,14 @@ private fun EatRing(eat: ReminderTimer, now: Long, modifier: Modifier = Modifier
     val track = MaterialTheme.colorScheme.surfaceVariant
     val line = if (pending) Nada.PERINGATAN.color else MaterialTheme.colorScheme.onSurface
     val window = windowSize()
-    val size = minOf(window.height * 0.42f, window.width * 0.76f).coerceIn(180.dp, 296.dp)
+    // Saat HP dimiringkan, cincinnya harus tetap utuh di atas tombol
+    val short = window.height < 600.dp
+    val size = if (short) 124.dp else minOf(window.height * 0.42f, window.width * 0.76f).coerceIn(180.dp, 296.dp)
     Box(
         modifier
             .size(size)
             .drawBehind {
-                val stroke = 14.dp.toPx()
+                val stroke = (if (short) 8.dp else 14.dp).toPx()
                 val area = Size(this.size.width - stroke, this.size.height - stroke)
                 val corner = Offset(stroke / 2, stroke / 2)
                 drawArc(track, 0f, 360f, useCenter = false, corner, area, style = Stroke(stroke))
@@ -238,11 +240,11 @@ private fun EatRing(eat: ReminderTimer, now: Long, modifier: Modifier = Modifier
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (pending) {
-                Icon(painterResource(R.drawable.ic_lunch_dining), contentDescription = null, tint = line)
+                if (!short) Icon(painterResource(R.drawable.ic_lunch_dining), contentDescription = null, tint = line)
                 RingText("Makan sekarang", type.titleLarge, line)
                 val food = RideEngine.eatMessages[eat.turn % RideEngine.eatMessages.size].substringAfter(": ")
                 RingText(food.replaceFirstChar(Char::uppercase), type.headlineMedium, maxLines = 3)
-                RingText("Berikutnya ${formatCountdown(left)}", type.titleMedium, muted)
+                if (!short) RingText("Berikutnya ${formatCountdown(left)}", type.titleMedium, muted)
             } else {
                 RingText("Makan lagi", type.titleMedium, muted)
                 RingText(formatCountdown(left), type.displayLarge)

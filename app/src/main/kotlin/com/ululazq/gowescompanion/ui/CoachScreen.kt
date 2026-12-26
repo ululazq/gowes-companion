@@ -258,9 +258,11 @@ private fun Ladder(times: List<RideTime>) {
 
 @Composable
 private fun Method() {
-    SectionTitle("Cara hitungnya")
-    BodyText("Semua dihitung di HP dari log ride, tanpa internet dan tanpa AI. Tiap 100 m tanjakan dianggap 3 km datar. COT adalah perkiraan ditambah cadangan 10 persen, atau 20 persen kalau datanya kurang.")
-    BodyText("Batas naik 10 persen berasal dari studi pada pelari, belum dari pesepeda. Rata-rata HR satu ride juga hanya gambaran kasar. Ini bukan saran medis: kalau dada nyeri, pusing, atau sesak, berhenti dan cari bantuan.")
+    BodyText("Ini bukan saran medis. Kalau dada nyeri, pusing, atau sesak, berhenti dan cari bantuan.")
+    MoreInfo("Cara hitungnya") {
+        BodyText("Semua dihitung di HP dari log ride, tanpa internet dan tanpa AI. Tiap 100 m tanjakan dianggap 3 km datar. COT adalah perkiraan ditambah cadangan 10 persen, atau 20 persen kalau datanya kurang.")
+        BodyText("Batas naik 10 persen berasal dari studi pada pelari, belum dari pesepeda. Rata-rata HR satu ride juga hanya gambaran kasar.")
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

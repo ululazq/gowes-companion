@@ -56,7 +56,7 @@ fun withUnit(value: String, unit: String?): AnnotatedString = buildAnnotatedStri
     if (unit != null) withStyle(GayaSatuan) { append(" $unit") }
 }
 
-/** Label kecil di atas angka besar. Angkanya mengecil sendiri kalau kolomnya sempit. */
+/** Label kecil di atas angka besar. Keduanya mengecil sendiri kalau kolomnya sempit, supaya tidak patah di tengah kata. */
 @Composable
 fun Stat(
     label: String,
@@ -67,7 +67,14 @@ fun Stat(
     color: Color = Color.Unspecified,
 ) {
     Column(modifier) {
-        BodyText(label)
+        val small = MaterialTheme.typography.bodyMedium
+        Text(
+            label,
+            style = small,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = small.fontSize),
+        )
         StatValue(value, unit, style, color)
     }
 }
@@ -81,7 +88,7 @@ fun StatValue(value: String, unit: String?, style: TextStyle, color: Color = Col
     autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize),
 )
 
-/** Kolom sama lebar. Rata bawah, supaya angkanya tetap sejajar kalau ada label yang turun ke baris kedua. */
+/** Kolom sama lebar, angkanya sejajar di garis bawah. */
 @Composable
 fun StatRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
