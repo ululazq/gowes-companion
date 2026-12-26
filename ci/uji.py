@@ -264,7 +264,7 @@ print(adb("install", "lama/app-debug.apk" if PART in ("migrasi", "pembaruan", "n
 adb("logcat", "-c")
 sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
 if PART in ("luring", "luring2"):
-    os.makedirs("berkas", exist_ok=True); grant(); izin_lokasi(); push("belok.gpx", belok_gpx()); restart()
+    os.makedirs("berkas", exist_ok=True); grant(); izin_lokasi(); push("belok.gpx", belok_gpx()); internet(True); restart()
     UKURAN = {"jawa": 250362352, "sumatera": 186519168, "kalimantan": 112447795, "sulawesi": 82639692, "nusa-tenggara": 71685121, "maluku": 34188185, "papua": 52278247}
     def isi_peta(): return {l.split()[-1]: int(l.split()[4]) for l in sh(f"ls -l /data/data/{PKG}/files/peta").splitlines() if l.startswith("-")}
     def lengkap(): return {k.split(".")[0]: v for k, v in isi_peta().items() if k.endswith(".pmtiles")}
@@ -673,6 +673,7 @@ elif PART == "tujuan":
     ke("Rute"); shot("hb-daftar-rute"); tap("Buat rute ke tujuan"); time.sleep(5); fill(0, "Bandung"); sh("input keyevent 66"); time.sleep(3); see("Tidak bisa mencari. Cek internet"); shot("hc-offline"); tap("Tutup"); sh(f"input tap {W//2} {H*45//100}"); time.sleep(2); see("Titik di peta", "tujuan dari ketukan di peta"); shot("hd-ketuk")
     tap("Dari posisi HP", exact=False); time.sleep(1); shot("he-pilihan"); tap("Titik di peta") if False else last_button("Titik di peta"); see("Ketuk titik berangkatnya di peta", scroll=True); shot("hf-berangkat"); sh(f"input tap {W//3} {H*30//100}"); time.sleep(1); tap("Buat rute", scroll=True); n = find("Total tanjakan", tries=40); check("rute kedua dihitung tanpa internet", n is not None); shot("hg-rute-2"); print(rute_tersimpan()[:2])
 elif PART == "luring":
+    ke("Rute"); internet(False); tap("Buat rute ke tujuan"); check("tanpa internet dan tanpa unduhan: diberi tahu", tunggu("Peta tidak bisa dimuat", 25)); shot("k0-tanpa-peta"); internet(True); ke("Rute")
     buka("Peta offline"); time.sleep(1); shot("l00-awal"); n = find("Unduh semua", exact=False); print(n is not None and n.get("text")); check("ada tombol unduh semua dan ukurannya", n is not None and "GB" in n.get("text"))
     tombol("Maluku", "Unduh"); shot("l01-maluku"); check("satu daerah selesai diunduh", tunggu("Ada di HP", 90)); shot("l02-maluku-selesai"); print(isi_peta()); check("ukuran file Maluku pas", lengkap().get("maluku") == UKURAN["maluku"], str(isi_peta()))
     top(); tap("Unduh sisanya", exact=False); time.sleep(1); shot("l03-tanya"); tap("Unduh"); time.sleep(3); shot("l04-mengunduh"); print(teks()[:300], notifs()); check("ada notifikasi unduhan", any(c == "unduhan" for c, _ in notifs()), str(notifs()))
