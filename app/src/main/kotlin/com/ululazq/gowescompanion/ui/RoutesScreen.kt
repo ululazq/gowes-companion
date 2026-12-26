@@ -98,8 +98,8 @@ fun RoutesScreen(onOpen: (Long) -> Unit, onPlan: () -> Unit) {
             ScreenColumn(padding) {
                 (importState as? RouteImport.Failed)?.let { ErrorText(it.message) }
                 if (reading) BodyText("Membaca file...")
-                if (routes.isEmpty()) BodyText("Belum ada rute. Pilih tujuan di peta, atau ambil file GPX dari Strava, Komoot, atau Garmin Connect.")
-                PrimaryButton("Buat rute ke tujuan", onPlan)
+                if (routes.isEmpty()) BodyText("Belum ada rute. Buat dari peta, atau ambil file GPX dari Strava, Komoot, atau Garmin Connect.")
+                PrimaryButton("Buat rute baru", onPlan)
                 if (routes.isEmpty()) SecondaryButton("Impor file GPX", pick, enabled = !reading)
                 routes.forEach { route ->
                     JourneyCard(route.name, route.points, { onOpen(route.id) }) {
@@ -236,10 +236,10 @@ private fun FollowRoute(route: SavedRoute, chosen: Boolean, onFollow: () -> Unit
     }
     MoreInfo("Ada $turns petunjuk belok") {
         BodyText(
-            if (route.destLat == null) {
-                "Belokannya ditebak dari bentuk jalur GPX, jadi bisa kurang pas di jalan berkelok dan simpang yang rapat."
-            } else {
-                "Belokannya dari data jalan OpenStreetMap. Kalau kamu keluar rute, app menghitung rute baru sendiri."
+            when {
+                route.rejoin -> "Belokannya dari data jalan OpenStreetMap. Kalau kamu keluar rute, app mencari jalan kembali ke rute ini."
+                route.destLat != null -> "Belokannya dari data jalan OpenStreetMap. Kalau kamu keluar rute, app menghitung rute baru sendiri."
+                else -> "Belokannya ditebak dari bentuk jalur GPX, jadi bisa kurang pas di jalan berkelok dan simpang yang rapat."
             },
         )
         BodyText("Tetap ikuti rambu. App tidak tahu jalan yang sedang ditutup atau berubah arah.")

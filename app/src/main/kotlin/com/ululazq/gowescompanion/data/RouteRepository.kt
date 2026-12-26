@@ -27,10 +27,10 @@ class RouteRepository(private val context: Context, private val dao: RouteDao) {
         dao.insert(routeOf(gpx.name ?: fileName(uri) ?: "Rute tanpa nama", gpx.points, GuideBuilder.fromTrack(gpx.points)))
     }
 
-    /** Menyimpan rute hasil hitungan app sendiri. */
-    suspend fun save(name: String, path: RoutedPath, destination: GeoPoint, quiet: Boolean): Long = withContext(Dispatchers.Default) {
+    /** Menyimpan rute hasil hitungan app sendiri. [destination] null untuk rute memutar atau yang lewat beberapa titik. */
+    suspend fun save(name: String, path: RoutedPath, destination: GeoPoint?, quiet: Boolean): Long = withContext(Dispatchers.Default) {
         val route = routeOf(name, path.points, GuideBuilder.fromRouter(path.points, path.turns))
-        dao.insert(route.copy(destLat = destination.lat, destLon = destination.lon, quiet = quiet))
+        dao.insert(route.copy(destLat = destination?.lat, destLon = destination?.lon, quiet = quiet, rejoin = destination == null))
     }
 
     private fun routeOf(name: String, points: List<GeoPoint>, guide: GuideLine): SavedRoute {

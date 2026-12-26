@@ -198,9 +198,9 @@ data class Guide(
 ) {
     val destination: GeoPoint? get() = if (destLat == null || destLon == null) null else GeoPoint(destLat, destLon)
 
-    fun toRoute() = GuideRoute(
-        RouteMath.decode(line), GuideLine.decodeTurns(turns), profile.split(',').mapNotNull { it.toIntOrNull() }, distanceKm,
-    )
+    val climbs: List<Int> get() = profile.split(',').mapNotNull { it.toIntOrNull() }
+
+    fun toRoute() = GuideRoute(RouteMath.decode(line), GuideLine.decodeTurns(turns), climbs, distanceKm)
 
     companion object {
         fun of(rideId: Long, route: SavedRoute) = Guide(

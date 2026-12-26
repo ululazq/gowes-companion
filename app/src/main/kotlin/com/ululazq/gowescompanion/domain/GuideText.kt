@@ -61,5 +61,7 @@ object GuideText {
         GuideEvent.Arrived -> "Sampai tujuan"
     }
 
+    fun spokenWayBack(m: Double): String = "Jalan kembali ke rute, ${spokenDistance(m)}"
+
     fun spokenNewRoute(m: Double): String = "Rute baru, ${spokenDistance(m)} ke tujuan"
 }

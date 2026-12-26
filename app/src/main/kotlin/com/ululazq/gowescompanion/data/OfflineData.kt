@@ -99,8 +99,9 @@ class OfflineData(private val context: Context, private val scope: CoroutineScop
         )
     }
 
-    suspend fun missing(from: GeoPoint, to: GeoPoint): Set<String> = withContext(Dispatchers.IO) {
-        RoadTiles.between(from, to).filterTo(linkedSetOf()) { !roadFile(it).exists() && !seaMark(it).exists() }
+    /** Kotak data jalan yang dilewati [points] berurutan dan belum ada di HP. */
+    suspend fun missing(points: List<GeoPoint>): Set<String> = withContext(Dispatchers.IO) {
+        points.zipWithNext(RoadTiles::between).flatten().filterTo(linkedSetOf()) { !roadFile(it).exists() && !seaMark(it).exists() }
     }
 
     /** Ukuran unduhan dalam byte. */

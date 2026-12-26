@@ -185,12 +185,8 @@ fun GowesNav(openRideId: Long?, onRideOpened: () -> Unit, startRequested: Boolea
             composable(Route.DESTINATION) {
                 DestinationScreen(
                     onBack = nav::back,
-                    onRoute = { id ->
-                        nav.navigate(Route.route(id)) {
-                            popUpTo(Route.DESTINATION) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
+                    // Kembali dari hasilnya membuka pilihan tadi, supaya bisa dibuat ulang dengan jarak atau arah lain
+                    onRoute = { nav.open(Route.route(it)) },
                 )
             }
             composable(Route.OFFLINE) { OfflineScreen(onBack = nav::back) }
