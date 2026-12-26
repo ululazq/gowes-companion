@@ -37,6 +37,7 @@ class MoreNav(
     val maintenance: () -> Unit,
     val zones: () -> Unit,
     val band: () -> Unit,
+    val offline: () -> Unit,
     val data: () -> Unit,
     val settings: () -> Unit,
 )
@@ -57,6 +58,8 @@ fun MoreScreen(nav: MoreNav) {
                 }
                 GroupCard {
                     MenuRow(R.drawable.ic_watch, "Huawei Band", nav.band)
+                    RowDivider()
+                    MenuRow(R.drawable.ic_map, "Peta offline", nav.offline)
                     RowDivider()
                     MenuRow(R.drawable.ic_save, "Cadangan", nav.data)
                     RowDivider()

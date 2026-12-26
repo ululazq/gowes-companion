@@ -1,6 +1,5 @@
 package com.ululazq.gowescompanion.ui
 
-import android.net.ConnectivityManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -39,7 +37,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ululazq.gowescompanion.AppContainer
-import com.ululazq.gowescompanion.data.RoadDownload
+import com.ululazq.gowescompanion.data.Download
 import com.ululazq.gowescompanion.data.RouteResult
 import com.ululazq.gowescompanion.domain.FoundSpot
 import com.ululazq.gowescompanion.domain.GeoPoint
@@ -47,12 +45,13 @@ import com.ululazq.gowescompanion.domain.RouteMath
 import com.ululazq.gowescompanion.ui.theme.Jarak
 import com.ululazq.gowescompanion.ui.theme.KontrolNetral
 import java.io.IOException
-import kotlin.math.ceil
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONException
@@ -95,20 +94,22 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
     val plan = _plan.asStateFlow()
     private val _search = MutableStateFlow<SpotSearchState>(SpotSearchState.Idle)
     val search = _search.asStateFlow()
-    val download = container.roads.download
+    val download = container.offline.download
+    val offlineMap = container.offline.map.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val camera = container.settings.settings.map { MapCamera(it.place.latitude, it.place.longitude, 11.0) }.loadableIn(this)
     private var working: Job? = null
     private var searching: Job? = null
 
     init {
+        viewModelScope.launch { container.offline.refresh() }
         viewModelScope.launch {
-            container.roads.download.collect { state ->
+            container.offline.download.collect { state ->
                 val step = _plan.value.step
                 if (step !is PlanStep.Downloading) return@collect
                 when (state) {
-                    RoadDownload.Idle -> build()
-                    is RoadDownload.Running -> Unit
-                    is RoadDownload.Failed -> _plan.update { it.copy(step = PlanStep.Failed(failureText(state.reason))) }
+                    Download.Idle -> build()
+                    is Download.Running -> Unit
+                    is Download.Failed -> _plan.update { it.copy(step = PlanStep.Failed(failureText(state.reason))) }
                 }
             }
         }
@@ -169,7 +170,7 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
             var result = container.router.route(from, destination, asked.quiet)
             if (result is RouteResult.NeedsData) {
                 val bytes = try {
-                    container.roads.sizeOf(result.tiles)
+                    container.offline.sizeOf(result.tiles)
                 } catch (_: IOException) {
                     return@launch step(PlanStep.Failed("Data jalan daerah ini belum ada di HP, dan mengunduhnya butuh internet."))
                 }
@@ -194,7 +195,11 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
     private fun step(step: PlanStep) = _plan.update { it.copy(step = step) }
 
     fun download(tiles: Set<String>) {
-        container.roads.download(tiles)
+        if (container.offline.download.value is Download.Running) {
+            step(PlanStep.Failed("Unduhan peta offline masih jalan. Tunggu selesai, lalu coba lagi."))
+            return
+        }
+        container.offline.downloadRoads(tiles)
         step(PlanStep.Downloading(tiles))
     }
 
@@ -202,7 +207,7 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
         working?.cancel()
         if (_plan.value.step is PlanStep.Downloading) {
             step(PlanStep.Idle)
-            container.roads.cancel()
+            container.offline.cancel()
         }
         step(PlanStep.Idle)
     }
@@ -210,19 +215,13 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
     fun opened() = step(PlanStep.Idle)
 }
 
-fun failureText(reason: RoadDownload.Reason): String = when (reason) {
-    RoadDownload.Reason.OFFLINE -> "Unduhan terputus. Cek internet, lalu coba lagi. Yang sudah terunduh tidak diulang."
-    RoadDownload.Reason.NO_SPACE -> "Penyimpanan HP tidak cukup. Kosongkan sedikit, lalu coba lagi."
-}
-
-fun formatMegabytes(bytes: Long): String = "${ceil(bytes / 1e6).toInt()} MB"
-
 @Composable
 fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
     val viewModel = appViewModel { DestinationViewModel(it) }
     val camera by viewModel.camera.collectAsStateWithLifecycle()
     val plan by viewModel.plan.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
+    val offlineMap by viewModel.offlineMap.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     // Diukur dari layar, bukan dari sisa ruang, karena keyboard membuat sisa ruangnya ikut lebih lebar dari tinggi
     val sideways = windowSize().let { it.width > it.height }
@@ -239,7 +238,7 @@ fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
                 val panelMax = maxHeight * 0.6f
                 val map: @Composable (Modifier) -> Unit = { modifier ->
                     Box(modifier) {
-                        StreetMap(place, plan.start, plan.destination, plan.focus, viewModel::tapMap, Modifier.fillMaxSize())
+                        StreetMap(place, offlineMap, plan.start, plan.destination, plan.focus, viewModel::tapMap, Modifier.fillMaxSize())
                         if (search != SpotSearchState.Idle) SpotResults(search, viewModel::choose)
                     }
                 }
@@ -357,14 +356,13 @@ private fun StepContent(plan: TripPlan, viewModel: DestinationViewModel) {
         PlanStep.Locating -> Waiting("Mencari posisi HP. Lebih cepat di tempat terbuka.", viewModel::cancel)
         PlanStep.Calculating -> Waiting("Menghitung rute...", viewModel::cancel)
         is PlanStep.NeedsData -> {
-            val metered = context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
             BodyText(
                 "Data jalan daerah ini belum ada di HP. Cukup diunduh sekali, setelah itu rute dihitung tanpa internet." +
-                    if (metered) " Sekarang kamu memakai kuota data." else "",
+                    if (context.usesMobileData()) " Sekarang kamu memakai kuota data." else "",
             )
-            PrimaryButton("Unduh ${formatMegabytes(step.bytes)}", { viewModel.download(step.tiles) })
+            PrimaryButton("Unduh ${formatSize(step.bytes / 1e6)}", { viewModel.download(step.tiles) })
         }
-        is PlanStep.Downloading -> DownloadProgress(viewModel)
+        is PlanStep.Downloading -> RoadProgress(viewModel)
         is PlanStep.Failed -> {
             ErrorText(step.message)
             if (step.locationOff) SecondaryButton("Nyalakan lokasi HP", context::openLocationSettings)
@@ -374,27 +372,10 @@ private fun StepContent(plan: TripPlan, viewModel: DestinationViewModel) {
 }
 
 @Composable
-private fun DownloadProgress(viewModel: DestinationViewModel) {
+private fun RoadProgress(viewModel: DestinationViewModel) {
     val state by viewModel.download.collectAsStateWithLifecycle()
-    RoadProgress(state)
-    Waiting("Biarkan app terbuka sampai selesai.", viewModel::cancel)
-}
-
-@Composable
-fun RoadProgress(state: RoadDownload) {
-    val running = state as? RoadDownload.Running ?: return
-    val total = running.totalBytes
-    Text(
-        if (total == 0L) "Menghubungi server..." else "Mengunduh ${formatMegabytes(running.doneBytes)} dari ${formatMegabytes(total)}",
-        style = MaterialTheme.typography.titleMedium,
-    )
-    KontrolNetral {
-        LinearProgressIndicator(
-            progress = { if (total == 0L) 0f else (running.doneBytes.toFloat() / total).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 6.dp),
-            drawStopIndicator = {},
-        )
-    }
+    DownloadProgress(state)
+    SecondaryButton("Batal", viewModel::cancel)
 }
 
 @Composable

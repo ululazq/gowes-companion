@@ -129,6 +129,16 @@ Setelah rutenya ada, tekan **Ikuti rute ini**, lalu **Mulai Ride**. Selama dipan
 
 Band 11 Pro tidak bisa menerima rute, jadi yang muncul di band hanya teks notifikasinya.
 
+### Peta offline
+
+Buka **Lainnya > Peta offline**. Unduh satu pulau, atau tekan **Unduh semua** untuk seluruh Indonesia, sekitar 1,1 GB. Tiap daerah berisi peta jalan dan data untuk membuat rute. Kalau terputus, unduhannya dilanjutkan dari bagian terakhir.
+
+- Layar **Ke mana?** memakai peta dari HP untuk daerah yang sudah diunduh. Mencari nama tempat tetap butuh internet.
+- Di layar ride, tekan **Lihat peta** untuk membuka peta yang mengikuti posisimu, dengan garis rute kalau kamu mengikuti rute. GPS harus menyala. Peta tertutup sejak awal supaya baterai hemat.
+- Isinya jalan, nama tempat, air, hutan, dan taman, tanpa gambar bangunan.
+
+File petanya dibuat oleh workflow `Peta offline` di repo ini dari data OpenStreetMap, lalu disimpan di Releases dengan tag `peta`. Untuk memperbaruinya, jalankan workflow itu dari tab **Actions**, lalu tekan **Perbarui** di app.
+
 ## Matikan hemat baterai
 
 HP bisa menghentikan app di tengah ride demi menghemat baterai.
@@ -177,28 +187,30 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 - **Cadangan lengkap.** Lainnya > Cadangan. Ride, jalur GPS, checklist, rute, perawatan, dan pengaturan dalam satu file.
 - **Ikuti rute.** Petunjuk belok, peringatan keluar rute, sisa jarak, dan tanjakan berikutnya selama ride. Lihat [Navigasi](#navigasi).
 - **Buat rute ke tujuan.** Tab Rute. Pilih tujuan di peta atau cari namanya, tanpa file GPX. Ada pilihan jalan yang lebih sepi.
+- **Peta offline.** Lainnya > Peta offline. Per pulau atau semua sekaligus, juga untuk peta di layar ride. Lihat [Peta offline](#peta-offline).
 - **Lokasi.** Lainnya > Pengaturan > Lokasi. Bawaannya Jakarta, bisa diganti ke kota atau kecamatan lain di Indonesia.
 
 ## Internet dan privasi
 
-App hanya menghubungi empat server. Seperti situs lain, masing-masing melihat alamat IP.
+App hanya menghubungi lima server. Seperti situs lain, masing-masing melihat alamat IP.
 
 | Server | Kapan | Yang diketahui server |
 |---|---|---|
 | Open-Meteo | Saat app dibuka dan tiap sekitar 3 jam | Koordinat kota yang dipilih, dan nama yang diketik di pencarian lokasi |
-| OpenFreeMap | Saat layar **Ke mana?** terbuka | Daerah peta yang sedang dibuka |
+| OpenFreeMap | Saat layar **Ke mana?** terbuka di daerah yang petanya belum diunduh | Daerah peta yang sedang dibuka |
 | Photon (Komoot) | Saat menekan **Cari** di layar itu | Nama tempat yang diketik, dan koordinat kota yang dipilih |
 | brouter.de | Saat mengunduh data jalan | Daerah mana yang diunduh, per kotak 5 derajat |
+| GitHub | Saat mengunduh peta offline | Pulau mana yang diunduh |
 
-Rute dihitung di HP, jadi titik berangkat dan jalurnya tidak dikirim. Peta dibuka di kota pilihan dan tidak pernah bergeser sendiri ke posisi GPS. Rekaman GPS, log ride, rute, dan pengaturan juga tidak pernah dikirim.
+Rute dihitung di HP, jadi titik berangkat dan jalurnya tidak dikirim. Peta dibuka di kota pilihan dan tidak pernah bergeser sendiri ke posisi GPS. Peta di layar ride hanya memakai file yang sudah diunduh. Rekaman GPS, log ride, rute, dan pengaturan juga tidak pernah dikirim.
 
 Izin lokasi baru diminta saat GPS dinyalakan, saat mengikuti rute, atau saat berangkat dari posisi HP. Tanpa izin itu fitur lain tetap jalan.
 
-Kalau layar **Ke mana?** tidak dibuka, tiga server terakhir tidak pernah dihubungi. Untuk mematikan Open-Meteo: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
+Kalau layar **Ke mana?** dan **Peta offline** tidak dipakai, empat server terakhir tidak pernah dihubungi. Untuk mematikan Open-Meteo: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
 
 Data cuaca dari [Open-Meteo.com](https://open-meteo.com/), lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AQI dari model CAMS (Copernicus Atmosphere Monitoring Service). Paket gratisnya untuk pemakaian nonkomersial.
 
-Peta dari [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.openmaptiles.org/). Data peta dan jalan © kontributor [OpenStreetMap](https://www.openstreetmap.org/copyright), lisensi ODbL.
+Peta online dari [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.openmaptiles.org/). Peta offline memakai skema OpenMapTiles dan dibuat dengan [Planetiler](https://github.com/onthegomap/planetiler) dari ekstrak [Geofabrik](https://download.geofabrik.de/). Data peta dan jalan © kontributor [OpenStreetMap](https://www.openstreetmap.org/copyright), lisensi ODbL.
 
 ## Keterbatasan
 
@@ -211,11 +223,13 @@ Peta dari [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.
 - Kalau app dihentikan lewat **Paksa berhenti** di pengaturan HP, semua pengingat ikut berhenti. Beberapa merek HP melakukan hal serupa kalau hemat baterai masih aktif.
 - Petunjuk arah baru diuji dengan posisi buatan di emulator, belum di jalan sungguhan dan belum dengan band asli. Coba dulu di rute yang sudah kamu hafal.
 - Belokan rute GPX ditebak dari bentuk jalurnya, karena file GPX tidak menyebutkan belokan. Di jalan berkelok atau simpang yang rapat, tebakannya bisa salah atau terlewat.
-- Petunjuknya tidak menyebut nama jalan. Selama ride yang tampil panah dan jarak, bukan peta.
+- Petunjuknya tidak menyebut nama jalan.
+- Peta di layar ride hanya muncul untuk daerah yang sudah diunduh. Peta itu memakai baterai lebih banyak, dan seberapa banyak belum diukur di HP asli.
+- Isi peta offline tidak berubah sendiri. Jalan baru terbaca setelah workflow petanya dijalankan lagi dan daerahnya diperbarui.
 - Rute dihitung dari data OpenStreetMap. Jalan yang ditutup, rusak, atau baru diubah arahnya bisa belum tercatat. Rambu di jalan selalu menang.
 - Rute buatan app dibatasi 250 km garis lurus.
 - Rute yang disimpan sebelum versi 0.7.0 harus diimpor ulang supaya bisa diikuti.
-- Gambar bentuk rute tidak memuat nama jalan. Peta jalan hanya ada di layar **Ke mana?**.
+- Gambar bentuk rute tidak memuat nama jalan. Peta jalan ada di layar **Ke mana?** dan di layar ride.
 - Km perawatan hanya menghitung ride yang jaraknya sudah diisi.
 - Interval perawatan bawaan adalah patokan umum, bukan angka dari pabrik sepeda atau komponenmu.
 - Impor Strava hanya mengenali arsip berbahasa Inggris. Formatnya diambil dari contoh yang beredar, belum dicoba dengan arsip asli. App menampilkan ringkasan dan jam ride terbaru dulu sebelum menyimpan.
@@ -262,7 +276,10 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 | Tes tombol musik memutar suara hening | Android memberikan tombol musik ke app yang terakhir memutar suara. Hanya menyala selama halaman tesnya dipakai. |
 | Tangga hanya dipakai kalau tidak ada jalan lain | Di data peta, sebagian taman dan stasiun hanya tersambung lewat tangga. Kalau tangga dilarang sama sekali, rute dari sana tidak bisa dibuat. |
 | BRouter untuk menghitung rute | Dibuat untuk sepeda, menghitung di HP tanpa internet, dan lisensinya MIT. Tidak ada di Maven, jadi JAR rilis 1.7.11 disimpan di `app/libs`. |
-| MapLibre dan OpenFreeMap untuk peta | Gratis tanpa akun dan tanpa API key. Dipakai di satu layar saja. |
+| MapLibre dan OpenFreeMap untuk peta | Gratis tanpa akun dan tanpa API key. |
+| Peta offline dibuat sendiri, lalu disimpan di Releases | OpenFreeMap hanya mengizinkan unduhan kecil. Releases gratis, dan unduhannya bisa disambung. |
+| Peta selama ride hanya dari HP | Peta online meminta potongan di sekitar posisi, jadi servernya tahu di mana kamu. |
+| Unduhan peta memakai service `dataSync` | Unduhan besar tetap jalan saat layar mati. Batasnya 6 jam per hari. |
 | Photon untuk cari tempat | Tanpa key. Server Nominatim resmi membatasi pemakaian dari app. |
 | Kode mesin peta dipadatkan di dalam APK | Tanpa itu APK jauh lebih besar, karena berisi kode untuk tiga jenis prosesor. |
 | Belokan dicocokkan dari jarak tempuh dan arah, bukan titik terdekat | Rute bolak-balik lewat jalan yang sama tidak tertukar. |
@@ -271,4 +288,4 @@ Kalau yang gagal unit test, unduh juga artifact `laporan-test-gagal`. Dengan Git
 
 Struktur kode: `domain/` berisi logika murni dan diuji unit test, `data/` berisi Room dan DataStore, `ride/` berisi service, alarm, dan notifikasi, `ui/` berisi layar Compose. Arah desain ada di `DESIGN.md`.
 
-Font Barlow memakai lisensi SIL OFL 1.1 (`licenses/Barlow-OFL.txt`). Sebagian ikon dari Material Icons, lisensi Apache 2.0. BRouter memakai lisensi MIT (`licenses/BRouter-MIT.txt`), dan MapLibre Native BSD 2-Clause (`licenses/MapLibre-BSD-2-Clause.txt`).
+Font Barlow memakai lisensi SIL OFL 1.1 (`licenses/Barlow-OFL.txt`). Sebagian ikon dari Material Icons, lisensi Apache 2.0. BRouter memakai lisensi MIT (`licenses/BRouter-MIT.txt`), dan MapLibre Native BSD 2-Clause (`licenses/MapLibre-BSD-2-Clause.txt`). Tulisan di peta offline memakai Noto Sans, lisensi SIL OFL 1.1 (`licenses/NotoSans-OFL.txt`), dan gayanya diturunkan dari Dark Matter milik MapTiler.com, kontributor OpenMapTiles, dan CartoDB, lisensi BSD 3-Clause dan CC BY 4.0 (`licenses/DarkMatter-BSD-3-Clause-CC-BY-4.0.md`).

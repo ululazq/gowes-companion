@@ -229,6 +229,9 @@ interface GuideDao {
     @Query("SELECT name FROM guides WHERE rideId = :rideId")
     fun observeName(rideId: Long): Flow<String?>
 
+    @Query("SELECT line FROM guides WHERE rideId = :rideId")
+    fun observeLine(rideId: Long): Flow<String?>
+
     @Query("SELECT * FROM guides")
     suspend fun getAll(): List<Guide>
 
