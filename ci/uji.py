@@ -782,7 +782,7 @@ elif PART in ("memutar", "tampilan7"):
         # Angin dibandingkan dengan hitungan sendiri dari Open-Meteo
         n = next((n for n in nodes() if re.match(r"Berangkat .*pulang", n.get("text", ""))), None) or find("Berangkat", exact=False, scroll=True); teks_angin = n.get("text") if n is not None else ""; print(teks_angin); check("angin berangkat dan pulang tampil", "pulang" in teks_angin)
         if n is not None:
-            tap(teks_angin); time.sleep(1); shot("c3-angin"); isi_angin = teks(); m = re.search(r"jam (\d\d)\.(\d\d) di ([\d,]+) km/jam", isi_angin); print(m and m.group()); w = json_get("https://api.open-meteo.com/v1/forecast?latitude=-6.21462&longitude=106.84513&forecast_days=3&timeformat=unixtime&timezone=GMT&hourly=wind_speed_10m,wind_direction_10m")["hourly"]
+            sh(f"input swipe {W//2} {H*60//100} {W//2} {H*40//100} 500"); time.sleep(1); tap(teks_angin); time.sleep(1); shot("c3-angin"); isi_angin = teks(); m = re.search(r"jam (\d\d)\.(\d\d) di ([\d,]+) km/jam", isi_angin); print(m and m.group()); w = json_get("https://api.open-meteo.com/v1/forecast?latitude=-6.21462&longitude=106.84513&forecast_days=3&timeformat=unixtime&timezone=GMT&hourly=wind_speed_10m,wind_direction_10m")["hourly"]
             now = int(sh("date +%s")); wib = (now + 25200) // 86400 * 86400 - 25200 + int(m.group(1)) * 3600 + int(m.group(2)) * 60; mulai = wib if wib > now else wib + 86400; v = float(m.group(3).replace(",", ".")); total = sum(d(a, b) for a, b in zip(line, line[1:])); jumlah = [0, 0]; jalan = 0
             for a, b in zip(line, line[1:]):
                 x = d(a, b); i = int((mulai + (jalan + x / 2) / 1000 / v * 3600 - w["time"][0]) // 3600); arah = math.degrees(math.atan2((b[1] - a[1]) * math.cos(math.radians(a[0])), b[0] - a[0])); jumlah[0 if jalan + x / 2 < total / 2 else 1] += x * w["wind_speed_10m"][i] * math.cos(math.radians(w["wind_direction_10m"][i] - arah)); jalan += x
@@ -853,7 +853,9 @@ elif PART in ("maps", "jauh"):
             lama = t; semua += [x for x in t if x not in semua]
             baris += [x for x in zip(t, t[1:], t[2:]) if re.fullmatch(r"\d\d\.\d\d", x[0]) and re.search(r"[Kk]m \d", x[2]) and x not in baris]
             pelan()
-        return baris, semua
+        # Jam dari pengaturan di atas jadwal bukan baris jadwal
+        awal = next((i for i, b in enumerate(baris) if b[1] == "Berangkat"), 0)
+        return baris[awal:], semua
     KM = lambda x: int(re.search(r"[Kk]m (\d+)", x).group(1))
     def menit(x): return sum(int(a) * (60 if b == "jam" else 1) for a, b in re.findall(r"(\d+) (jam|menit)", x))
     def periksa(baris, semua, line, km, gain):
