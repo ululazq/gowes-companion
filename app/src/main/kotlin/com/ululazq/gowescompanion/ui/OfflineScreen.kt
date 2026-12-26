@@ -189,7 +189,7 @@ private fun RegionRow(region: OfflineRegion, files: OfflineFiles, enabled: Boole
 }
 
 /** Perkiraan sebelum mengunduh, diukur Desember 2026. */
-internal const val SPOTS_MB = 1.0
+internal const val SPOTS_MB = 1.8
 
 @Composable
 private fun Spots(files: OfflineFiles, enabled: Boolean, viewModel: OfflineViewModel) {
