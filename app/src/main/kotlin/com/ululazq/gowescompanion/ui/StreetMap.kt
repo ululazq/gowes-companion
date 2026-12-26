@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ululazq.gowescompanion.data.Http
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.ui.theme.Jarak
+import com.ululazq.gowescompanion.ui.theme.WarnaPeta
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -39,11 +41,22 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
+import org.maplibre.android.style.layers.BackgroundLayer
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory.backgroundColor
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.fillColor
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.textColor
+import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
+import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
+import org.maplibre.android.style.layers.PropertyFactory.textSize
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -98,6 +111,7 @@ fun StreetMap(
                 camera.zoom = now.zoom
             }
             ready.setStyle(Style.Builder().fromUri(STYLE_URL)) { loaded ->
+                loaded.recolor(colors)
                 listOf(START, DESTINATION).forEach { loaded.addSource(GeoJsonSource(it)) }
                 loaded.addLayer(
                     CircleLayer("$START-titik", START).withProperties(
@@ -145,6 +159,40 @@ private fun Style.show(source: String, point: GeoPoint?) {
     getSourceAs<GeoJsonSource>(source)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
+/** Gaya gelap bawaan OpenFreeMap hampir hitam semua, jadi tidak terbaca di luar ruangan. */
+private fun Style.recolor(colors: ColorScheme) = layers.forEach { layer ->
+    val id = layer.id
+    when (layer) {
+        is BackgroundLayer -> layer.setProperties(backgroundColor(colors.background.toArgb()))
+        is FillLayer -> layer.setProperties(
+            fillColor(
+                when {
+                    "water" in id -> WarnaPeta.air
+                    "wood" in id || "park" in id -> WarnaPeta.hijauan
+                    else -> colors.surface
+                }.toArgb(),
+            ),
+        )
+        is LineLayer -> layer.setProperties(
+            lineColor(
+                when {
+                    "casing" in id -> colors.background
+                    "waterway" in id -> WarnaPeta.air
+                    "motorway" in id -> WarnaPeta.tol
+                    "highway_major" in id -> WarnaPeta.jalanBesar
+                    "highway_minor" in id -> WarnaPeta.jalanKecil
+                    else -> colors.outline
+                }.toArgb(),
+            ),
+        )
+        is SymbolLayer -> {
+            layer.setProperties(textHaloColor(colors.background.toArgb()), textHaloWidth(1.5f))
+            if ("place" in id) layer.setProperties(textColor(colors.onSurface.toArgb()), textSize(14f))
+            else layer.setProperties(textColor(colors.onSurfaceVariant.toArgb()), textSize(12f))
+        }
+    }
+}
+
 private fun createMap(context: Context, camera: MapCamera): MapView {
     MapLibre.getInstance(context)
     HttpRequestUtil.setOkHttpClient(mapClient)
@@ -152,6 +200,7 @@ private fun createMap(context: Context, camera: MapCamera): MapView {
         .textureMode(true)
         .logoEnabled(false)
         .compassEnabled(false)
+        .attributionEnabled(false)
         .camera(CameraPosition.Builder().target(LatLng(camera.lat, camera.lon)).zoom(camera.zoom).build())
     return MapView(context, options)
 }

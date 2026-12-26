@@ -51,5 +51,14 @@ internal val Warna = darkColorScheme(
     surfaceContainerHighest = PermukaanKedua,
 )
 
+/** Warna peta jalan. Jalan besar paling terang, supaya kota tetap dikenali di luar ruangan. */
+internal object WarnaPeta {
+    val air = Color(0xFF1E3A4C)
+    val hijauan = Color(0xFF17261F)
+    val jalanKecil = Color(0xFF3B4955)
+    val jalanBesar = Color(0xFF6B7C89)
+    val tol = TeksKedua
+}
+
 /** Untuk sakelar, centang, dan kolom isian. Hijau disimpan untuk aksi utama, dan bingkainya harus lebih terang dari garis pemisah. */
 internal val WarnaKontrol = Warna.copy(primary = Teks, onPrimary = Latar, outline = TeksKedua)

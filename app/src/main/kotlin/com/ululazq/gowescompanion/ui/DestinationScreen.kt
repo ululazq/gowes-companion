@@ -223,6 +223,10 @@ fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
     val camera by viewModel.camera.collectAsStateWithLifecycle()
     val plan by viewModel.plan.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    // Diukur dari layar, bukan dari sisa ruang, karena keyboard membuat sisa ruangnya ikut lebih lebar dari tinggi
+    val sideways = windowSize().let { it.width > it.height }
+    val field = @Composable { SpotField(query, { query = it }, search, { viewModel.find(query) }, viewModel::closeSearch) }
     LaunchedEffect(plan.step) {
         (plan.step as? PlanStep.Done)?.let {
             viewModel.opened()
@@ -239,17 +243,17 @@ fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
                         if (search != SpotSearchState.Idle) SpotResults(search, viewModel::choose)
                     }
                 }
-                if (maxWidth > maxHeight) {
+                if (sideways) {
                     Row {
                         map(Modifier.weight(1f).fillMaxHeight())
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            SpotField(search, viewModel::find, viewModel::closeSearch)
+                            field()
                             TripPanel(plan, viewModel)
                         }
                     }
                 } else {
                     Column {
-                        SpotField(search, viewModel::find, viewModel::closeSearch)
+                        field()
                         map(Modifier.weight(1f).fillMaxWidth())
                         Column(Modifier.heightIn(max = panelMax).verticalScroll(rememberScrollState())) { TripPanel(plan, viewModel) }
                     }
@@ -260,20 +264,19 @@ fun DestinationScreen(onBack: () -> Unit, onRoute: (Long) -> Unit) {
 }
 
 @Composable
-private fun SpotField(search: SpotSearchState, onSearch: (String) -> Unit, onClose: () -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+private fun SpotField(query: String, onChange: (String) -> Unit, search: SpotSearchState, onSearch: () -> Unit, onClose: () -> Unit) {
     val focus = LocalFocusManager.current
     val submit = {
         if (query.trim().length >= 2) {
             focus.clearFocus()
-            onSearch(query)
+            onSearch()
         }
     }
     Column(Modifier.padding(start = Jarak.m, end = Jarak.m, bottom = Jarak.s)) {
         KontrolNetral {
             OutlinedTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = onChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Nama tempat atau jalan") },
                 singleLine = true,
