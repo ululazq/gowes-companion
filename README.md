@@ -131,7 +131,7 @@ Band 11 Pro tidak bisa menerima rute, jadi yang muncul di band hanya teks notifi
 
 ### Peta offline
 
-Buka **Lainnya > Peta offline**. Unduh satu pulau, atau tekan **Unduh semua** untuk seluruh Indonesia, sekitar 1,1 GB. Tiap daerah berisi peta jalan dan data untuk membuat rute. Kalau terputus, unduhannya dilanjutkan dari bagian terakhir.
+Buka **Lainnya > Peta offline**. Unduh satu pulau, atau tekan **Unduh semua** untuk seluruh Indonesia, sekitar 1 GB. Tiap daerah berisi peta jalan dan data untuk membuat rute. Kalau terputus, unduhannya dilanjutkan dari bagian terakhir.
 
 - Layar **Ke mana?** memakai peta dari HP untuk daerah yang sudah diunduh. Mencari nama tempat tetap butuh internet.
 - Di layar ride, tekan **Lihat peta** untuk membuka peta yang mengikuti posisimu, dengan garis rute kalau kamu mengikuti rute. GPS harus menyala. Peta tertutup sejak awal supaya baterai hemat.

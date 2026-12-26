@@ -24,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
 /** Menjaga unduhan besar tetap jalan saat layar mati. Unduhannya sendiri ada di [OfflineData]. */
@@ -61,7 +60,7 @@ class DownloadService : Service() {
     }
 
     private suspend fun watch() {
-        container.offline.download.conflate().collect { state ->
+        container.offline.download.collect { state ->
             when (state) {
                 is Download.Running -> {
                     manager.notify(ID, progress(state))

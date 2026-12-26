@@ -5,19 +5,19 @@ import org.json.JSONObject
 
 /** Daerah yang bisa disimpan di HP. [mapMb] perkiraan ukuran petanya, [roads] kotak data jalan yang dilewatinya. */
 enum class OfflineRegion(val id: String, val title: String, val mapMb: Int, val roads: Set<String>) {
-    JAWA("jawa", "Jawa", 253, setOf("E105_S10", "E110_S10", "E115_S10")),
+    JAWA("jawa", "Jawa", 251, setOf("E105_S10", "E110_S10", "E115_S10")),
     SUMATERA(
-        "sumatera", "Sumatera", 192,
+        "sumatera", "Sumatera", 187,
         setOf("E95_N5", "E95_N0", "E95_S5", "E100_N0", "E100_S5", "E100_S10", "E105_N0", "E105_S5", "E105_S10"),
     ),
-    KALIMANTAN("kalimantan", "Kalimantan", 114, setOf("E105_N0", "E105_S5", "E110_N0", "E110_S5", "E115_N0", "E115_S5")),
-    SULAWESI("sulawesi", "Sulawesi", 85, setOf("E115_S5", "E115_S10", "E120_N0", "E120_S5", "E120_S10", "E125_N0")),
+    KALIMANTAN("kalimantan", "Kalimantan", 113, setOf("E105_N0", "E105_S5", "E110_N0", "E110_S5", "E115_N0", "E115_S5")),
+    SULAWESI("sulawesi", "Sulawesi", 83, setOf("E115_S5", "E115_S10", "E120_N0", "E120_S5", "E120_S10", "E125_N0")),
     NUSA_TENGGARA(
-        "nusa-tenggara", "Bali dan Nusa Tenggara", 73, setOf("E110_S10", "E115_S10", "E115_S15", "E120_S10", "E120_S15", "E125_S10"),
+        "nusa-tenggara", "Bali dan Nusa Tenggara", 72, setOf("E110_S10", "E115_S10", "E115_S15", "E120_S10", "E120_S15", "E125_S10"),
     ),
     MALUKU("maluku", "Maluku", 35, setOf("E120_S5", "E125_N0", "E125_S5", "E125_S10", "E130_S5", "E130_S10")),
     PAPUA(
-        "papua", "Papua", 56,
+        "papua", "Papua", 53,
         setOf("E125_N0", "E125_S5", "E130_N0", "E130_S5", "E130_S10", "E135_S5", "E135_S10", "E140_S5", "E140_S10"),
     ),
     ;
@@ -29,7 +29,7 @@ enum class OfflineRegion(val id: String, val title: String, val mapMb: Int, val 
             (lon < 105.95 && lat > -5.97) || (lon < 108.7 && lat > -3.6) -> SUMATERA
             lat < -4.9 && (lon < 114.43 || (lon < 116.5 && lat in -7.3..-6.6)) -> JAWA
             lat < -7.9 && lon < 125.3 -> NUSA_TENGGARA
-            lat > -4.9 && lon < (if (lat > 0) 119.3 else 118.0) -> KALIMANTAN
+            lat > -4.9 && (if (lat > 0) 119.3 else 118.0) > lon -> KALIMANTAN
             lat in -2.6..-1.6 && lon in 124.25..127.0 -> MALUKU
             lon < 125.4 || (lat > 2.9 && lon < 127.3) -> SULAWESI
             (lon > 129.35 && lat > -2.6) || (lon > 131.5 && lat > -5.2) || lon > 135.1 -> PAPUA
