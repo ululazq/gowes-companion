@@ -168,10 +168,12 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit, onOffline: () -> Uni
                         AlertRow("Notifikasi mati, band tidak bergetar", context::openNotificationSettings)
                     }
                     if (routeName != null) GuideBlock(guide?.takeIf { it.rideId == ride.id }, gps, now)
-                    if (gps.on) MapBlock(viewModel, onOffline)
+                    if (gps.on && routeName != null) MapBlock(viewModel, onOffline)
                     EatRing(ride.eat, now, small = routeName != null, Modifier.align(Alignment.CenterHorizontally))
                     RideStatsGrid(ride, gps, now)
                     GpsBlock(ride, gps, now, viewModel::setGps)
+                    // Tanpa rute, waktu sampai ke titik berikutnya lebih penting daripada peta
+                    if (gps.on && routeName == null) MapBlock(viewModel, onOffline)
                     RidePlan(ride, gps, now)
                     routeName?.let { name ->
                         Column {
@@ -221,23 +223,26 @@ private fun MapBlock(viewModel: RideViewModel, onOffline: () -> Unit) {
     LaunchedEffect(Unit) { viewModel.openMap() }
     val map = offline ?: return
     val at = position?.point ?: line.firstOrNull()
-    if (at != null && map.covers(at.lat, at.lon)) {
-        val view = remember { BringIntoViewRequester() }
-        LaunchedEffect(view) { view.bringIntoView() }
+    val covered = at != null && map.covers(at.lat, at.lon)
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(covered) { view.bringIntoView() }
+    if (at != null && covered) {
         val height = (windowSize().height * 0.38f).coerceIn(136.dp, 360.dp)
         RideMap(map, position, at, line, { open = false }, Modifier.fillMaxWidth().height(height).bringIntoViewRequester(view))
         return
     }
     val region = at?.let { OfflineRegion.of(it.lat, it.lon) }
-    SecondaryButton("Tutup peta", { open = false })
-    BodyText(
-        when {
-            at == null -> "Peta muncul begitu posisi GPS ketemu."
-            region == null -> "Peta offline hanya ada untuk Indonesia."
-            else -> "Peta ${region.title} belum ada di HP. Peta saat ride hanya memakai yang sudah diunduh, supaya posisimu tidak terkirim ke server peta."
-        },
-    )
-    if (region != null) SecondaryButton("Unduh peta offline", onOffline)
+    Column(Modifier.bringIntoViewRequester(view), verticalArrangement = Arrangement.spacedBy(Jarak.m)) {
+        SecondaryButton("Tutup peta", { open = false })
+        BodyText(
+            when {
+                at == null -> "Peta muncul begitu posisi GPS ketemu."
+                region == null -> "Peta offline hanya ada untuk Indonesia."
+                else -> "Peta ${region.title} belum ada di HP. Peta saat ride hanya memakai yang sudah diunduh, supaya posisimu tidak terkirim ke server peta."
+            },
+        )
+        if (region != null) SecondaryButton("Unduh peta offline", onOffline)
+    }
 }
 
 /** Selalu di bawah jempol, tidak ikut tergulir. */
