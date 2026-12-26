@@ -50,9 +50,9 @@ class OutlookTest {
     fun `membaca jawaban Open-Meteo dan mencocokkan jamnya`() {
         val air = """{"hourly":{"time":[1798156800,1798160400],"us_aqi":[114,null]}}"""
         val weather = """{"hourly":{"time":[1798160400,1798156800],"weather_code":[51,3],
-            "precipitation_probability":[49,null],"apparent_temperature":[32.4,31.1],"wind_speed_10m":[6.6,5]}}"""
+            "precipitation_probability":[49,null],"apparent_temperature":[32.4,31.1],"wind_speed_10m":[6.6,5],"wind_direction_10m":[225,null]}}"""
         val hours = ForecastJson.hours(air, weather)
-        assertEquals(HourForecast(1798160400000, null, 51, 49, 32.4, 6.6), hours[0])
+        assertEquals(HourForecast(1798160400000, null, 51, 49, 32.4, 6.6, windFrom = 225.0), hours[0])
         assertEquals(HourForecast(1798156800000, 114, 3, null, 31.1, 5.0), hours[1])
         assertThrows(JSONException::class.java) { ForecastJson.hours("<html>", weather) }
         assertThrows(JSONException::class.java) { ForecastJson.hours("{}", weather) }

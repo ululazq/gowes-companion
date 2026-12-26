@@ -25,7 +25,8 @@ def name_of(kind, tags):
     if kind == "b":
         what = REPAIR.get(tags.get("shop"), "Bengkel sepeda")
         # Nama seperti "Jaya" tidak memberi tahu isinya
-        known = any(word in name.lower() for word in ("sepeda", "bike", "ban", "bengkel", "motor", "cycle"))
+        words = name.lower().split()
+        known = "ban" in words or any(clue in word for word in words for clue in ("sepeda", "bike", "bengkel", "motor", "cycle"))
         name = name if known else f"{what} {name}".strip()
     return (name or DEFAULT[kind])[:40].strip()
 

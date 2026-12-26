@@ -23,6 +23,8 @@ object ForecastJson {
         val chance = hourly.getJSONArray("precipitation_probability")
         val feels = hourly.getJSONArray("apparent_temperature")
         val wind = hourly.getJSONArray("wind_speed_10m")
+        // Baru ada sejak versi 0.9
+        val windFrom = hourly.optJSONArray("wind_direction_10m")
         return (0 until times.length()).map { i ->
             val at = times.getLong(i)
             HourForecast(
@@ -33,6 +35,7 @@ object ForecastJson {
                 feelsLike = feels.number(i),
                 windKmh = wind.number(i),
                 pm25 = pmAt[at],
+                windFrom = windFrom?.number(i),
             )
         }
     }

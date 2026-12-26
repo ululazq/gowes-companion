@@ -131,6 +131,13 @@ class RideViewModel(private val container: AppContainer) : ViewModel() {
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val ahead = rideAhead(container, line, track.map { it?.totals?.movingKmh })
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        openMap()
+    }
+
     fun openMap() { viewModelScope.launch { container.offline.refresh() } }
 
     fun setGps(on: Boolean) { viewModelScope.launch { controller.setGps(on) } }
@@ -151,6 +158,7 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit, onOffline: () -> Uni
     val routeName by viewModel.routeName.collectAsStateWithLifecycle()
     val guide by viewModel.guide.collectAsStateWithLifecycle()
     val heart by viewModel.heart.collectAsStateWithLifecycle()
+    val ahead by viewModel.ahead.collectAsStateWithLifecycle()
     var askFinish by rememberSaveable { mutableStateOf(false) }
     var askStopGuide by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -186,6 +194,7 @@ fun RideScreen(onBack: () -> Unit, onEnded: (Long) -> Unit, onOffline: () -> Uni
                     EatRing(ride.eat, now, small = routeName != null, Modifier.align(Alignment.CenterHorizontally))
                     RideStatsGrid(ride, gps, now)
                     heart?.let { HeartBlock(it) }
+                    if (routeName != null) ahead?.let { AheadBlock(it) }
                     GpsBlock(ride, gps, now, viewModel::setGps)
                     // Tanpa rute, waktu sampai ke titik berikutnya lebih penting daripada peta
                     if (gps.on && routeName == null) MapBlock(viewModel, onOffline)
