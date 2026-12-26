@@ -189,7 +189,7 @@ private fun RegionRow(region: OfflineRegion, files: OfflineFiles, enabled: Boole
 }
 
 /** Perkiraan sebelum mengunduh, diukur Desember 2026. */
-internal const val SPOTS_MB = 1.0
+internal const val SPOTS_MB = 1.8
 
 @Composable
 private fun Spots(files: OfflineFiles, enabled: Boolean, viewModel: OfflineViewModel) {
@@ -197,7 +197,7 @@ private fun Spots(files: OfflineFiles, enabled: Boolean, viewModel: OfflineViewM
     SectionTitle("Tempat singgah")
     GroupCard {
         ItemRow(
-            title = "Minimarket, masjid, SPBU, bengkel",
+            title = "Minimarket, masjid, tempat makan, dan lainnya",
             detail = {
                 if (saved == null) BodyText("Se-Indonesia, sekitar ${formatSize(SPOTS_MB)}")
                 else StatusText(Nada.AMAN, "Ada di HP, ${formatSize(saved.bytes / 1e6)}, diunduh ${formatShortDate(localDateOf(saved.savedAt))}")
