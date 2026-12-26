@@ -74,7 +74,7 @@ fun RideMap(offline: OfflineMap, position: RidePosition?, start: GeoPoint, line:
     var style by remember { mutableStateOf<Style?>(null) }
     var height by remember { mutableStateOf(0) }
     var zoom by rememberSaveable { mutableDoubleStateOf(16.0) }
-    val view = remember { createMap(context, MapCamera(start.lat, start.lon, zoom)).apply { setMaximumFps(20) } }
+    val view = remember { createMap(context, MapCamera(start.lat, start.lon, zoom), colors.background).apply { setMaximumFps(20) } }
     MapLifecycle(view)
 
     LaunchedEffect(view) { view.getMapAsync { map = it } }
