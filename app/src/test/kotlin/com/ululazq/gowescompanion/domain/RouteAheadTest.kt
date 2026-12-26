@@ -84,7 +84,7 @@ class RouteAheadTest {
     @Test
     fun `rencana mencari lebih jauh dari rute, penginapan paling jauh`() {
         val line = listOf(p(0, 0), p(10_000, 0))
-        val rows = listOf(row('m', p(3_000, -700), "Jauh"), row('m', p(5_000, -450), "Mampir"), row('h', p(6_000, 1_900), "Inap"), row('h', p(7_000, 2_300), "Inap jauh"))
+        val rows = listOf(row('m', p(3_000, -700), "Jauh"), row('m', p(5_000, -450), "Mampir"), row('h', p(6_000, 4_800), "Inap"), row('h', p(7_000, 5_300), "Inap jauh"))
         fun find(reach: (SpotKind) -> Double) = RouteSpots.along(
             GuideRoute(line, emptyList()), RouteSpots.read(rows.joinToString("\n").reader().buffered(), line, reach), reach,
         )

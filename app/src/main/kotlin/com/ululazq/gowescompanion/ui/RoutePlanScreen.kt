@@ -348,9 +348,9 @@ private fun ToBring(ui: RoutePlanUi, plan: RidePlan) {
 private fun PlanMethod(ui: RoutePlanUi) {
     MoreInfo("Cara hitungnya") {
         BodyText("Kecepatannya dari pengaturanmu, dan tiap 100 m tanjakan dianggap 3 km datar. Lampu merah, macet, angin, dan cuaca belum dihitung.")
-        BodyText("Istirahat 15 menit kira-kira tiap 90 menit gowes. Sholat 20 menit di masjid terdekat setelah waktunya masuk, atau 1 jam kalau sekalian makan.")
+        BodyText("Istirahat 15 menit kira-kira tiap 90 menit gowes. Jarak tiap hari digeser sampai 25 km supaya berakhir di dekat penginapan. Sholat 20 menit di masjid terdekat setelah waktunya masuk, atau 1 jam kalau sekalian makan.")
         BodyText("Karbonya 40 sampai 60 g per jam, dan airnya setengah sampai tiga perempat liter per jam. Saat panas, minum lebih banyak.")
         if (ui.settings.dayKm == null) BodyText("Jarak sehari mengikuti ride terpanjangmu 30 hari terakhir, atau $DEFAULT_DAY_KM km kalau belum ada.")
-        BodyText("Nama tempat dari OpenStreetMap, paling jauh 500 m dari rute, atau 2 km untuk penginapan. Jaraknya garis lurus. Jam buka dan kamar kosong tidak diketahui.")
+        BodyText("Nama tempat dari OpenStreetMap, paling jauh 500 m dari rute, atau 5 km untuk penginapan. Jaraknya garis lurus. Jam buka dan kamar kosong tidak diketahui.")
     }
 }
