@@ -154,7 +154,7 @@ object RidePlanner {
         }
 
         private fun ride(from: Double, until: Double, start: LocalDateTime): PlanDay {
-            val times = prayerTimes(start.toLocalDate(), pointAt((from + until) / 2))
+            val times = prayerTimes(start.toLocalDate(), route.pointAt((from + until) / 2))
             val stops = mutableListOf<PlanStop>()
             val done = times.filterValues { !it.isAfter(start) }.keys.toMutableSet()
             var stopped = 0L
@@ -162,7 +162,7 @@ object RidePlanner {
             var m = from
             fun clock(at: Double) = start.plusSeconds(((minutes(at) - minutes(from)) * 60).roundToLong()).plusMinutes(stopped)
             fun stop(at: Double, long: Int, prayers: List<Prayer>, meal: Boolean, spot: RouteSpot?) {
-                stops += PlanStop(at / 1000, clock(at), long, prayers, meal, spot, if (meal && spot?.spot?.kind != SpotKind.MAKAN) food(at, spot) else null, town(pointAt(at)))
+                stops += PlanStop(at / 1000, clock(at), long, prayers, meal, spot, if (meal && spot?.spot?.kind != SpotKind.MAKAN) food(at, spot) else null, town(route.pointAt(at)))
                 stopped += long
                 restedAt = at
                 m = at
@@ -198,7 +198,7 @@ object RidePlanner {
             return PlanDay(
                 fromKm = from / 1000, toKm = until / 1000, start = start, end = end,
                 movingMin = (minutes(until) - minutes(from)).roundToInt(), gainM = (climbed(until) - climbed(from)).roundToInt(),
-                stops = stops, sleep = null, town = town(pointAt(until)), dry = dry(from, until), dark = dark(start, end, times),
+                stops = stops, sleep = null, town = town(route.pointAt(until)), dry = dry(from, until), dark = dark(start, end, times),
             )
         }
 
@@ -256,10 +256,5 @@ object RidePlanner {
 
         private fun town(point: GeoPoint): String? =
             input.towns.minByOrNull { RouteMath.distanceKm(it.point, point) }?.takeIf { RouteMath.distanceKm(it.point, point) <= TOWN_REACH_KM }?.name
-
-        private fun pointAt(m: Double): GeoPoint {
-            val found = route.at.binarySearch(m)
-            return route.points[(if (found >= 0) found else -found - 1).coerceIn(0, route.points.lastIndex)]
-        }
     }
 }

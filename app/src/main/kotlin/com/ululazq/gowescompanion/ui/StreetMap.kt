@@ -1,7 +1,9 @@
 package com.ululazq.gowescompanion.ui
 
 import android.content.Context
+import android.net.ConnectivityManager
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
@@ -11,7 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,13 +53,17 @@ import org.maplibre.android.style.layers.BackgroundLayer
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.backgroundColor
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
 import org.maplibre.android.style.layers.PropertyFactory.fillColor
+import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.textColor
 import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
 import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
@@ -64,6 +72,7 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
@@ -71,9 +80,22 @@ private const val LOAD_MS = 8_000L
 private const val START = "berangkat"
 private const val DESTINATION = "tujuan"
 private const val STOPS = "lewat"
+private const val ROUTE = "rute"
+
+/** Peta yang pernah dibuka mungkin masih tersimpan, jadi tanpa internet tetap dicoba sebentar. */
+private const val CACHE_MS = 2_000L
+private const val PLAIN_STYLE = """{"version":8,"sources":{},"layers":[{"id":"background","type":"background"}]}"""
 
 /** Posisi kamera disimpan di luar peta, supaya peta yang digambar ulang tidak kembali ke kota awal. */
 class MapCamera(var lat: Double, var lon: Double, var zoom: Double)
+
+/** Isi peta yang sedang tampil. [style] null selama gayanya dimuat. */
+@Stable
+internal class MapState {
+    var map by mutableStateOf<MapLibreMap?>(null)
+    var style by mutableStateOf<Style?>(null)
+    var failed by mutableStateOf(false)
+}
 
 /**
  * Peta untuk memilih titik. Daerah yang sudah diunduh digambar dari HP, sisanya dari OpenFreeMap.
@@ -90,26 +112,63 @@ fun StreetMap(
     onTap: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val state = remember { MapState() }
+    BaseMap(
+        state, camera, offline, "Peta. Ketuk untuk memilih titik.",
+        onTap = { onTap(GeoPoint(it.latitude, it.longitude)) },
+        dress = { style ->
+            style.addStart(colors)
+            style.addSource(GeoJsonSource(STOPS))
+            style.addDot("$STOPS-titik", STOPS, 8f, 4f, colors.onSurface, colors.background)
+            style.addDestination(colors)
+        },
+        modifier = modifier,
+    )
+    val style = state.style
+    LaunchedEffect(style, start) { style?.show(START, listOfNotNull(start)) }
+    LaunchedEffect(style, stops) { style?.show(STOPS, stops) }
+    LaunchedEffect(style, destination) { style?.show(DESTINATION, listOfNotNull(destination)) }
+    LaunchedEffect(state.map, focus) {
+        if (focus != null) state.map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(focus.lat, focus.lon), 14.0))
+    }
+}
+
+/**
+ * [dress] menambah lapisan sendiri tiap gaya petanya dimuat. [onDevice] hanya memakai file di HP.
+ * [keepRoute] tetap menggambar lapisan itu di latar kosong kalau peta jalannya tidak bisa dimuat.
+ */
+@Composable
+internal fun BaseMap(
+    state: MapState,
+    camera: MapCamera,
+    offline: OfflineMap?,
+    description: String,
+    onTap: (LatLng) -> Unit,
+    dress: (Style) -> Unit,
+    modifier: Modifier = Modifier,
+    onDevice: Boolean = false,
+    keepRoute: Boolean = false,
+) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val tap by rememberUpdatedState(onTap)
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var style by remember { mutableStateOf<Style?>(null) }
-    var failed by remember { mutableStateOf(false) }
     var center by remember { mutableStateOf(GeoPoint(camera.lat, camera.lon)) }
-    val local = offline?.covers(center.lat, center.lon)
+    var plain by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    val local = if (onDevice) true else offline?.covers(center.lat, center.lon)
     val view = remember { createMap(context, camera, colors.background) }
     MapLifecycle(view)
 
     LaunchedEffect(view) {
-        view.addOnDidFailLoadingMapListener { failed = true }
-        view.addOnDidFinishLoadingMapListener { failed = false }
+        view.addOnDidFailLoadingMapListener { state.failed = true }
+        view.addOnDidFinishLoadingMapListener { state.failed = plain }
         view.getMapAsync { ready ->
-            map = ready
+            state.map = ready
             ready.uiSettings.isRotateGesturesEnabled = false
             ready.uiSettings.isTiltGesturesEnabled = false
             ready.addOnMapClickListener { at ->
-                tap(GeoPoint(at.latitude, at.longitude))
+                tap(at)
                 true
             }
             ready.addOnCameraIdleListener {
@@ -123,50 +182,39 @@ fun StreetMap(
             }
         }
     }
-    LaunchedEffect(map, offline, local) {
-        val ready = map ?: return@LaunchedEffect
+    LaunchedEffect(state.map, offline, local, attempt) {
+        val ready = state.map ?: return@LaunchedEffect
         if (offline == null || local == null) return@LaunchedEffect
-        style = null
-        failed = false
-        ready.setStyle(Style.Builder().run { if (local) fromJson(offline.style) else fromUri(STYLE_URL) }) { loaded ->
+        state.style = null
+        state.failed = false
+        plain = false
+        val dressed = Style.OnStyleLoaded { loaded ->
             loaded.recolor(colors)
-            listOf(START, STOPS, DESTINATION).forEach { loaded.addSource(GeoJsonSource(it)) }
-            loaded.addLayer(
-                CircleLayer("$START-titik", START).withProperties(
-                    circleRadius(8f), circleColor(colors.background.toArgb()),
-                    circleStrokeWidth(4f), circleStrokeColor(colors.onSurface.toArgb()),
-                ),
-            )
-            loaded.addLayer(
-                CircleLayer("$STOPS-titik", STOPS).withProperties(
-                    circleRadius(8f), circleColor(colors.onSurface.toArgb()),
-                    circleStrokeWidth(4f), circleStrokeColor(colors.background.toArgb()),
-                ),
-            )
-            loaded.addLayer(
-                CircleLayer("$DESTINATION-titik", DESTINATION).withProperties(
-                    circleRadius(11f), circleColor(colors.onSurface.toArgb()),
-                    circleStrokeWidth(5f), circleStrokeColor(colors.background.toArgb()),
-                ),
-            )
-            style = loaded
+            dress(loaded)
+            state.style = loaded
         }
+        ready.setStyle(Style.Builder().run { if (local) fromJson(offline.style) else fromUri(STYLE_URL) }, dressed)
         // Tanpa internet, MapLibre menunggu terus dan tidak melapor gagal
-        delay(LOAD_MS)
-        if (style == null) failed = true
-    }
-    LaunchedEffect(style, start) { style?.show(START, listOfNotNull(start)) }
-    LaunchedEffect(style, stops) { style?.show(STOPS, stops) }
-    LaunchedEffect(style, destination) { style?.show(DESTINATION, listOfNotNull(destination)) }
-    LaunchedEffect(map, focus) {
-        if (focus != null) map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(focus.lat, focus.lon), 14.0))
+        delay(if (context.isOnline()) LOAD_MS else CACHE_MS)
+        if (state.style != null) return@LaunchedEffect
+        state.failed = true
+        if (keepRoute) {
+            plain = true
+            ready.setStyle(Style.Builder().fromJson(PLAIN_STYLE), dressed)
+        }
     }
 
     Box(modifier) {
-        AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = "Peta. Ketuk untuk memilih titik." })
-        if (failed) {
-            Surface(Modifier.align(Alignment.Center).padding(Jarak.l), shape = MaterialTheme.shapes.large, color = colors.surface) {
-                BodyText("Peta tidak bisa dimuat. Cek internet, atau unduh daerah ini di Lainnya, Peta offline.", Modifier.padding(Jarak.m))
+        AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = description })
+        if (state.failed) {
+            Surface(
+                Modifier.align(if (keepRoute) Alignment.TopCenter else Alignment.Center).padding(if (keepRoute) Jarak.sm else Jarak.l),
+                shape = MaterialTheme.shapes.large, color = colors.surface,
+            ) {
+                Column(Modifier.padding(Jarak.m)) {
+                    BodyText("Peta tidak bisa dimuat. Cek internet, atau unduh daerah ini di Lainnya, Peta offline.")
+                    if (keepRoute) TextAction("Muat lagi", { attempt++ })
+                }
             }
         }
         MapSource(
@@ -174,6 +222,47 @@ fun StreetMap(
             Modifier.align(Alignment.BottomEnd),
         )
     }
+}
+
+private fun Context.isOnline() = getSystemService(ConnectivityManager::class.java).activeNetwork != null
+
+internal fun Style.addDot(id: String, source: String, radius: Float, edgeWidth: Float, fill: Color, edge: Color) = addLayer(
+    CircleLayer(id, source).withProperties(
+        circleRadius(radius), circleColor(fill.toArgb()), circleStrokeWidth(edgeWidth), circleStrokeColor(edge.toArgb()),
+    ),
+)
+
+internal fun Style.addStart(colors: ColorScheme) {
+    addSource(GeoJsonSource(START))
+    addDot("$START-titik", START, 8f, 4f, colors.background, colors.onSurface)
+}
+
+internal fun Style.addDestination(colors: ColorScheme) {
+    addSource(GeoJsonSource(DESTINATION))
+    addDot("$DESTINATION-titik", DESTINATION, 11f, 5f, colors.onSurface, colors.background)
+}
+
+internal fun Style.showEnds(line: List<GeoPoint>) {
+    show(START, line.take(1))
+    show(DESTINATION, line.takeLast(1))
+}
+
+/** Di atas semua jalan, tapi di bawah nama tempat. */
+internal fun Style.addRouteLine(colors: ColorScheme) {
+    addSource(GeoJsonSource(ROUTE))
+    var below = layers.last { it !is SymbolLayer }.id
+    listOf("tepi" to 11f, "garis" to 6f).forEach { (name, width) ->
+        val layer = LineLayer("$ROUTE-$name", ROUTE).withProperties(
+            lineColor((if (name == "tepi") colors.background else colors.onSurface).toArgb()), lineWidth(width),
+            lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        )
+        addLayerAbove(layer, below)
+        below = layer.id
+    }
+}
+
+internal fun Style.showRoute(line: List<GeoPoint>) {
+    if (line.size > 1) getSourceAs<GeoJsonSource>(ROUTE)?.setGeoJson(LineString.fromLngLats(line.map { Point.fromLngLat(it.lon, it.lat) }))
 }
 
 /** Lisensi data petanya mewajibkan sumbernya terlihat. */

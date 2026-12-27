@@ -74,6 +74,16 @@ class GuideRoute(val points: List<GeoPoint>, marks: List<TurnMark>, private val 
     /** Tanjakan dihitung dari file aslinya, yang sedikit lebih panjang daripada garis yang sudah diringkas. */
     private val climbScale = if (climbKm == null || climbKm <= 0) 1.0 else lengthM / (climbKm * 1000)
 
+    fun pointAt(alongM: Double): GeoPoint {
+        val found = at.binarySearch(alongM.coerceIn(0.0, lengthM))
+        if (found >= 0) return points[found]
+        val next = (-found - 1).coerceIn(1, points.lastIndex)
+        val a = points[next - 1]
+        val b = points[next]
+        val t = (alongM - at[next - 1]) / (at[next] - at[next - 1])
+        return GeoPoint(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
+    }
+
     fun climbAhead(alongM: Double): ClimbAhead? {
         if (climbs.size < 2 || climbScale <= 0) return null
         val km = alongM / climbScale / 1000

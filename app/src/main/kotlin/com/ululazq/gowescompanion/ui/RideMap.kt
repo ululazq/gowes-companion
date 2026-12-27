@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -44,18 +43,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.layers.LineLayer
-import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.PropertyFactory.lineCap
-import org.maplibre.android.style.layers.PropertyFactory.lineColor
-import org.maplibre.android.style.layers.PropertyFactory.lineJoin
-import org.maplibre.android.style.layers.PropertyFactory.lineWidth
-import org.maplibre.android.style.layers.SymbolLayer
-import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.geojson.LineString
-import org.maplibre.geojson.Point
 
-private const val ROUTE = "rute"
 private const val FAR = 13.0
 private const val NEAR = 18.0
 
@@ -89,27 +77,11 @@ fun RideMap(
         style = null
         map?.setStyle(Style.Builder().fromJson(offline.style)) { loaded ->
             loaded.recolor(colors)
-            loaded.addSource(GeoJsonSource(ROUTE))
-            val route = listOf("tepi" to 11f, "garis" to 6f).map { (name, width) ->
-                LineLayer("$ROUTE-$name", ROUTE).withProperties(
-                    lineColor((if (name == "tepi") colors.background else colors.onSurface).toArgb()), lineWidth(width),
-                    lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
-                )
-            }
-            // Di atas semua jalan, tapi di bawah nama tempat
-            var below = loaded.layers.last { it !is SymbolLayer }.id
-            route.forEach {
-                loaded.addLayerAbove(it, below)
-                below = it.id
-            }
+            loaded.addRouteLine(colors)
             style = loaded
         }
     }
-    LaunchedEffect(style, line) {
-        if (line.size > 1) {
-            style?.getSourceAs<GeoJsonSource>(ROUTE)?.setGeoJson(LineString.fromLngLats(line.map { Point.fromLngLat(it.lon, it.lat) }))
-        }
-    }
+    LaunchedEffect(style, line) { style?.showRoute(line) }
     LaunchedEffect(map, position, zoom, height) {
         val at = position?.point ?: start
         val camera = CameraPosition.Builder()
@@ -132,8 +104,8 @@ fun RideMap(
             TextAction("Tutup peta", onClose)
         }
         Column(Modifier.align(Alignment.CenterEnd).padding(Jarak.s)) {
-            ZoomButton(R.drawable.ic_add, "Perbesar peta", zoom < NEAR) { zoom++ }
-            ZoomButton(R.drawable.ic_remove, "Perkecil peta", zoom > FAR) { zoom-- }
+            MapButton(R.drawable.ic_add, "Perbesar peta", zoom < NEAR) { zoom++ }
+            MapButton(R.drawable.ic_remove, "Perkecil peta", zoom > FAR) { zoom-- }
         }
         MapSource("© OpenMapTiles, data OpenStreetMap", Modifier.align(Alignment.BottomEnd))
     }
@@ -163,7 +135,7 @@ private fun Marker(moving: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun ZoomButton(icon: Int, name: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun MapButton(icon: Int, name: String, enabled: Boolean = true, onClick: () -> Unit) {
     Surface(Modifier.padding(Jarak.xs), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface) {
         IconButton(onClick, Modifier.size(48.dp), enabled = enabled) { Icon(painterResource(icon), contentDescription = name) }
     }
