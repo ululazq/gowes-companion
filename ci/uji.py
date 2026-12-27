@@ -256,7 +256,7 @@ for _ in range(40):
     time.sleep(3)
 print("beban:", sh("cat /proc/loadavg").strip())
 sh("settings put global auto_time 0"); sh("settings put global auto_time_zone 0"); time.sleep(2)
-ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6", "luring", "luring2", "luring3", "memutar", "tampilan7", "maps", "jauh")
+ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6", "luring", "luring2", "luring3", "memutar", "tampilan7", "maps", "jauh", "progres")
 print(sh("cmd alarm set-timezone Asia/Jakarta"))
 if not ONLINE: internet(False); set_clock(1767911400)
 time.sleep(3); print("jam:", sh("date"))
@@ -823,6 +823,30 @@ elif PART in ("memutar", "tampilan7"):
             tap("Berangkat", exact=False, scroll=True); shot(f"{tag}-d-angin"); tap(" minimarket, ", exact=False, scroll=True); shot(f"{tag}-e-singgah"); down(); shot(f"{tag}-f-bawah"); line = rute()[2]; top(); tap("Ikuti rute ini", scroll=True, tries=12); time.sleep(1); top(); tap("Mulai Ride", scroll=True); tap("Tetap mulai"); time.sleep(4)
             for q in lintasan(line, 60, 5): ke_posisi(*q)
             shot(f"{tag}-g-ride"); find("Di depan", scroll=True); down(); shot(f"{tag}-h-depan"); down(); shot(f"{tag}-i-depan"); miring(f"{tag}-j-ride-miring"); top(); tap("Selesai"); last_button("Selesai ride"); time.sleep(2); find("Ekspor ke GPX", scroll=True, tries=14); shot(f"{tag}-k-ekspor"); back(); buka("Huawei Band"); tap("Detak jantung", scroll=True); time.sleep(1); shot(f"{tag}-l-detak"); down(); shot(f"{tag}-m-detak"); ke("Lainnya"); buka("Peta offline"); find("Tempat singgah", scroll=True, tries=14); shot(f"{tag}-n-offline"); ke("Hari Ini")
+elif PART == "progres":
+    BLITAR = "https://www.google.com/maps/dir/-6.1935,106.8231/Alun-Alun+Blitar,+Kota+Blitar/@-7.39,108.55,8z/data=!4m9!4m8!1m1!4e1!1m5!1m1!1s0x1:0x2!2m2!1d112.1609!2d-8.0983!3e0?entry=tts"
+    BANDUNG = "https://www.google.com/maps/dir/-6.1935,106.8231/Alun-Alun+Bandung,+Kota+Bandung/@-6.55,107.2,10z/data=!4m9!4m8!1m1!4e1!1m5!1m1!1s0x1:0x2!2m2!1d107.6070!2d-6.9217!3e0?entry=tts"
+    os.makedirs("berkas", exist_ok=True); grant(); izin_lokasi(); internet(True); restart(); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
+    def bagikan(isi): sh(f"am start -W -a android.intent.action.SEND -t text/plain -n {PKG}/.MainActivity --es android.intent.extra.TEXT '{isi}'"); time.sleep(4)
+    def jumlah():
+        import sqlite3
+        for x in ("gowes.db", "gowes.db-wal"): adb("pull", f"/data/data/{PKG}/databases/{x}", "berkas/" + x)
+        return sqlite3.connect("berkas/gowes.db").execute("SELECT count(*) FROM routes").fetchone()[0]
+    def rekam(tag, detik=400, jeda=1.0):
+        # uiautomator menunggu layar diam, padahal angkanya berubah terus, jadi yang disimpan gambarnya
+        awal, t0, i = jumlah(), time.time(), 0
+        while time.time() - t0 < detik:
+            shot(f"{tag}-{i:03d}-{round(time.time() - t0):03d}d"); i += 1; time.sleep(jeda)
+            if jumlah() > awal: break
+        lama = round(time.time() - t0); check(f"{tag}: rute jadi", jumlah() > awal, f"{lama} detik"); print(tag, lama, "detik", i, "gambar"); time.sleep(3); see("Total tanjakan", f"{tag}: pindah ke detail rute", scroll=True); ke("Hari Ini")
+    bagikan(BLITAR); see("Alun-Alun Blitar", exact=True); tap("Buat rute", scroll=True); n = find(" MB", exact=False, tries=30); tap(" MB", exact=False, scroll=True); t0 = time.time()
+    while time.time() - t0 < 200 and len([x for x in sh(f"ls /data/data/{PKG}/files/jalan /data/data/{PKG}/files/brouter 2>/dev/null; find /data/data/{PKG}/files -name '*.rd5'").splitlines() if x.endswith(".rd5")]) < 2: time.sleep(1)
+    rekam("a-blitar")
+    bagikan(BANDUNG); see("Alun-Alun Bandung", exact=True); tap("Dari titik di link", exact=False, scroll=True); time.sleep(1); tap("Lewat jalan lain", scroll=True); time.sleep(1); tap("Buat rute", scroll=True); rekam("b-pulang", jeda=.5)
+    bagikan(BLITAR); see("Alun-Alun Blitar", exact=True); tap("Buat rute", scroll=True); time.sleep(12); shot("c-0-sebelum-batal"); sh(f"input tap {W//2} {H*91//100}"); time.sleep(3); shot("c-1-batal"); check("batal di tengah: kembali ke tombol Buat rute", find("Buat rute", tries=3) is not None, teks()[:300]); time.sleep(3); tap("Buat rute", scroll=True); time.sleep(.5); shot("c-2-mulai-lagi"); time.sleep(1); shot("c-3-mulai-lagi"); time.sleep(8); sh("wm size 1440x720"); time.sleep(3); shot("c-4-miring"); time.sleep(2); sh("wm size 720x1440"); time.sleep(3); shot("c-5-tegak"); rekam("c-lagi", jeda=2)
+    sh("settings put system font_scale 2.0"); time.sleep(4); bagikan(BLITAR); see("Alun-Alun Blitar", exact=True); tap("Buat rute", scroll=True); rekam("d-besar", jeda=3); sh("settings put system font_scale 1.0"); time.sleep(3)
+    ke("Rute"); tap("Buat rute baru", scroll=True); time.sleep(5); tap("Memutar"); time.sleep(1); tap("Dari posisi HP", exact=False, scroll=True); time.sleep(1); tap("Titik di peta", scroll=True); time.sleep(1); sh("input tap 360 420"); time.sleep(2); tap("Buat rute memutar", scroll=True); rekam("e-memutar", 120, jeda=.3)
+    print("galat:", [l for l in adb("logcat", "-d").splitlines() if "FATAL" in l or "RoadRouter" in l][-10:])
 elif PART in ("maps", "jauh"):
     import gzip
     BANDUNG = "https://www.google.com/maps/dir/-6.1935,106.8231/Alun-Alun+Bandung,+Kota+Bandung/@-6.55,107.2,10z/data=!4m9!4m8!1m1!4e1!1m5!1m1!1s0x1:0x2!2m2!1d107.6070!2d-6.9217!3e0?entry=tts"
