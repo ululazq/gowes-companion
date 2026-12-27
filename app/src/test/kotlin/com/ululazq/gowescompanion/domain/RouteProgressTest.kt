@@ -17,7 +17,7 @@ class RouteProgressTest {
         val half = GeoPoint(-6.5576, 107.2150)
         val shown = listOf(
             progress.update(Phase.WRITING, 0, emptyList(), 0),
-            progress.update(Phase.ROUGH, 0, listOf(jakarta), 1_000),
+            progress.update(Phase.ROUGH, 0, listOf(GeoPoint(-6.3000, 106.9400)), 1_000),
             progress.update(Phase.ROUGH, 0, listOf(jakarta, half), 500_000),
             progress.update(Phase.EXACT, 0, listOf(jakarta), 1_600_000),
             progress.update(Phase.EXACT, 0, listOf(half), 2_700_000),
