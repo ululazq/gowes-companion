@@ -27,11 +27,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [lihat, lihat2, lihat3, tujuan, luring, tampilan7]
+        bagian: [lihat, lihat2, lihat3, tujuan, peta, maps, luring2, memutar]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: "${{ (matrix.bagian == 'peta' || matrix.bagian == 'luring' || matrix.bagian == 'lihat' || matrix.bagian == 'lihat2') && 'apk-vulkan' || 'apk-baru' }}", path: apk }
+        with: { name: "${{ (matrix.bagian == 'peta' || matrix.bagian == 'luring' || matrix.bagian == 'lihat3' || matrix.bagian == 'lihat2') && 'apk-vulkan' || 'apk-baru' }}", path: apk }
       - name: Ambil APK lama dan samakan tanda tangannya
         if: matrix.bagian == 'migrasi'
         env: { GH_TOKEN: '${{ github.token }}' }
