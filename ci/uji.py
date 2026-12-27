@@ -832,9 +832,9 @@ elif PART == "progres":
         import sqlite3
         for x in ("gowes.db", "gowes.db-wal"): adb("pull", f"/data/data/{PKG}/databases/{x}", "berkas/" + x)
         return sqlite3.connect("berkas/gowes.db").execute("SELECT count(*) FROM routes").fetchone()[0]
-    def rekam(tag, detik=400, jeda=1.0):
+    def rekam(tag, detik=400, jeda=1.0, awal=None):
         # uiautomator menunggu layar diam, padahal angkanya berubah terus, jadi yang disimpan gambarnya
-        awal, t0, i = jumlah(), time.time(), 0
+        awal, t0, i = jumlah() if awal is None else awal, time.time(), 0
         while time.time() - t0 < detik:
             shot(f"{tag}-{i:03d}-{round(time.time() - t0):03d}d"); i += 1; time.sleep(jeda)
             if jumlah() > awal: break
@@ -843,7 +843,7 @@ elif PART == "progres":
     while time.time() - t0 < 200 and len([x for x in sh(f"ls /data/data/{PKG}/files/jalan /data/data/{PKG}/files/brouter 2>/dev/null; find /data/data/{PKG}/files -name '*.rd5'").splitlines() if x.endswith(".rd5")]) < 2: time.sleep(1)
     rekam("a-blitar")
     bagikan(BANDUNG); see("Alun-Alun Bandung", exact=True); tap("Dari titik di link", exact=False, scroll=True); time.sleep(1); tap("Lewat jalan lain", scroll=True); time.sleep(1); tap("Buat rute", scroll=True); rekam("b-pulang", jeda=.5)
-    bagikan(BLITAR); see("Alun-Alun Blitar", exact=True); tap("Buat rute", scroll=True); time.sleep(12); shot("c-0-sebelum-batal"); sh(f"input tap {W//2} {H*91//100}"); time.sleep(3); shot("c-1-batal"); check("batal di tengah: kembali ke tombol Buat rute", find("Buat rute", tries=3) is not None, teks()[:300]); time.sleep(3); tap("Buat rute", scroll=True); time.sleep(.5); shot("c-2-mulai-lagi"); time.sleep(1); shot("c-3-mulai-lagi"); time.sleep(8); sh("wm size 1440x720"); time.sleep(3); shot("c-4-miring"); time.sleep(2); sh("wm size 720x1440"); time.sleep(3); shot("c-5-tegak"); rekam("c-lagi", jeda=2)
+    bagikan(BLITAR); see("Alun-Alun Blitar", exact=True); tap("Buat rute", scroll=True); time.sleep(12); shot("c-0-sebelum-batal"); sh(f"input tap {W//2} {H*805//1000}"); time.sleep(3); shot("c-1-batal"); check("batal di tengah: kembali ke tombol Buat rute", find("Buat rute", tries=3) is not None, teks()[:300]); time.sleep(3); sebelum = jumlah(); tap("Buat rute", scroll=True); time.sleep(.5); shot("c-2-mulai-lagi"); time.sleep(1); shot("c-3-mulai-lagi"); time.sleep(3); sh("wm size 1440x720"); time.sleep(3); shot("c-4-miring"); sh("wm size 720x1440"); time.sleep(3); shot("c-5-tegak"); rekam("c-lagi", jeda=2, awal=sebelum)
     sh("settings put system font_scale 2.0"); time.sleep(4); bagikan(BLITAR); see("Alun-Alun Blitar", exact=True); tap("Buat rute", scroll=True); rekam("d-besar", jeda=3); sh("settings put system font_scale 1.0"); time.sleep(3)
     ke("Rute"); tap("Buat rute baru", scroll=True); time.sleep(5); tap("Memutar"); time.sleep(1); tap("Dari posisi HP", exact=False, scroll=True); time.sleep(1); tap("Titik di peta", scroll=True); time.sleep(1); sh("input tap 360 420"); time.sleep(2); tap("Buat rute memutar", scroll=True); rekam("e-memutar", 120, jeda=.3)
     print("galat:", [l for l in adb("logcat", "-d").splitlines() if "FATAL" in l or "RoadRouter" in l][-10:])

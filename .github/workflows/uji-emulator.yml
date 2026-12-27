@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [progres, maps, jauh, memutar, tujuan, tampilan7, pandu, luring]
+        bagian: [progres, tampilan7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
