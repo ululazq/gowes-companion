@@ -146,10 +146,10 @@ private fun badge(context: Context, colors: ColorScheme, number: Int, sleep: Boo
     return bitmap
 }
 
-/** Kamera yang memuat seluruh rute. */
-internal fun fitRoute(line: List<GeoPoint>, widthDp: Float, heightDp: Float): MapCamera {
+/** Kamera yang memuat seluruh rute. [rightDp] lebar tombol di sisi kanan yang tidak boleh menutupi rutenya. */
+internal fun fitRoute(line: List<GeoPoint>, widthDp: Float, heightDp: Float, rightDp: Float = 0f): MapCamera {
     val margin = 64.0
-    val fit = MapFit.of(line, (widthDp - margin).coerceAtLeast(margin), (heightDp - margin).coerceAtLeast(margin))
+    val fit = MapFit.of(line, (widthDp - margin).coerceAtLeast(margin), (heightDp - margin).coerceAtLeast(margin), rightDp.toDouble())
     return MapCamera(fit.center.lat, fit.center.lon, fit.zoom)
 }
 

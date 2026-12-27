@@ -4,10 +4,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
@@ -288,16 +285,13 @@ private fun RoutePicture(route: SavedRoute, preview: RoutePreview?, onOpen: () -
     val points = remember(route.points) { RouteMath.decode(route.points) }
     if (points.size < 2) return
     val description = "Rute ${route.name}, ${formatNumber(route.distanceKm)} km"
-    Box {
-        when (preview) {
-            null -> Surface(Modifier.fillMaxWidth().height(300.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {}
-            RoutePreview.Shape -> RouteMap(points, description, Modifier.clip(MaterialTheme.shapes.large).clickable(onClickLabel = "Buka peta", onClick = onOpen))
-            is RoutePreview.OnMap -> RoutePreviewMap(preview.offline, preview.line, preview.stops, description, onOpen)
-        }
-        Surface(Modifier.align(Alignment.TopStart).padding(Jarak.sm), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
-            TextAction("Buka peta", onOpen)
+    when (preview) {
+        null -> Surface(Modifier.fillMaxWidth().height(300.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {}
+        RoutePreview.Shape -> RouteMap(points, description, Modifier.clip(MaterialTheme.shapes.large).clickable(onClickLabel = "Buka peta", onClick = onOpen))
+        is RoutePreview.OnMap -> RoutePreviewMap(preview.offline, preview.line, preview.stops, description, onOpen)
         }
     }
+    SecondaryButton("Buka peta", onOpen)
 }
 
 @Composable

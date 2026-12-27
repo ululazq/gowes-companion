@@ -1,5 +1,6 @@
 package com.ululazq.gowescompanion.domain
 
+import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +22,16 @@ class MapFitTest {
         assertEquals(wide.zoom, MapFit.of(line, 300.0, 900.0).zoom, 1e-9)
         assertEquals(-7.15, wide.center.lat, 0.02)
         assertEquals(109.5, wide.center.lon, 1e-9)
+    }
+
+    @Test
+    fun `ruang untuk tombol di kanan menggeser rutenya ke kiri`() {
+        val line = listOf(GeoPoint(0.0, 106.0), GeoPoint(0.0, 107.0))
+        val fit = MapFit.of(line, 356.0, 300.0, right = 56.0)
+        val dpPerDegree = 512 * 2.0.pow(fit.zoom) / 360
+        assertEquals(300.0, dpPerDegree, 1e-6)
+        assertEquals(-178.0, (106.0 - fit.center.lon) * dpPerDegree, 1e-6)
+        assertEquals(122.0, (107.0 - fit.center.lon) * dpPerDegree, 1e-6)
     }
 
     @Test

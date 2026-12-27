@@ -26,8 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -160,6 +158,8 @@ internal fun BaseMap(
     val view = remember { createMap(context, camera, colors.background) }
     MapLifecycle(view)
 
+    // MapLibre mengisi keterangannya sendiri dalam bahasa Inggris, dan itu yang dibaca TalkBack
+    LaunchedEffect(view, description) { view.contentDescription = description }
     LaunchedEffect(view) {
         view.addOnDidFailLoadingMapListener { state.failed = true }
         view.addOnDidFinishLoadingMapListener { state.failed = plain }
@@ -205,7 +205,7 @@ internal fun BaseMap(
     }
 
     Box(modifier) {
-        AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = description })
+        AndroidView({ view }, Modifier.fillMaxSize())
         if (state.failed) {
             Surface(
                 Modifier.align(if (keepRoute) Alignment.TopCenter else Alignment.Center).padding(if (keepRoute) Jarak.sm else Jarak.l),

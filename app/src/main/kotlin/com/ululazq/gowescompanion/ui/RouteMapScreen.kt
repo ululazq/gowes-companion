@@ -52,6 +52,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 
 private const val STOP_ZOOM = 15.0
+private const val BUTTONS_DP = 56f
 
 class RouteMapViewModel(id: Long, date: LocalDate?, container: AppContainer) : ViewModel() {
     val ui = ridePlan(container, id, flowOf(date)).loadableIn(this)
@@ -87,8 +88,8 @@ fun RouteMapScreen(id: Long, date: LocalDate?, onBack: () -> Unit) {
                 } else {
                     Column {
                         map(Modifier.weight(1f).fillMaxWidth())
-                        // Tinggi minimumnya tetap, supaya petanya tidak berubah ukuran tiap ganti tempat
-                        Column(Modifier.heightIn(min = 176.dp, max = panelMax).verticalScroll(rememberScrollState())) { StopPanel(ui, chosen) { chosen = it } }
+                        // Ruang untuk keterangan dua baris, supaya petanya jarang berubah ukuran saat ganti tempat
+                        Column(Modifier.heightIn(min = 224.dp, max = panelMax).verticalScroll(rememberScrollState())) { StopPanel(ui, chosen) { chosen = it } }
                     }
                 }
             }
@@ -101,7 +102,7 @@ private fun ZoomableRoute(
     viewModel: RouteMapViewModel, offline: OfflineMap?, line: List<GeoPoint>, stops: List<MapStop>, chosen: Int?,
     onChoose: (Int?) -> Unit, modifier: Modifier,
 ) = BoxWithConstraints(modifier) {
-    val whole = remember(line, maxWidth, maxHeight) { fitRoute(line, maxWidth.value, maxHeight.value) }
+    val whole = remember(line, maxWidth, maxHeight) { fitRoute(line, maxWidth.value, maxHeight.value, BUTTONS_DP) }
     val camera = remember { viewModel.camera ?: MapCamera(whole.lat, whole.lon, whole.zoom).also { viewModel.camera = it } }
     val map = remember { MapState() }
     fun goTo(lat: Double, lon: Double, zoom: Double) = map.map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), zoom))

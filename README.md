@@ -2,7 +2,7 @@
 
 Teman ride untuk satu pesepeda endurance: checklist persiapan, pengingat makan dan minum yang sampai ke smartband, hitungan bekal karbo, putusan AQI dan hujan, batas waktu sholat, zona HR, petunjuk arah, log ride dengan rekaman GPS, dan pelatih yang menghitung COT serta saran latihan dari log itu.
 
-Semua data tersimpan di HP. Internet hanya dipakai untuk prakiraan AQI dan cuaca, dan untuk memilih tujuan di peta. Tanpa akun dan tanpa API key. Tanpa internet pun app tetap jalan.
+Semua data tersimpan di HP. Internet hanya dipakai untuk prakiraan AQI dan cuaca, dan untuk memilih tujuan atau melihat rute di peta. Tanpa akun dan tanpa API key. Tanpa internet pun app tetap jalan.
 
 **Android Studio tidak dibutuhkan.** Laptop juga tidak perlu JDK, Gradle, atau Android SDK. APK dibuat oleh GitHub Actions.
 
@@ -167,7 +167,7 @@ Tempat istirahat dicari sampai 500 m dari rute dan penginapan sampai 5 km. Jarak
 
 Buka **Lainnya > Peta offline**. Unduh satu pulau, atau tekan **Unduh semua** untuk seluruh Indonesia, sekitar 1 GB. Tiap daerah berisi peta jalan dan data untuk membuat rute. Data tempat singgah se-Indonesia ikut terunduh, dan bisa juga diunduh sendiri. Kalau terputus, unduhannya dilanjutkan dari bagian terakhir.
 
-- Layar **Ke mana?** memakai peta dari HP untuk daerah yang sudah diunduh. Mencari nama tempat tetap butuh internet.
+- Layar **Ke mana?** dan **Peta rute** memakai peta dari HP untuk daerah yang sudah diunduh. Mencari nama tempat tetap butuh internet.
 - Di layar ride, tekan **Lihat peta** untuk membuka peta yang mengikuti posisimu, dengan garis rute kalau kamu mengikuti rute. GPS harus menyala. Peta tertutup sejak awal supaya baterai hemat.
 - Isinya jalan, nama tempat, air, hutan, dan taman, tanpa gambar bangunan.
 
@@ -249,7 +249,7 @@ Izin lokasi baru diminta saat GPS dinyalakan, saat mengikuti rute, atau saat ber
 
 File GPX hasil ekspor berisi jalur lengkap, termasuk titik start di dekat rumah. Atur privasinya di Strava atau Komoot sebelum mengunggahnya.
 
-Kalau layar **Ke mana?** dan **Peta offline** tidak dipakai, lima server terakhir tidak pernah dihubungi. Untuk mematikan Open-Meteo: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
+Kalau layar **Ke mana?**, **Peta rute**, dan **Peta offline** tidak dipakai, lima server terakhir tidak pernah dihubungi. Untuk mematikan Open-Meteo: **Lainnya > Pengaturan > AQI dan cuaca otomatis**. Setelah itu AQI diisi manual seperti dulu.
 
 Data cuaca dari [Open-Meteo.com](https://open-meteo.com/), lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AQI dari model CAMS (Copernicus Atmosphere Monitoring Service). Paket gratisnya untuk pemakaian nonkomersial.
 
