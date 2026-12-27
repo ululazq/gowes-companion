@@ -133,7 +133,7 @@ private fun StopPanel(ui: RoutePlanUi, chosen: Int?, onChoose: (Int) -> Unit) {
                 Text(
                     when {
                         stop == null -> "${stops.size} tempat berhenti"
-                        stops.last().day > 1 -> "Hari ${stop.day}, ${at + 1} dari ${stops.size}"
+                        stops.last().day > 1 -> "${at + 1} dari ${stops.size}, hari ${stop.day}"
                         else -> "${at + 1} dari ${stops.size}"
                     },
                     Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,

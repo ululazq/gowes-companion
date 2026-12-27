@@ -123,10 +123,10 @@ fun StreetMap(
         },
         modifier = modifier,
     )
-    val style = state.style
-    LaunchedEffect(style, start) { style?.show(START, listOfNotNull(start)) }
-    LaunchedEffect(style, stops) { style?.show(STOPS, stops) }
-    LaunchedEffect(style, destination) { style?.show(DESTINATION, listOfNotNull(destination)) }
+    // Dibaca lagi di dalam efek, karena MapLibre crash kalau gaya yang baru saja diganti masih dipakai
+    LaunchedEffect(state.style, start) { state.style?.show(START, listOfNotNull(start)) }
+    LaunchedEffect(state.style, stops) { state.style?.show(STOPS, stops) }
+    LaunchedEffect(state.style, destination) { state.style?.show(DESTINATION, listOfNotNull(destination)) }
     LaunchedEffect(state.map, focus) {
         if (focus != null) state.map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(focus.lat, focus.lon), 14.0))
     }
