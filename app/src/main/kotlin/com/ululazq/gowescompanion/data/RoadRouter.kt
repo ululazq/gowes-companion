@@ -11,6 +11,8 @@ import com.ululazq.gowescompanion.domain.Bearing
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.LoopDirection
 import com.ululazq.gowescompanion.domain.LoopSearch
+import com.ululazq.gowescompanion.domain.RouteMath
+import com.ululazq.gowescompanion.domain.RouteProgress
 import com.ululazq.gowescompanion.domain.RoutedPath
 import com.ululazq.gowescompanion.domain.RouterJson
 import com.ululazq.gowescompanion.domain.plus
@@ -22,6 +24,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -45,18 +49,18 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
     private val profiles = File(roads.dir.parentFile, "profiles")
 
     /** Rute lewat semua [points] berurutan. [heading] mencegah rute pengganti yang langsung menyuruh putar balik. */
-    suspend fun route(points: List<GeoPoint>, quiet: Boolean, heading: Double? = null): RouteResult {
+    suspend fun route(points: List<GeoPoint>, quiet: Boolean, heading: Double? = null, onProgress: (Double) -> Unit = {}): RouteResult {
         val missing = roads.missing(points)
         if (missing.isNotEmpty()) return RouteResult.NeedsData(missing)
-        return connect(points, quiet, heading)
+        return connect(points, quiet, heading, onProgress)
     }
 
-    private suspend fun connect(points: List<GeoPoint>, quiet: Boolean, heading: Double? = null): RouteResult = mutex.withLock {
+    private suspend fun connect(points: List<GeoPoint>, quiet: Boolean, heading: Double?, onProgress: (Double) -> Unit): RouteResult = mutex.withLock {
         // Taman atau stasiun bisa hanya tersambung lewat tangga, jadi tangga boleh kalau tidak ada jalan lain
-        calculate(points, quiet, heading, stairs = false).takeIf { it is RouteResult.Found }
-            ?: calculate(points, quiet, heading, stairs = true).let { result ->
+        calculate(points, quiet, heading, stairs = false, onProgress).takeIf { it is RouteResult.Found }
+            ?: calculate(points, quiet, heading, stairs = true, onProgress).let { result ->
                 // Di tengah ride titik awalnya posisi HP yang sebenarnya, jadi tidak digeser
-                if (heading == null) result.orMoved(points) { calculate(it, quiet, null, stairs = false) } else result
+                if (heading == null) result.orMoved(points) { calculate(it, quiet, null, stairs = false, onProgress) } else result
             }
     }
 
@@ -79,26 +83,30 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
     }
 
     /** Berangkat lewat [points], lalu pulang ke titik pertama lewat jalan lain kalau ada. */
-    suspend fun returnTrip(points: List<GeoPoint>, quiet: Boolean): RouteResult {
-        val out = route(points, quiet)
+    suspend fun returnTrip(points: List<GeoPoint>, quiet: Boolean, onProgress: (Double) -> Unit): RouteResult {
+        // Pulangnya dihitung dua kali: jalan terpendek dulu, lalu jalan lainnya
+        val outShare = points.zipWithNext(RouteMath::distanceKm).sum().let { it / (it + 2 * RouteMath.distanceKm(points.last(), points.first()) + 0.1) }
+        val onBack = { share: Double -> onProgress(outShare + (1 - outShare) * share) }
+        val out = route(points, quiet) { onProgress(outShare * it) }
         if (out !is RouteResult.Found) return out
         val home = listOf(out.path.points.last(), out.path.points.first())
         val back = mutex.withLock {
-            calculate(home, quiet, null, stairs = false, other = true).takeIf { it is RouteResult.Found }
-                ?: calculate(home, quiet, null, stairs = true, other = true)
+            calculate(home, quiet, null, stairs = false, onBack, other = true).takeIf { it is RouteResult.Found }
+                ?: calculate(home, quiet, null, stairs = true, onBack, other = true)
         }
         return if (back is RouteResult.Found) RouteResult.Found(out.path + back.path)
-        else when (val same = route(home, quiet)) {
+        else when (val same = route(home, quiet, onProgress = onBack)) {
             is RouteResult.Found -> RouteResult.Found(out.path + same.path)
             else -> same
         }
     }
 
     /** Rute memutar sepanjang kira-kira [km]. Arah bebas diacak, supaya tiap dibuat hasilnya berbeda. */
-    suspend fun loop(start: GeoPoint, km: Double, direction: LoopDirection, quiet: Boolean): RouteResult {
+    suspend fun loop(start: GeoPoint, km: Double, direction: LoopDirection, quiet: Boolean, onProgress: (Double) -> Unit): RouteResult {
         var needed: Set<String> = emptySet()
         var far = false
         var isolated = false
+        var tries = 0
         val bearings = LoopSearch.bearings(direction, Random.nextDouble(360.0))
         val path = LoopSearch(start, km, bearings).run { stops ->
             val missing = roads.missing(stops)
@@ -106,7 +114,8 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
                 if (needed.isEmpty()) needed = missing
                 return@run null
             }
-            val result = connect(stops, quiet)
+            val before = tries++
+            val result = connect(stops, quiet, null) { onProgress((before + it) / LoopSearch.MAX_TRIES) }
             if (result is RouteResult.FarFromRoad) far = true
             if (result is RouteResult.Isolated && stops[result.index] == start) isolated = true
             (result as? RouteResult.Found)?.path
@@ -122,7 +131,7 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
 
     /** [other] mencari jalan terbaik di luar rute terpendeknya. */
     private suspend fun calculate(
-        points: List<GeoPoint>, quiet: Boolean, heading: Double?, stairs: Boolean, other: Boolean = false,
+        points: List<GeoPoint>, quiet: Boolean, heading: Double?, stairs: Boolean, onProgress: (Double) -> Unit, other: Boolean = false,
     ): RouteResult = coroutineScope {
         copyProfiles()
         val rc = RoutingContext().apply {
@@ -140,11 +149,14 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
         val engine = withContext(Dispatchers.Default) { RoutingEngine(null, null, roads.dir, stops, rc, 0).apply { quite = true } }
         val started = SystemClock.elapsedRealtime()
         val running = async(Dispatchers.Default) { engine.doRun(MAX_MS) }
+        val watching = launch(Dispatchers.Default) { watch(engine, RouteProgress(points, if (other) 2 else 1), points.lastIndex, onProgress) }
         try {
             running.await()
         } catch (e: CancellationException) {
             engine.terminate()
             throw e
+        } finally {
+            watching.cancel()
         }
         val took = SystemClock.elapsedRealtime() - started
         val error = engine.errorMessage
@@ -165,6 +177,27 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
         }
     }
 
+    private suspend fun watch(engine: RoutingEngine, progress: RouteProgress, legs: Int, onProgress: (Double) -> Unit) {
+        while (true) {
+            delay(WATCH_MS)
+            val share = try {
+                val front = engine.getOpenSet().asList().chunked(2) { (lon, lat) -> GeoPoint(lat / 1e6 - 90, lon / 1e6 - 180) }
+                val phase = when {
+                    engine.airDistanceCostFactor != 0.0 -> RouteProgress.Phase.ROUGH
+                    engine.lastAirDistanceCostFactor != 0.0 -> RouteProgress.Phase.EXACT
+                    else -> RouteProgress.Phase.WRITING
+                }
+                // BRouter menamai titiknya from, via1, via2, sampai to
+                val found = engine.getFoundRawTrack()?.endPoint?.name?.let { it.removePrefix("via").toIntOrNull() ?: legs } ?: 0
+                progress.update(phase, found, front, engine.getLinksProcessed())
+            } catch (_: RuntimeException) {
+                // BRouter bisa sedang berganti tahap saat dibaca, dan rutenya tidak boleh gagal hanya karena angka kemajuan
+                continue
+            }
+            onProgress(share)
+        }
+    }
+
     /** BRouter membaca aturannya dari file biasa. Ditulis ulang tiap app hidup supaya ikut versi app. */
     private var copied = false
     private suspend fun copyProfiles() = withContext(Dispatchers.IO) {
@@ -181,6 +214,7 @@ class RoadRouter(private val context: Context, private val roads: OfflineData) {
     private companion object {
         const val ASSETS = "brouter"
         const val ISOLATED_MS = 15_000L
+        const val WATCH_MS = 250L
         val MOVES_M = listOf(100.0, 200.0)
         val MOVES_DEG = listOf(0.0, 90.0, 180.0, 270.0)
         /** Rute ratusan km di HP lama bisa beberapa menit. User bisa membatalkannya kapan saja. */

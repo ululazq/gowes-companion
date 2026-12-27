@@ -266,7 +266,7 @@ Peta online dari [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https
 - Peta di layar ride hanya muncul untuk daerah yang sudah diunduh. Peta itu memakai baterai lebih banyak, dan seberapa banyak belum diukur di HP asli.
 - Isi peta offline tidak berubah sendiri. Jalan baru terbaca setelah workflow petanya dijalankan lagi dan daerahnya diperbarui.
 - Rute dihitung dari data OpenStreetMap. Jalan yang ditutup, rusak, atau baru diubah arahnya bisa belum tercatat. Rambu di jalan selalu menang.
-- Rute buatan app dibatasi 1.000 km garis lurus, dan rute memutar 200 km. Rute ratusan km bisa butuh beberapa menit untuk dihitung.
+- Rute buatan app dibatasi 1.000 km garis lurus, dan rute memutar 200 km. Rute ratusan km bisa butuh beberapa menit untuk dihitung. Persentase dan sisa waktunya perkiraan, jadi bisa melompat atau meleset.
 - Untuk rute lebih dari 100 km, keluar rute berarti dicarikan jalan kembali ke garisnya, bukan rute baru ke tujuan.
 - Rencana lengkap memakai satu kecepatan dari pengaturan. Lampu merah, macet, angin, dan cuaca belum dihitung, dan kamar penginapan perlu dipastikan sendiri.
 - Jarak rute memutar bisa meleset, karena menyesuaikan jalan yang ada.

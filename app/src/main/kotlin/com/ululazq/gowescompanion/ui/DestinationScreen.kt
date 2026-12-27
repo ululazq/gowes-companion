@@ -1,5 +1,6 @@
 package com.ululazq.gowescompanion.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,8 +46,10 @@ import com.ululazq.gowescompanion.data.RouteResult
 import com.ululazq.gowescompanion.domain.FoundSpot
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.LoopDirection
+import com.ululazq.gowescompanion.domain.LoopSearch
 import com.ululazq.gowescompanion.domain.MapsLink
 import com.ululazq.gowescompanion.domain.MapsTrip
+import com.ululazq.gowescompanion.domain.RouteProgress
 import com.ululazq.gowescompanion.domain.RoutedPath
 import com.ululazq.gowescompanion.domain.lengthKm
 import com.ululazq.gowescompanion.ui.theme.Jarak
@@ -61,6 +64,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.json.JSONException
 
@@ -83,7 +87,7 @@ data class LinkState(val link: String, val error: String? = null)
 sealed interface PlanStep {
     data object Idle : PlanStep
     data object Locating : PlanStep
-    data object Calculating : PlanStep
+    data class Calculating(val share: Double = 0.0, val minutesLeft: Int? = null) : PlanStep
     data class NeedsData(val tiles: Set<String>, val bytes: Long) : PlanStep
     data class Downloading(val tiles: Set<String>) : PlanStep
     data class Failed(val message: String, val locationOff: Boolean = false) : PlanStep
@@ -249,8 +253,11 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
             if (asked.straightKm(from) > MAX_KM) {
                 return@launch step(PlanStep.Failed("Rutenya lebih dari ${MAX_KM.toInt()} km. Pilih yang lebih dekat, lalu sambung dari sana."))
             }
-            step(PlanStep.Calculating)
-            var result = calculate(asked, from)
+            step(PlanStep.Calculating())
+            val started = SystemClock.elapsedRealtime()
+            val job = coroutineContext.job
+            val onProgress = { share: Double -> if (job.isActive) progress(asked, share, SystemClock.elapsedRealtime() - started) }
+            var result = calculate(asked, from, onProgress)
             if (result is RouteResult.NeedsData) {
                 val bytes = try {
                     container.offline.sizeOf(result.tiles)
@@ -259,7 +266,7 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 if (bytes > 0) return@launch step(PlanStep.NeedsData(result.tiles, bytes))
                 // Yang kurang ternyata laut semua
-                result = calculate(asked, from)
+                result = calculate(asked, from, onProgress)
             }
             when (result) {
                 is RouteResult.Found -> {
@@ -278,10 +285,18 @@ class DestinationViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    private suspend fun calculate(plan: TripPlan, from: GeoPoint): RouteResult {
-        if (plan.loop) return container.router.loop(from, plan.loopKm.toDouble(), plan.direction, plan.quiet)
+    private fun progress(asked: TripPlan, share: Double, elapsedMs: Long) = _plan.update { plan ->
+        val before = plan.step as? PlanStep.Calculating ?: return@update plan
+        val now = maxOf(before.share, share)
+        // Rute memutar berhenti begitu ada yang pas, jadi sisa waktunya tidak bisa diperkirakan
+        plan.copy(step = PlanStep.Calculating(now, if (asked.loop) null else RouteProgress.minutesLeft(elapsedMs, now)))
+    }
+
+    private suspend fun calculate(plan: TripPlan, from: GeoPoint, onProgress: (Double) -> Unit): RouteResult {
+        if (plan.loop) return container.router.loop(from, plan.loopKm.toDouble(), plan.direction, plan.quiet, onProgress)
         val points = plan.through(from)
-        return if (plan.goBack) container.router.returnTrip(points, plan.quiet) else container.router.route(points, plan.quiet)
+        return if (plan.goBack) container.router.returnTrip(points, plan.quiet, onProgress)
+        else container.router.route(points, plan.quiet, onProgress = onProgress)
     }
 
     private fun TripPlan.isolated(index: Int): String {
@@ -566,11 +581,7 @@ private fun StepContent(plan: TripPlan, viewModel: DestinationViewModel) {
             if (gps.denied) GpsDenied()
         }
         PlanStep.Locating -> Waiting("Mencari posisi HP. Lebih cepat di tempat terbuka.", viewModel::cancel)
-        PlanStep.Calculating -> Waiting(
-            if (plan.loop) "Mencoba beberapa rute memutar. Makin jauh jaraknya, makin lama."
-            else "Menghitung rute. Kalau jaraknya ratusan km, bisa beberapa menit.",
-            viewModel::cancel,
-        )
+        is PlanStep.Calculating -> CalculatingProgress(step, plan.loop, viewModel::cancel)
         is PlanStep.NeedsData -> {
             BodyText(
                 "Data jalan daerah ini belum ada di HP. Cukup diunduh sekali, setelah itu rute dihitung tanpa internet." +
@@ -585,6 +596,22 @@ private fun StepContent(plan: TripPlan, viewModel: DestinationViewModel) {
             PrimaryButton("Coba lagi", build)
         }
     }
+}
+
+@Composable
+private fun CalculatingProgress(step: PlanStep.Calculating, loop: Boolean, onCancel: () -> Unit) {
+    val percent = (step.share * 100).toInt().coerceIn(0, 99)
+    Text("${if (loop) "Mencari rute memutar" else "Menghitung rute"}, $percent%", style = MaterialTheme.typography.titleMedium)
+    ProgressBar(step.share.toFloat())
+    BodyText(
+        when {
+            loop -> "Paling banyak ${LoopSearch.MAX_TRIES} rute dicoba. Selesai lebih cepat kalau ada yang langsung pas."
+            step.minutesLeft == null -> "Makin jauh jaraknya, makin lama."
+            step.minutesLeft <= 1 -> "Kira-kira kurang dari 1 menit lagi."
+            else -> "Kira-kira ${step.minutesLeft} menit lagi."
+        },
+    )
+    SecondaryButton("Batal", onCancel)
 }
 
 @Composable

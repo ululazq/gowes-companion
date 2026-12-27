@@ -106,12 +106,12 @@ class LoopSearch(private val start: GeoPoint, private val targetKm: Double, priv
     private fun Candidate.usable() = path.takeIf { off <= MAX_OFF }
 
     companion object {
+        const val MAX_TRIES = 6
         private const val ROAD_FACTOR = 1.3
         private const val CLOSE = 0.1
         private const val FEW_REPEATS = 0.15
         private const val MAX_OFF = 0.4
         private const val MAX_ROUNDS = 3
-        private const val MAX_TRIES = 6
         private const val STOPS = 4
 
         /** Berlawanan arah jarum jam, supaya di Indonesia lebih banyak belok kiri yang tidak memotong jalur. */
