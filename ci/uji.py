@@ -256,14 +256,14 @@ for _ in range(40):
     time.sleep(3)
 print("beban:", sh("cat /proc/loadavg").strip())
 sh("settings put global auto_time 0"); sh("settings put global auto_time_zone 0"); time.sleep(2)
-ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6", "luring", "luring2", "luring3", "memutar", "tampilan7", "maps", "jauh", "progres")
+ONLINE = PART in ("otomatis", "widget2", "tampilan3", "mulai2", "start", "tampilan5", "tujuan", "peta", "tampilan6", "luring", "luring2", "luring3", "memutar", "tampilan7", "maps", "jauh", "progres", "lihat", "lihat2", "lihat3")
 print(sh("cmd alarm set-timezone Asia/Jakarta"))
 if not ONLINE: internet(False); set_clock(1767911400)
 time.sleep(3); print("jam:", sh("date"))
 print(adb("install", "lama/app-debug.apk" if PART in ("migrasi", "pembaruan", "naik") else "apk/app-debug.apk"))
 adb("logcat", "-c")
 sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
-if PART in ("luring", "luring2", "luring3"):
+if PART in ("luring", "luring2", "luring3", "lihat", "lihat2", "lihat3"):
     os.makedirs("berkas", exist_ok=True); grant(); izin_lokasi(); push("belok.gpx", belok_gpx()); internet(True); restart()
     UKURAN = {"jawa": 250362352, "sumatera": 186519168, "kalimantan": 112447795, "sulawesi": 82639692, "nusa-tenggara": 71685121, "maluku": 34188185, "papua": 52278247}
     def isi_peta(): return {l.split()[-1]: int(l.split()[4]) for l in sh(f"ls -l /data/data/{PKG}/files/peta").splitlines() if l.startswith("-")}
@@ -941,6 +941,70 @@ elif PART in ("maps", "jauh"):
             if len(pos) > 7: break
         for q in pos: ke_posisi(*q)
         see("Sisa rute", "ride di rute 800 km tetap dipandu"); shot("d0-ride"); print(teks()[:400]); tap("Selesai"); last_button("Selesai ride")
+elif PART in ("lihat", "lihat2", "lihat3"):
+    AWAL = "https://www.google.com/maps/dir/-6.1935,106.8231/"
+    BANDUNG = AWAL + "Alun-Alun+Bandung,+Kota+Bandung/@-6.55,107.2,10z/data=!4m9!4m8!1m1!4e1!1m5!1m1!1s0x1:0x2!2m2!1d107.6070!2d-6.9217!3e0?entry=tts"
+    BLITAR = AWAL + "Alun-Alun+Blitar,+Kota+Blitar/@-7.39,108.55,8z/data=!4m9!4m8!1m1!4e1!1m5!1m1!1s0x1:0x2!2m2!1d112.1609!2d-8.0983!3e0?entry=tts"
+    def buat(link, detik):
+        sh(f"am start -W -a android.intent.action.SEND -t text/plain -n {PKG}/.MainActivity --es android.intent.extra.TEXT '{link}'"); time.sleep(4); tap("Buat rute", scroll=True); find(" MB", exact=False, tries=30); tap(" MB", exact=False, scroll=True); check("rute jadi", tunggu("Total tanjakan", detik))
+    def posisi():
+        """Nomor dan jumlah tempat dari panel, misalnya Hari 1, 3 dari 40."""
+        m = re.search(r"(\d+) dari (\d+)", teks()); return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    def km_panel(): m = re.search(r"[Kk]m (\d+)", teks()); return int(m.group(1)) if m else None
+    def kotak():
+        n = next(n for n in nodes() if n.get("content-desc", "").startswith("Peta rute.")); return list(map(int, re.findall(r"\d+", n.get("bounds"))))
+    def di_layar(line, p):
+        """Letak titik di layar saat seluruh rute terlihat, dihitung terpisah dari app."""
+        a, b, c, d = kotak(); dpi = int(re.findall(r"density: (\d+)", sh("wm density"))[-1]) / 160
+        Y = lambda la: (1 - math.asinh(math.tan(math.radians(la))) / math.pi) / 2; X = lambda lo: lo / 360 + .5
+        xs, ys = [X(q[1]) for q in line], [Y(q[0]) for q in line]
+        skala = min(((c - a) / dpi - 64) / (max(xs) - min(xs)), ((d - b) / dpi - 64) / (max(ys) - min(ys)))
+        return round((a + c) / 2 + (X(p[1]) - (max(xs) + min(xs)) / 2) * skala * dpi), round((b + d) / 2 + (Y(p[0]) - (max(ys) + min(ys)) / 2) * skala * dpi)
+    def titik_km(line, km):
+        s = 0
+        for a, b in zip(line, line[1:]):
+            s += math.hypot((a[0] - b[0]) * 111.195, (a[1] - b[1]) * 111.195 * math.cos(math.radians(a[0])))
+            if s >= km: return b
+        return line[-1]
+    def galat(): print("galat:", [l for l in adb("logcat", "-d").splitlines() if re.search(r"FATAL|OutOfMemory", l) or (re.search(r"Mbgl|maplibre", l, re.I) and " E " in l)][-12:])
+    if PART == "lihat":
+        buat(BANDUNG, 300); time.sleep(3); shot("a0-detail"); check("tanpa peta offline: tombol Buka peta ada", find("Buka peta") is not None); tap("Cari tempat singgah di rute ini", scroll=True, tries=12); time.sleep(8); top(); top()
+        name, km, line, _ = rute_tersimpan(); tap("Buka peta"); time.sleep(12); shot("a1-peta"); see("tempat berhenti", "jumlah tempat berhenti tertulis"); n0 = teks(); print(n0[:600]); check("peta internet termuat", "tidak bisa dimuat" not in n0)
+        jumlah = int(re.search(r"(\d+) tempat berhenti", n0).group(1)); tap("Tempat berikutnya"); time.sleep(4); shot("a2-pertama"); check("panah maju ke tempat pertama", posisi() == (1, jumlah), str(posisi())); kms = [km_panel()]
+        for i in range(2, 5): tap("Tempat berikutnya"); time.sleep(2); kms.append(km_panel())
+        time.sleep(2); shot("a3-keempat"); check("panah maju sampai keempat", posisi() == (4, jumlah), str(posisi())); check("km tempatnya makin jauh", None not in kms and kms == sorted(kms), str(kms)); tap("Tempat sebelumnya"); time.sleep(3); check("panah mundur", posisi() == (3, jumlah) and km_panel() == kms[2])
+        tap("Lihat seluruh rute"); time.sleep(4); shot("a4-seluruh"); check("seluruh rute: pilihan dilepas", posisi() == (0, 0)); x, y = di_layar(line, titik_km(line, kms[2])); print("ketuk di", x, y, "km", kms[2]); sh(f"input tap {x} {y}"); time.sleep(4); shot("a5-diketuk"); k = km_panel(); check("ketuk tempat di peta memilih tempat di situ", k is not None and abs(k - kms[2]) <= 12, f"{k} {kms}")
+        tap("Lihat seluruh rute"); time.sleep(3); a, b, c, d = kotak(); sh(f"input tap {a + 40} {d - 160}"); time.sleep(2); check("ketuk tempat kosong tidak memilih apa pun", posisi() == (0, 0))
+        for _ in range(3): tap("Perbesar peta"); time.sleep(1)
+        time.sleep(4); shot("a6-perbesar"); sh(f"input swipe {(a + c) // 2} {(b + d) // 2} {a + 100} {(b + d) // 2 - 200} 500"); time.sleep(4); shot("a7-geser"); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(6); shot("a8-miring"); sh("settings put system user_rotation 0"); time.sleep(6); shot("a9-tegak-lagi"); tap("Perkecil peta"); time.sleep(3); shot("a10-perkecil"); tap("Lihat seluruh rute"); time.sleep(3)
+        dev = next((l.split(":")[0].split()[-1] if "/dev" in l.split(":")[0] else None for l in sh("getevent -pl").split("add device") if "ABS_MT_POSITION_X" in l), None); info = next((l for l in sh("getevent -pl").split("add device") if "ABS_MT_POSITION_X" in l), ""); dev = re.search(r"/dev/input/event\d+", info).group(0); mx, my = (int(re.search(rf"ABS_MT_POSITION_{q}.*max (\d+)", info).group(1)) for q in "XY"); cx, cy = (a + c) // 2, (b + d) // 2
+        def jari(dx, awal=False):
+            ev = []
+            for slot, sx in ((0, cx - dx), (1, cx + dx)):
+                ev.append((3, 47, slot)); awal and ev.append((3, 57, 100 + slot)); ev += [(3, 53, sx * mx // W), (3, 54, cy * my // H)]
+                if awal: ev.append((3, 58, 1024))
+            if awal: ev.append((1, 330, 1))
+            return ev + [(0, 0, 0)]
+        semua = jari(90, True) + [e for i in range(1, 25) for e in jari(90 + i * 13)] + [(3, 47, 0), (3, 57, 4294967295), (3, 47, 1), (3, 57, 4294967295), (1, 330, 0), (0, 0, 0)]
+        open("berkas/cubit.sh", "w", newline="\n").write("\n".join(f"sendevent {dev} {t} {k} {v}" for t, k, v in semua) + "\n"); adb("push", "berkas/cubit.sh", "/data/local/tmp/cubit.sh"); print("cubit", dev, mx, my, sh("sh /data/local/tmp/cubit.sh")); time.sleep(4); shot("a11-cubit")
+        back(); see("Total tanjakan", "kembali ke detail rute", scroll=True); internet(False); restart(); ke("Rute"); tap("Alun-Alun Bandung", exact=False, scroll=True); tap("Buka peta", scroll=True); time.sleep(4); shot("b0-tanpa-internet"); see("Tempat berikutnya", "tanpa internet: tempat berhenti tetap bisa dibuka"); tap("Tempat berikutnya"); time.sleep(3); shot("b1-tanpa-internet-pilih"); print(teks()[:400])
+        restart(); sh(f"rm -rf /data/data/{PKG}/files/mbgl-offline.db /data/data/{PKG}/cache/*"); restart(); ke("Rute"); tap("Alun-Alun Bandung", exact=False, scroll=True); tap("Buka peta", scroll=True); check("tanpa simpanan: diberi tahu", tunggu("tidak bisa dimuat", 25)); shot("b2-polos"); internet(True); tap("Muat lagi"); time.sleep(12); shot("b3-muat-lagi"); check("muat lagi berhasil", find("tidak bisa dimuat", exact=False, tries=1) is None); galat()
+    elif PART == "lihat2":
+        buka("Peta offline"); tombol("Jawa", "Unduh"); buat(BANDUNG, 400); ke("Lainnya"); buka("Peta offline"); check("peta Jawa selesai", tunggu("Ada di HP", 400)); ke("Rute"); tap("Alun-Alun Bandung", exact=False, scroll=True); time.sleep(6); shot("a0-detail-peta"); tap("Cari tempat singgah di rute ini", scroll=True, tries=12); time.sleep(8); top(); top(); time.sleep(4); shot("a1-detail-peta-tempat")
+        internet(False); restart(); ke("Rute"); tap("Alun-Alun Bandung", exact=False, scroll=True); time.sleep(6); top(); shot("b0-detail-tanpa-internet"); a = find("Rute Ke Alun-Alun Bandung", exact=False); x, y = center(a) if a is not None else (W // 2, H // 2); sh(f"input swipe {W // 2} {y + 100} {W // 2} {y - 500} 400"); time.sleep(2); shot("b1-gulir-di-peta"); check("jari di peta tetap menggulir layar", find("Ikuti rute ini", tries=1) is not None or find("Rencana lengkap", tries=1) is not None); top(); a = find("Rute Ke Alun-Alun Bandung", exact=False); x, y = center(a); sh(f"input tap {x} {y}"); time.sleep(8); shot("b2-peta"); see("tempat berhenti", "ketuk peta di detail membuka peta penuh"); check("tanpa internet, peta dari HP", "tidak bisa dimuat" not in teks()); see("© OpenMapTiles, data OpenStreetMap", "sumber peta dari HP", exact=True)
+        for i in range(3): tap("Tempat berikutnya"); time.sleep(4); shot(f"b3-tempat-{i + 1}"); print(teks()[:300])
+        back(); tap("Rencana lengkap", scroll=True, tries=12); time.sleep(3); jam = teks(); tap("Lihat di peta", scroll=True, tries=12); time.sleep(6); shot("c0-dari-rencana"); see("tempat berhenti", "peta dari Rencana lengkap"); back(); see("Lihat di peta", "kembali ke rencana", scroll=True); galat()
+    else:
+        sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(4)
+        def miring(name): sh("wm size 1440x720"); time.sleep(5); shot(name); sh("wm size 720x1440"); time.sleep(4)
+        buka("Peta offline"); tombol("Jawa", "Unduh"); buat(BLITAR, 600); ke("Lainnya"); buka("Peta offline"); check("peta Jawa selesai", tunggu("Ada di HP", 400)); ke("Rute"); tap("Alun-Alun Blitar", exact=False, scroll=True); tap("Cari tempat singgah di rute ini", scroll=True, tries=12); time.sleep(10); print(sh(f"dumpsys meminfo {PKG} | grep -E 'TOTAL|Dalvik Heap'"))
+        for tag, scale in (("a", "1.0"), ("b", "2.0")):
+            sh(f"settings put system font_scale {scale}"); time.sleep(4); ke("Rute"); tap("Alun-Alun Blitar", exact=False, scroll=True); time.sleep(1); shot(f"{tag}-0-detail-awal"); find("Rute Ke Alun-Alun Blitar", exact=False, scroll=True); time.sleep(8); shot(f"{tag}-1-detail"); t0 = time.time(); tap("Buka peta", scroll=True); tunggu("tempat berhenti", 60); print("peta terbuka", round(time.time() - t0, 1), "detik"); time.sleep(4); shot(f"{tag}-2-peta"); miring(f"{tag}-3-miring")
+            for i in range(7): tap("Tempat berikutnya", scroll=True); time.sleep(1.5)
+            time.sleep(3); shot(f"{tag}-4-pilih"); check(f"{tag}: hari tertulis", "Hari " in teks(), teks()[:300]); miring(f"{tag}-5-pilih-miring"); tap("Tempat berikutnya", scroll=True); time.sleep(3); shot(f"{tag}-6-lanjut"); tap("Lihat seluruh rute"); time.sleep(3)
+            for _ in range(2): tap("Perbesar peta"); time.sleep(1)
+            time.sleep(3); shot(f"{tag}-7-perbesar"); back(); top(); ke("Hari Ini")
+        galat()
 elif PART == "tampilan2":
     grant(); restart(); sh("wm size 720x1440"); sh("wm density 320"); W, H = 720, 1440; time.sleep(3)
     import_strava(); see("Impor 3 ride?"); tap("Impor"); time.sleep(1); back()
