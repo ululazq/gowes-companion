@@ -250,13 +250,16 @@ fun DownloadProgress(state: Download) {
         if (total == 0L) "Menghubungi server..." else "Mengunduh ${formatSize(running.doneBytes / 1e6)} dari ${formatSize(total / 1e6)}",
         style = MaterialTheme.typography.titleMedium,
     )
-    KontrolNetral {
-        LinearProgressIndicator(
-            progress = { if (total == 0L) 0f else (running.doneBytes.toFloat() / total).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 6.dp),
-            drawStopIndicator = {},
-        )
-    }
+    ProgressBar(if (total == 0L) 0f else running.doneBytes.toFloat() / total)
+}
+
+@Composable
+fun ProgressBar(share: Float) = KontrolNetral {
+    LinearProgressIndicator(
+        progress = { share.coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 6.dp),
+        drawStopIndicator = {},
+    )
 }
 
 fun failureText(reason: Download.Reason): String = when (reason) {
