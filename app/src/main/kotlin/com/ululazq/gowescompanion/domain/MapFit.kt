@@ -5,6 +5,7 @@ import kotlin.math.atan
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.log2
+import kotlin.math.pow
 import kotlin.math.tan
 
 /** Tengah dan zoom peta supaya semua titik terlihat. */
@@ -15,14 +16,15 @@ data class MapFit(val center: GeoPoint, val zoom: Double) {
         private const val MIN_ZOOM = 3.0
         private const val MAX_ZOOM = 15.0
 
-        /** [width] dan [height] ruang yang tersedia dalam dp, sudah dikurangi jarak tepi. */
-        fun of(points: List<GeoPoint>, width: Double, height: Double): MapFit {
+        /** Ukuran dalam dp, sudah dikurangi jarak tepi. [right] bagian kanan [width] yang harus kosong. */
+        fun of(points: List<GeoPoint>, width: Double, height: Double, right: Double = 0.0): MapFit {
             val west = points.minOf { it.lon }
             val east = points.maxOf { it.lon }
             val top = points.minOf { y(it.lat) }
             val bottom = points.maxOf { y(it.lat) }
-            val zoom = minOf(fit(width, (east - west) / 360), fit(height, bottom - top))
-            return MapFit(GeoPoint(lat((top + bottom) / 2), (west + east) / 2), zoom.coerceIn(MIN_ZOOM, MAX_ZOOM))
+            val zoom = minOf(fit(width - right, (east - west) / 360), fit(height, bottom - top)).coerceIn(MIN_ZOOM, MAX_ZOOM)
+            val shift = right / 2 / (WORLD_DP * 2.0.pow(zoom)) * 360
+            return MapFit(GeoPoint(lat((top + bottom) / 2), (west + east) / 2 + shift), zoom)
         }
 
         private fun fit(space: Double, share: Double) = if (share <= 0) MAX_ZOOM else log2(space.coerceAtLeast(1.0) / WORLD_DP / share)
