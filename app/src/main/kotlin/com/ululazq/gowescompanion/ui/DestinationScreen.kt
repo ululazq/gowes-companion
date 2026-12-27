@@ -607,7 +607,7 @@ private fun CalculatingProgress(step: PlanStep.Calculating, loop: Boolean, onCan
         when {
             loop -> "Paling banyak ${LoopSearch.MAX_TRIES} rute dicoba. Selesai lebih cepat kalau ada yang langsung pas."
             step.minutesLeft == null -> "Makin jauh jaraknya, makin lama."
-            step.minutesLeft <= 1 -> "Kira-kira kurang dari 1 menit lagi."
+            step.minutesLeft <= 1 -> "Kurang dari 1 menit lagi."
             else -> "Kira-kira ${step.minutesLeft} menit lagi."
         },
     )
