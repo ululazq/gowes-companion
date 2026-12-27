@@ -288,7 +288,6 @@ private fun RoutePicture(route: SavedRoute, preview: RoutePreview?, onOpen: () -
         null -> Surface(Modifier.fillMaxWidth().height(300.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {}
         RoutePreview.Shape -> RouteMap(points, description, Modifier.clip(MaterialTheme.shapes.large).clickable(onClickLabel = "Buka peta", onClick = onOpen))
         is RoutePreview.OnMap -> RoutePreviewMap(preview.offline, preview.line, preview.stops, description, onOpen)
-        }
     }
     SecondaryButton("Buka peta", onOpen)
 }
