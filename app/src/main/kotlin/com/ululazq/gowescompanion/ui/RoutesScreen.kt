@@ -37,7 +37,6 @@ import com.ululazq.gowescompanion.domain.CarbCalculator
 import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.GuideLine
 import com.ululazq.gowescompanion.domain.RouteMath
-import com.ululazq.gowescompanion.ui.theme.Jarak
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
