@@ -26,6 +26,7 @@ import com.ululazq.gowescompanion.data.Settings
 import com.ululazq.gowescompanion.domain.BigClimb
 import com.ululazq.gowescompanion.domain.CoachRide
 import com.ululazq.gowescompanion.domain.Elevation
+import com.ululazq.gowescompanion.domain.GeoPoint
 import com.ululazq.gowescompanion.domain.GuideRoute
 import com.ululazq.gowescompanion.domain.HourForecast
 import com.ululazq.gowescompanion.domain.LongRide
@@ -48,6 +49,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -71,13 +73,12 @@ private class RouteShape(val saved: SavedRoute, val guide: GuideRoute?, val spot
 data class RoutePlanUi(
     val route: SavedRoute, val plan: RidePlan?, val settings: Settings, val dayKm: Int, val date: LocalDate,
     val heights: List<Int>, val climbs: List<BigClimb>, val hasSpots: Boolean, val repairGapKm: Double?, val rain: Rain?,
+    val line: List<GeoPoint>, val stops: List<MapStop>,
 )
 
-class RoutePlanViewModel(id: Long, private val container: AppContainer) : ViewModel() {
-    private val date = MutableStateFlow<LocalDate?>(null)
-    val download = container.offline.download
-
-    private val shape = combine(
+/** Rencana ride untuk rute [id]. [date] null berarti jam start berikutnya. Berisi null kalau rutenya sudah dihapus. */
+fun ridePlan(container: AppContainer, id: Long, date: Flow<LocalDate?>): Flow<RoutePlanUi?> {
+    val shape = combine(
         container.routes.observe(id), container.offline.files.filterNotNull().map { it.spots }.distinctUntilChanged(),
     ) { saved, _ ->
         saved ?: return@combine null
@@ -85,9 +86,7 @@ class RoutePlanViewModel(id: Long, private val container: AppContainer) : ViewMo
         val guide = if (points.size < 2) null else GuideRoute(points, emptyList())
         RouteShape(saved, guide, guide?.let { container.offline.spotsAlong(it, RouteSpots::detour) }, guide?.let { container.offline.townsNear(it) }.orEmpty())
     }
-
-    /** Berisi null kalau rutenya sudah dihapus. */
-    val ui = combine(
+    return combine(
         shape, container.settings.settings, container.rides.observeFinished(), date, container.autoConditions.hours,
     ) { shape, s, rides, picked, hours ->
         shape ?: return@combine null
@@ -106,8 +105,31 @@ class RoutePlanViewModel(id: Long, private val container: AppContainer) : ViewMo
         RoutePlanUi(
             shape.saved, plan, s, dayKm, day, shape.heights, shape.climbs, shape.spots != null, shape.repairGapKm,
             plan?.let { rainOn(it.days.first(), shape.guide, s, hours, zone) },
+            shape.guide?.points.orEmpty(), if (plan == null) emptyList() else plan.stopsOn(shape.guide),
         )
-    }.flowOn(Dispatchers.Default).loadableIn(this)
+    }.flowOn(Dispatchers.Default)
+}
+
+private fun RidePlan.stopsOn(route: GuideRoute): List<MapStop> = days.flatMapIndexed { i, day ->
+    val stops = day.stops.map { MapStop(it.at, it.title(), it.place(), it.spot?.spot?.point ?: route.pointAt(it.km * 1000), sleep = false, day = i + 1) }
+    if (i == days.lastIndex) stops
+    else stops + MapStop(day.end, "Menginap", day.lodging(), day.sleep?.spot?.point ?: route.pointAt(day.toKm * 1000), sleep = true, day = i + 1)
+}
+
+private fun usualDayKm(rides: List<CoachRide>, today: LocalDate): Int =
+    LongRide.longestKm(rides, today)?.let { (it / DAY_STEP_KM).toInt() * DAY_STEP_KM }?.coerceIn(UsualDayKm) ?: DEFAULT_DAY_KM
+
+/** Hanya untuk hari pertama di sekitar kota pilihan user, karena prakiraan kota lain tidak diambil. */
+private fun rainOn(day: PlanDay, route: GuideRoute?, s: Settings, hours: List<HourForecast>, zone: ZoneId): Rain? {
+    if (route == null || !s.place.near(route.points.first())) return null
+    fun millis(at: LocalDateTime) = at.atZone(zone).toInstant().toEpochMilli()
+    return Outlook.of(hours, millis(day.start), millis(day.end))?.rain
+}
+
+class RoutePlanViewModel(id: Long, private val container: AppContainer) : ViewModel() {
+    private val date = MutableStateFlow<LocalDate?>(null)
+    val download = container.offline.download
+    val ui = ridePlan(container, id, date).loadableIn(this)
 
     init {
         viewModelScope.launch { container.offline.refresh() }
@@ -116,20 +138,10 @@ class RoutePlanViewModel(id: Long, private val container: AppContainer) : ViewMo
     fun setDate(day: LocalDate) { date.value = day }
     fun update(transform: (Settings) -> Settings) { viewModelScope.launch { container.settings.update(transform) } }
     fun downloadSpots() = container.offline.downloadSpots()
-
-    private fun usualDayKm(rides: List<CoachRide>, today: LocalDate): Int =
-        LongRide.longestKm(rides, today)?.let { (it / DAY_STEP_KM).toInt() * DAY_STEP_KM }?.coerceIn(UsualDayKm) ?: DEFAULT_DAY_KM
-
-    /** Hanya untuk hari pertama di sekitar kota pilihan user, karena prakiraan kota lain tidak diambil. */
-    private fun rainOn(day: PlanDay, route: GuideRoute?, s: Settings, hours: List<HourForecast>, zone: ZoneId): Rain? {
-        if (route == null || !s.place.near(route.points.first())) return null
-        fun millis(at: LocalDateTime) = at.atZone(zone).toInstant().toEpochMilli()
-        return Outlook.of(hours, millis(day.start), millis(day.end))?.rain
-    }
 }
 
 @Composable
-fun RoutePlanScreen(id: Long, onBack: () -> Unit) {
+fun RoutePlanScreen(id: Long, onBack: () -> Unit, onMap: (LocalDate) -> Unit) {
     val viewModel = appViewModel { RoutePlanViewModel(id, it) }
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val download by viewModel.download.collectAsStateWithLifecycle()
@@ -145,6 +157,7 @@ fun RoutePlanScreen(id: Long, onBack: () -> Unit) {
                     BodyText("Rute ini terlalu pendek untuk direncanakan.")
                 } else {
                     PlanHeader(ui, plan)
+                    GroupCard { LinkRow("Lihat di peta", "Rute dan ${ui.stops.size} tempat berhenti", { onMap(ui.date) }) }
                     PlanSettings(ui, plan, viewModel::update, onDate = { editDate = true }, onTime = { editTime = true })
                     Climbs(ui)
                     if (!ui.hasSpots) MissingSpots(download, viewModel::downloadSpots)
@@ -284,7 +297,7 @@ private fun DayPlan(index: Int, day: PlanDay, count: Int) {
 }
 
 @Composable
-private fun PlanRow(at: LocalDateTime, title: String, detail: String) {
+internal fun PlanRow(at: LocalDateTime, title: String, detail: String) {
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = Jarak.m, vertical = Jarak.sm),
         horizontalArrangement = Arrangement.spacedBy(Jarak.m),

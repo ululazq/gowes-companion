@@ -36,10 +36,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ululazq.gowescompanion.AppContainer
 import com.ululazq.gowescompanion.R
+import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+
+private const val NO_DAY = -1L
 
 private object Route {
     const val TODAY = "today"
@@ -60,6 +63,7 @@ private object Route {
     const val ROUTES = "routes"
     const val ROUTE = "route/{id}"
     const val ROUTE_PLAN = "route-plan/{id}"
+    const val ROUTE_MAP = "route-map/{id}?day={day}"
     const val DESTINATION = "destination"
     const val OFFLINE = "offline"
     const val PLACE = "place"
@@ -69,6 +73,7 @@ private object Route {
     const val DETAIL = "detail/{id}"
     fun route(id: Long) = "route/$id"
     fun routePlan(id: Long) = "route-plan/$id"
+    fun routeMap(id: Long, day: LocalDate? = null) = "route-map/$id?day=${day?.toEpochDay() ?: NO_DAY}"
     fun detail(id: Long) = "detail/$id"
 }
 
@@ -212,10 +217,25 @@ fun GowesNav(
                     onCoach = { nav.open(Route.COACH) },
                     onPace = { nav.open(Route.PACE) },
                     onPlan = { entry.arguments?.getLong("id")?.let { nav.open(Route.routePlan(it)) } },
+                    onMap = { entry.arguments?.getLong("id")?.let { nav.open(Route.routeMap(it)) } },
                 )
             }
             composable(Route.ROUTE_PLAN, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
-                RoutePlanScreen(entry.arguments?.getLong("id") ?: 0L, onBack = nav::back)
+                val id = entry.arguments?.getLong("id") ?: 0L
+                RoutePlanScreen(id, onBack = nav::back, onMap = { nav.open(Route.routeMap(id, it)) })
+            }
+            composable(
+                Route.ROUTE_MAP,
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("day") {
+                        type = NavType.LongType
+                        defaultValue = NO_DAY
+                    },
+                ),
+            ) { entry ->
+                val day = entry.arguments?.getLong("day")?.takeIf { it != NO_DAY }?.let(LocalDate::ofEpochDay)
+                RouteMapScreen(entry.arguments?.getLong("id") ?: 0L, day, onBack = nav::back)
             }
             composable(Route.BAND) { BandHelpScreen(onBack = nav::back, onReplyTest = { nav.open(Route.BAND_REPLY) }, onHeart = { nav.open(Route.HEART) }) }
             composable(Route.BAND_REPLY) { BandReplyScreen(onBack = nav::back) }

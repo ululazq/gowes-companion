@@ -146,6 +146,10 @@ Detail rute juga menampilkan angin saat berangkat dan pulang untuk jam start ren
 
 Band 11 Pro tidak bisa menerima rute, jadi yang muncul di band hanya teks notifikasinya.
 
+### Peta rute
+
+Di detail rute, tekan **Buka peta**. Petanya bisa dicubit dan digeser. Angka di peta adalah tempat berhenti menurut rencana ride: istirahat, sholat, makan, dan menginap. Ketuk angkanya, atau pakai panah di bawah peta, untuk melihat jam dan nama tempatnya.
+
 ### Rencana lengkap
 
 Di detail rute, tekan **Rencana lengkap**. Isinya:
@@ -202,7 +206,7 @@ Kembalikan interval minum ke 15 menit setelah selesai.
 
 ### Ditambahkan setelah MVP
 
-- **Rute GPX.** Tab Rute. Menampilkan jarak, total tanjakan, titik tertinggi, dan bentuk rute. Jaraknya bisa langsung dipakai untuk hitungan bekal.
+- **Rute GPX.** Tab Rute. Menampilkan jarak, total tanjakan, titik tertinggi, dan peta rute dengan tempat berhentinya. Jaraknya bisa langsung dipakai untuk hitungan bekal.
 - **Perawatan sepeda.** Lainnya > Perawatan sepeda. Jadwal lumasi rantai, cek rem, servis, ganti rantai, dan ganti ban, dihitung dari km di log ride. Kalau ada yang sudah waktunya, tab Lainnya diberi tanda.
 - **Ekspor dan impor.** Riwayat > Ekspor/impor. Log ride keluar sebagai CSV dan bisa dimasukkan lagi.
 - **Impor riwayat Strava.** Lewat file arsip dari Strava, bukan lewat akun. Caranya tertulis di layar yang sama.
@@ -233,7 +237,7 @@ App hanya menghubungi enam server. Seperti situs lain, masing-masing melihat ala
 | Server | Kapan | Yang diketahui server |
 |---|---|---|
 | Open-Meteo | Saat app dibuka dan tiap sekitar 3 jam | Koordinat kota yang dipilih, dan nama yang diketik di pencarian lokasi |
-| OpenFreeMap | Saat layar **Ke mana?** terbuka di daerah yang petanya belum diunduh | Daerah peta yang sedang dibuka |
+| OpenFreeMap | Saat layar **Ke mana?** atau **Peta rute** terbuka di daerah yang petanya belum diunduh | Daerah peta yang sedang dibuka, jadi di **Peta rute** kira-kira daerah rutemu. Garisnya sendiri tidak dikirim |
 | Photon (Komoot) | Saat menekan **Cari** di layar itu | Nama tempat yang diketik, dan koordinat kota yang dipilih |
 | brouter.de | Saat mengunduh data jalan | Daerah mana yang diunduh, per kotak 5 derajat |
 | Google | Saat membuka link pendek Google Maps yang kamu bagikan atau tempel | Link mana yang dibuka. Halaman petanya tidak diunduh |
@@ -274,7 +278,7 @@ Peta online dari [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https
 - Angin di rute memakai prakiraan satu kota untuk ketinggian 10 m. Untuk rute yang mulai lebih dari 50 km dari kota itu, anginnya tidak ditampilkan.
 - Ride yang direkam sebelum versi 0.9.0 tidak bisa diekspor ke GPX, karena jam tiap titiknya belum disimpan.
 - Rute yang disimpan sebelum versi 0.7.0 harus diimpor ulang supaya bisa diikuti.
-- Gambar bentuk rute tidak memuat nama jalan. Peta jalan ada di layar **Ke mana?** dan di layar ride.
+- Di **Detail rute**, peta jalan langsung tampil kalau peta daerahnya sudah diunduh. Kalau belum, yang tampil garisnya saja sampai **Buka peta** ditekan. Di detail ride selalu garis saja.
 - Km perawatan hanya menghitung ride yang jaraknya sudah diisi.
 - Interval perawatan bawaan adalah patokan umum, bukan angka dari pabrik sepeda atau komponenmu.
 - Impor Strava hanya mengenali arsip berbahasa Inggris. Formatnya diambil dari contoh yang beredar, belum dicoba dengan arsip asli. App menampilkan ringkasan dan jam ride terbaru dulu sebelum menyimpan.
